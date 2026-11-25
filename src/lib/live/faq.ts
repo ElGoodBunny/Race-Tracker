@@ -13,7 +13,7 @@ function list(xs: string[]): string {
   return xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} und ${xs.at(-1)}`;
 }
 
-export function faqItems(waterKm: number[]): FaqItem[] {
+export function faqItems(waterKm: number[], seaKm: [number, number][] = []): FaqItem[] {
   const items: FaqItem[] = [
     {
       q: "Wie genau ist meine Position auf der Seite?",
@@ -43,6 +43,10 @@ export function faqItems(waterKm: number[]): FaqItem[] {
       q: "Wo sind die Erfrischungspunkte?",
       a: `Es gibt ${waterKm.length} Erfrischungspunkte, bei km ${list(waterKm.map((k) => fmtKm(k)))}. Dort laufen alle langsamer, gute Stellen zum Anfeuern.`,
     });
+  }
+  // Stretches within 300 m of the OSM coastline (scripts/sea-km.ts, docs/tasks/035-claude-meer-budget.md).
+  if (seaKm.length) {
+    items.push({ q: "Wo läuft die Strecke am Meer?", a: `Am Meer laufe ich ${list(seaKm.map(([a, b]) => `von km ${fmtKm(a)} bis ${fmtKm(b)}`))}.` });
   }
   return items;
 }

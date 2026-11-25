@@ -6,11 +6,12 @@ import { finalText } from "../lib/live/status";
 
 interface Props {
   waterKm: number[];
+  seaKm: [number, number][];
   done: boolean;
   cta: { label: string; href: string };
 }
-const { waterKm, done, cta } = Astro.props;
-const items = faqItems(waterKm);
+const { waterKm, seaKm, done, cta } = Astro.props;
+const items = faqItems(waterKm, seaKm);
 const final = finalText(done ? "done" : "pre");
 ---
 

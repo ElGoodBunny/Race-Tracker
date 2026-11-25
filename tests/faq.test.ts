@@ -19,4 +19,12 @@ describe("faqItems", () => {
     const text = faqItems([1]).map((i) => i.q + i.a).join(" ");
     expect(text).not.toMatch(/Claude|LiveTrack|Simulation|Einladung/);
   });
+  it("names the stretches by the sea from the content file, after the water stations (Paket 035)", () => {
+    const items = faqItems([5], [[23.38, 24.75], [26.93, 30.1], [38.57, 39.12]]);
+    expect(items.at(-1)).toEqual({ q: "Wo läuft die Strecke am Meer?", a: "Am Meer laufe ich von km 23,4 bis 24,8, von km 26,9 bis 30,1 und von km 38,6 bis 39,1." });
+    expect(faqItems([], [[26.93, 30.1]]).at(-1)?.a).toBe("Am Meer laufe ich von km 26,9 bis 30,1.");
+  });
+  it("leaves the sea question out when the course does not touch the sea", () => {
+    expect(faqItems([1], []).some((i) => i.q.includes("Meer"))).toBe(false);
+  });
 });

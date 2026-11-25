@@ -15,6 +15,10 @@ interface Config {
   source: string;
   /** "start", "finish" or a position; `osm` only documents where the position comes from. */
   landmarks: { name: string; at: "start" | "finish" | LatLng; osm?: string }[];
+  /** Water stations in km, from the organiser. Optional. */
+  waterKm?: number[];
+  /** Stretches by the sea, output of scripts/sea-km.ts. Optional. */
+  seaKm?: [number, number][];
 }
 
 const [file] = process.argv.slice(2);
@@ -45,7 +49,15 @@ const r4 = (v: number) => Math.round(v * 10000) / 10000;
 const b = routeBounds(route, 500);
 const race = {
   ...cfg.race,
-  course: { source: cfg.source, route, km, landmarks, bounds: { w: r4(b.w), e: r4(b.e), n: r4(b.n), s: r4(b.s) } },
+  course: {
+    source: cfg.source,
+    route,
+    km,
+    landmarks,
+    ...(cfg.waterKm?.length ? { waterKm: cfg.waterKm } : {}),
+    ...(cfg.seaKm?.length ? { seaKm: cfg.seaKm } : {}),
+    bounds: { w: r4(b.w), e: r4(b.e), n: r4(b.n), s: r4(b.s) },
+  },
 };
 const out = `src/content/races/${cfg.race.slug}.json`;
 writeFileSync(out, JSON.stringify(race, null, 1));

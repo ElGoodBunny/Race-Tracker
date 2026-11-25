@@ -3,6 +3,7 @@
  "toleranceM": 4,
  "race": {
   "slug": "barcelona-2027",
+  "runner": "Dima",
   "title": "Zurich Marató Barcelona 2027",
   "city": "Barcelona",
   "date": "2027-03-14",
@@ -13,6 +14,7 @@
   "targetSec": 13500
  },
  "source": "Strava-Route von RPM SPORTS auf OpenStreetMap-Daten (ODbL), deckungsgleich mit der Strecke 2025, vor dem Rennen mit der offiziellen Strecke 2027 abgleichen",
+ "seaKm": [[23.38, 24.75], [26.93, 30.1], [38.57, 39.12]],
  "landmarks": [
   { "name": "Start Passeig de Gràcia", "at": "start" },
   { "name": "Sagrada Família", "at": [41.4035046, 2.1744283], "osm": "relation/9194723" },

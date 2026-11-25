@@ -100,7 +100,7 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
 
   <Splits slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} netSec={net} />
 
-  <Faq waterKm={race.course.waterKm} done={done} cta={cta} />
+  <Faq waterKm={race.course.waterKm} seaKm={race.course.seaKm} done={done} cta={cta} />
 
   <Settings slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} bib={race.bib} block={race.block} />
 
