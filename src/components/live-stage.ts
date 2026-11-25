@@ -426,9 +426,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
         view.dispose();
         view = mount()!;
       },
-      /** Jump to race time t (seconds), spots behind count as passed without an event. */
       /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
       weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),
+      /** Jump to race time t (seconds), spots behind count as passed without an event. */
       seek(t: number) {
         clearTimeout(opening);
         const now = performance.now();

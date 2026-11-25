@@ -75,3 +75,10 @@ Für Dima, in dieser Reihenfolge (Keys und Dashboard nur du). Schritt 1 vor oder
 
 
 ## Review
+Review am 25.11. (Branch `claude/031-wetter-merge`, `claude/031-wetter-live` plus aktuelles `phase-2`):
+- `phase-2` hereingeholt, einziger Konflikt war die Paketliste in `AGENTS.md`
+- Geprüft: RLS ohne Schreib-Policy, Funktion nur mit `x-cron-secret`, Fenster und Grenzen der Werte. Keine Einwände
+- Behoben: Der Kommentar zu `seek` stand nach dem Einbau über `weatherRows`
+- `npm test` 421 grün, `npm run check` 0 Fehler, `npm run e2e` 9 grün
+- Sichtprüfung auf `/barcelona-2027` mit Zeilen aus der Fixture, auf den 14.03.2027 verschoben und über `__live.weatherRows` eingespielt: "Zum Start 13 °C bedeckt", Handy 390 px hell und Desktop 1280 px dunkel, Quellenangabe mit "Modellwerte"
+- Weiter offen: Die Edge Function lief noch nie. Nach dem Merge die Schritte 1 bis 7 oben, Schritt 1 vor oder mit dem Merge
