@@ -11,7 +11,7 @@ import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
 import { createLabels } from "../lib/view3d/labels";
 import { watchRace } from "../lib/live/page";
-import { describeWeather, weatherAt, weatherLine, type WeatherSeries } from "../lib/live/weather";
+import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { getSupabase } from "../lib/supabase";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
@@ -103,9 +103,20 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let splitCount = -1;
   let trailAt = -Infinity;
   let weatherAtStep = NaN;
+  /** Rows of public.weather for the race page outside the own replay, filled below (031). */
+  let liveRows: WeatherRow[] = [];
   function showWeather(t: number) {
-    const w = weather ? weatherAt(weather, startMs + Math.max(0, t) * 1000) : null;
+    let w: Weather | null = null;
+    let caption = "Wetter";
+    if (weather) w = weatherAt(weather, startMs + Math.max(0, t) * 1000);
+    else if (liveRows.length) {
+      // Real clock, not replay time: the forecast and the live values belong to the real race day.
+      const live = liveWeather(liveRows, Date.now(), startMs, null);
+      w = live?.weather ?? null;
+      if (live?.mode === "start") caption = "Wetter am Start";
+    }
     el("hud-weather").hidden = !w;
+    put("hud-wx-caption", caption);
     if (!w || w.at === weatherAtStep) return;
     weatherAtStep = w.at;
     const { temp, label, wind } = weatherLine(w);
@@ -300,6 +311,16 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       spots = s.spots.map(({ id, name, km }) => ({ id, name, km }));
       el("next-block").hidden = !spots.length;
     });
+    // Weather rows change every 15 min (Edge Function "weather"), so a load every 5 min is enough, no Realtime (031).
+    if (!weather && race.plannedStart) {
+      const loadWeather = async () => {
+        const { data } = await db.from("weather").select("race_slug, valid_at, model, temp, feels, precip, wind, dir, code, is_day, fetched_at").eq("race_slug", race.slug);
+        if (data) liveRows = data as WeatherRow[];
+        for (const c of document.querySelectorAll<HTMLElement>(".wx-credit")) c.hidden = !liveRows.length;
+      };
+      void loadWeather();
+      setInterval(loadWeather, 5 * 60_000);
+    }
   }
 
   const play = el("play");

@@ -118,3 +118,69 @@ export function describeWeather(code: number | null, day: boolean): { label: str
 export function weatherLine(w: Weather): { temp: string; label: string; wind: string | null } {
   return { temp: `${Math.round(w.temp)} °C`, label: describeWeather(w.code, w.day).label, wind: w.wind != null ? `Wind ${Math.round(w.wind)} km/h` : null };
 }
+
+// ---------- Live (031): rows in the Supabase table "weather", written by supabase/functions/weather ----------
+// No imports in this file on purpose: the Edge Function (Deno) imports it as it is.
+
+/** One row of public.weather. */
+export interface WeatherRow {
+  race_slug: string;
+  valid_at: string;
+  model: string;
+  temp: number | null;
+  feels: number | null;
+  precip: number | null;
+  wind: number | null;
+  dir: number | null;
+  code: number | null;
+  is_day: boolean | null;
+  fetched_at: string;
+}
+
+const H = 3_600_000;
+/** The function fetches from two days before the start until six hours after it, every 15 min. */
+export const inFetchWindow = (startMs: number, nowMs: number) => nowMs >= startMs - 48 * H && nowMs <= startMs + 6 * H;
+
+/** Series to table rows, one per step. */
+export function toRows(s: WeatherSeries, slug: string, fetchedAt: string): WeatherRow[] {
+  return s.temp.map((temp, i) => ({
+    race_slug: slug,
+    valid_at: new Date((s.start + i * s.step) * 1000).toISOString(),
+    model: s.model,
+    temp,
+    feels: s.feels[i],
+    precip: s.precip[i],
+    wind: s.wind[i],
+    dir: s.dir[i],
+    code: s.code[i],
+    is_day: s.day[i] == null ? null : s.day[i] !== 0,
+    fetched_at: fetchedAt,
+  }));
+}
+
+/** Step length of the rows, 15 min. */
+const STEP_MS = 15 * 60_000;
+/** Live values older than this are hidden: the function runs every 15 min, two runs may fail. */
+const STALE_NOW_MS = 45 * 60_000;
+/** A forecast for the start may be older, the start value hardly moves. */
+const STALE_START_MS = 3 * H;
+
+function pick(rows: WeatherRow[], atMs: number, fresh: number, nowMs: number): Weather | null {
+  const r = rows.find((r) => {
+    const t = Date.parse(r.valid_at);
+    return t <= atMs && atMs < t + STEP_MS;
+  });
+  if (!r || r.temp == null || nowMs - Date.parse(r.fetched_at) > fresh) return null;
+  return { at: Date.parse(r.valid_at), temp: r.temp, feels: r.feels, precip: r.precip, wind: r.wind, dir: r.dir, code: r.code, day: r.is_day !== false };
+}
+
+/**
+ * What the HUD shows outside the replay: before the start the forecast for the start time ("start"), during the race
+ * the value of now ("now"). Null when nothing fresh is there or the race is over (then the replay file takes over).
+ */
+export function liveWeather(rows: WeatherRow[], nowMs: number, startMs: number, finishedMs: number | null): { mode: "start" | "now"; weather: Weather } | null {
+  if (finishedMs != null && nowMs >= finishedMs) return null;
+  const mode = nowMs < startMs ? "start" : "now";
+  const weather = mode === "start" ? pick(rows, startMs, STALE_START_MS, nowMs) : pick(rows, nowMs, STALE_NOW_MS, nowMs);
+  return weather && { mode, weather };
+}

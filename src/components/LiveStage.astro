@@ -39,9 +39,9 @@ const placeholder = Astro.slots.has("placeholder");
         <span class="title-2 mono" id="hud-time">0:00</span>
         <span class="caption-5 muted" id="hud-finish"></span>
       </div>
-      <!-- Only for the replay on its own course, from public/data/<slug>/weather.json (docs/tasks/030-claude-wetter-replay.md) -->
+      <!-- Replay on its own course: public/data/<slug>/weather.json (030). Race page otherwise: forecast for the start, then live values from Supabase (031) -->
       <div class="card stat" id="hud-weather" hidden>
-        <span class="caption-4 muted">Wetter</span>
+        <span class="caption-4 muted" id="hud-wx-caption">Wetter</span>
         <span class="row"><svg class="wx" aria-hidden="true"><use id="hud-wx-icon" href="#wx-cloud"></use></svg><span class="title-2 mono" id="hud-wx-temp"></span></span>
         <span class="caption-5 muted"><span id="hud-wx-label"></span><span class="wx-wind" id="hud-wx-wind"></span></span>
       </div>
@@ -75,7 +75,7 @@ const placeholder = Astro.slots.has("placeholder");
         <ol class="splits" id="hud-splits"></ol>
         <p class="caption-5 muted" id="note"></p>
       </div>
-      <p class="caption-5 muted sheet-credit">© OpenStreetMap-Mitwirkende<span class="wx-credit" hidden>, Wetter: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Modell ICON des DWD</span></p>
+      <p class="caption-5 muted sheet-credit">© OpenStreetMap-Mitwirkende<span class="wx-credit" hidden>, Wetter: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Modellwerte</span></p>
     </aside>
     <div class="bar card" id="bar" role="group" aria-label="Kamera" hidden>
       <button type="button" class="title-2" id="zoom-in" aria-label="Näher heran">+</button>
@@ -83,7 +83,7 @@ const placeholder = Astro.slots.has("placeholder");
       <button type="button" class="body-5" id="flat" aria-pressed="false" aria-label="Ansicht von oben">2D</button>
     </div>
     <p class="body-5 toast" id="toast" role="status" aria-live="polite"></p>
-    <p class="caption-5 muted credit">© OpenStreetMap-Mitwirkende<span class="wx-credit" hidden>, Wetter: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Modell ICON des DWD</span></p>
+    <p class="caption-5 muted credit">© OpenStreetMap-Mitwirkende<span class="wx-credit" hidden>, Wetter: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Modellwerte</span></p>
   </div>
 
   <div class="controls" id="controls" hidden>

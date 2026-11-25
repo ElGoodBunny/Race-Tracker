@@ -340,3 +340,31 @@ describe("function privileges", () => {
     expect(row.author_name).toBe("Carla");
   });
 });
+describe("weather", () => {
+  // Written only by the Edge Function with the service role (bypasses RLS). Nobody writes through the API (031).
+  const row = "(race_slug, valid_at, model, temp, code, is_day) values ('hamburg-2026', '2026-10-25T08:45Z', 'icon_seamless', 11.2, 3, true)";
+  it("everyone reads, nobody writes, not even the admin", async () => {
+    await db.exec(`insert into public.weather ${row}`);
+    expect(await rowsAs("anon", null, "select temp from public.weather")).toEqual([{ temp: 11.2 }]);
+    for (const [role, uid] of [["anon", null], ["authenticated", GUEST], ["authenticated", ADMIN]] as const) {
+      expect(await as(role, uid, `insert into public.weather ${row.replace("08:45", "09:00")}`), `${role} ${uid}`).toMatch(/denied/);
+      expect(await as(role, uid, "update public.weather set temp = 30")).toBe("ok");
+      expect(await as(role, uid, "delete from public.weather")).toBe("ok");
+    }
+    expect(await count("weather")).toBe(1);
+    expect((await db.query<{ temp: number }>("select temp from public.weather")).rows[0].temp).toBe(11.2);
+  });
+
+  it("keeps one row per race and step, values in range", async () => {
+    expect(await as("anon", null, "select 1")).toBe("ok");
+    await expect(db.exec(`insert into public.weather ${row}`)).rejects.toThrow(/duplicate key/);
+    await expect(db.exec("insert into public.weather (race_slug, valid_at, model, temp) values ('hamburg-2026', now(), 'x', 99)")).rejects.toThrow(/check constraint/);
+  });
+
+  it("races carry the point the weather is fetched for, only admins set it", async () => {
+    expect(await as("authenticated", GUEST, "update public.races set weather_lat = 1 where slug = 'hamburg-2026'")).toBe("ok");
+    expect((await db.query<{ lat: number | null }>("select weather_lat lat from public.races where slug = 'hamburg-2026'")).rows[0].lat).toBeNull();
+    expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 53.5645, weather_lng = 9.969 where slug = 'hamburg-2026'")).toBe("ok");
+    expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 91 where slug = 'hamburg-2026'")).toMatch(/check constraint/);
+  });
+});

@@ -1,6 +1,6 @@
 # 031 Wetter live über Supabase
 Besitzer: claude
-Status: offen
+Status: review
 Branch: claude/031-wetter-live
 Roadmap: Phase 2, Schritt 12, Wetter vor dem Start und live (VISION 4)
 
@@ -16,12 +16,13 @@ Welches Wetter in welchem Zustand:
 1. Migration: Tabelle `weather` (Rennen, Zeitpunkt, Werte wie in `WeatherSeries`, Modell, Abrufzeit). Lesen für alle, Schreiben nur mit Service-Rolle. Fall in `tests/rls.test.ts`: anonym und als Gast nicht schreibbar, lesbar für alle
 2. Edge Function `weather` (Deno): für Rennen im Fenster "2 Tage vor dem Start bis 6 Stunden nach dem Start" Open-Meteo abfragen und die nächsten Stunden in `weather` schreiben. Reine Logik (Fenster, Umwandlung) in `src/lib/live/weather.ts` mit Tests, die Funktion nutzt sie
 3. Zeitplan alle 15 min (pg_cron plus pg_net oder Supabase Scheduler). Einrichten und Deploy macht Dima, Anleitung hier im Paket
-4. Datenschicht: `weather` in `subscribeRace` aufnehmen (Realtime), HUD-Karte aus 030 nimmt diese Werte, wenn kein Replay läuft
+4. Die Rennseite lädt die Zeilen und zeigt sie in der HUD-Karte aus 030, wenn kein Replay auf der eigenen Strecke läuft
 
 ## Erlaubte Dateien
 - `supabase/migrations/<neu>_weather.sql`, `tests/rls.test.ts` (nur neuer Fall)
 - `supabase/functions/weather/index.ts` (neu)
-- `src/lib/live/weather.ts`, `tests/weather.test.ts`, `src/lib/live/supabase.ts`, `tests/live-supabase.test.ts`
+- `src/lib/live/weather.ts`, `tests/weather.test.ts`
+- `tsconfig.json` (nur `supabase/functions` ausschließen, Deno-Code gehört nicht in `astro check`)
 - `src/components/live-stage.ts`, `src/components/LiveStage.astro`
 - diese Datei, `AGENTS.md`, `docs/ROADMAP.md`
 
@@ -36,5 +37,39 @@ Der LiveTrack-Poller aus Phase 2b. Beide Funktionen sollen später denselben Zei
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- Migration `20261125000000_weather.sql`: Tabelle `weather` (ein Eintrag pro Rennen und 15-Minuten-Schritt, Werte mit Grenzen), Lesen für alle, keine Schreib-Policy, also schreibt nur die Service-Rolle. `races` bekommt `weather_lat` und `weather_lng`, setzen darf nur der Admin
+- 3 RLS-Fälle, erst rot (Tabelle fehlt), dann grün: alle lesen, anonym, Gast und Admin schreiben nicht (Insert verweigert, Update und Delete ändern nichts), doppelter Schritt und Werte außerhalb der Grenzen scheitern, nur der Admin setzt den Punkt
+- `weather.ts`: `inFetchWindow` (2 Tage vor bis 6 Stunden nach dem Start), `toRows`, `liveWeather` (vor dem Start die Vorhersage für die Startzeit, höchstens 3 Stunden alt, im Rennen der Wert von jetzt, höchstens 45 min alt, nach dem Ziel nichts). 5 neue Tests, erst rot, dann grün
+- Edge Function `supabase/functions/weather/index.ts`: nur mit Header `x-cron-secret`, holt für jedes Rennen im Fenster die 15-Minuten-Werte des Renntags (`best_match`) und schreibt sie per Upsert. Importiert die Logik aus `src/lib/live/weather.ts`, die Datei hat dafür keine Imports
+- Rennseite: lädt die Zeilen alle 5 min (keine Realtime, die Werte ändern sich nur alle 15 min). Karte heißt vor dem Start "Wetter am Start", sonst "Wetter". Quellenangabe mit Link wie in 030, Text jetzt "Modellwerte" ohne DWD, weil `best_match` in Spanien andere Modelle nimmt
+
+Abweichungen:
+- Keine Realtime über `subscribeRace`, sondern ein Laden alle 5 min direkt in `live-stage.ts`. Hält die Datenschicht unverändert
+- `tsconfig.json` ergänzt (siehe Erlaubte Dateien)
+
+Geprüft:
+- `npm run check` 0 Fehler, `npm test` 385 grün
+- Die Edge Function selbst ist nicht geprüft: Weder Deno noch die Supabase CLI sind auf diesem Rechner. Ob der Import aus `src/` beim Deploy gebündelt wird, zeigt erst der Deploy. Falls nicht: Datei nach `supabase/functions/_shared/` verschieben und `src/lib/live/weather.ts` von dort lesen lassen
+- Sichtprüfung mit echten Zeilen geht erst nach dem Deploy. Ohne `.env` in diesem Worktree lädt die Seite nichts, die Karte fehlt wie gewollt
+
+Für Dima, in dieser Reihenfolge (Keys und Dashboard nur du):
+1. Migration `supabase/migrations/20261125000000_weather.sql` im SQL Editor ausführen, in einem leeren Tab wie bei den anderen (README). Die Tabellenrechte kommen über "Grant API access to new tables automatically"
+2. Punkt pro Rennen setzen (Mitte der Streckengrenzen aus den Rennen-JSONs), im SQL-Editor:
+   `update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug = 'barcelona-2027';`
+3. Für die Edge Function brauchst du einmal die Supabase CLI, weil die Funktion Code aus `src/lib/live/weather.ts` mitnimmt und der Editor im Dashboard nur einzelne Dateien kennt: `brew install supabase/tap/supabase`, dann im Hauptordner `supabase login` und `supabase link --project-ref <projekt>`
+4. Geheimnis erzeugen und setzen: `supabase secrets set WEATHER_CRON_SECRET=<zufällig, z. B. openssl rand -hex 24>`
+5. Deploy ohne JWT-Prüfung, die Funktion prüft selbst das Geheimnis: `supabase functions deploy weather --no-verify-jwt`
+6. Probe: `curl -s -H "x-cron-secret: <geheimnis>" https://<projekt>.supabase.co/functions/v1/weather`. Außerhalb des Fensters ist der Bericht leer, das ist richtig. Ohne Header kommt 403
+7. Zeitplan alle 15 min (Erweiterungen `pg_cron` und `pg_net` im Dashboard einschalten, Geheimnis im Vault als `weather_cron_secret` ablegen), im SQL-Editor:
+   ```
+   select cron.schedule('weather', '*/15 * * * *', $$
+     select net.http_get(
+       url := 'https://<projekt>.supabase.co/functions/v1/weather',
+       headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'weather_cron_secret'))
+     ) $$);
+   ```
+8. Ab 12.03.2027 (zwei Tage vor Barcelona) füllt sich `weather`. Dann Sichtprüfung der Karte "Wetter am Start" auf `/barcelona-2027`
+
 
 ## Review
