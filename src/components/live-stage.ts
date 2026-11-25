@@ -45,7 +45,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     json<number[]>(`/data/${race.slug}/trees.json`),
     json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
   ]);
-  // Weather only for the replay on its own course: race-day values at replay time. A test run elsewhere gets none (030).
+  // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
+  // on the race page it shows the real forecast for its own start or live values from Supabase instead (031).
   const ownReplay = race.slug === stage.dataset.recording && race.plannedStart;
   const weather = ownReplay ? await maybeJson<WeatherSeries>(`/data/${race.slug}/weather.json`) : null;
   const startMs = race.plannedStart ? Date.parse(race.plannedStart) : NaN;
@@ -105,6 +106,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let weatherAtStep = NaN;
   /** Rows of public.weather for the race page outside the own replay, filled below (031). */
   let liveRows: WeatherRow[] = [];
+  /** New rows: forget the shown step, a newer forecast for the same step must replace the old one. */
+  const setWeatherRows = (rows: WeatherRow[]) => {
+    liveRows = rows;
+    weatherAtStep = NaN;
+    for (const c of document.querySelectorAll<HTMLElement>(".wx-credit")) c.hidden = !rows.length;
+  };
   function showWeather(t: number) {
     let w: Weather | null = null;
     let caption = "Wetter";
@@ -113,7 +120,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       // Real clock, not replay time: the forecast and the live values belong to the real race day.
       const live = liveWeather(liveRows, Date.now(), startMs, null);
       w = live?.weather ?? null;
-      if (live?.mode === "start") caption = "Wetter am Start";
+      if (live?.mode === "start") caption = "Zum Start";
     }
     el("hud-weather").hidden = !w;
     put("hud-wx-caption", caption);
@@ -315,8 +322,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (!weather && race.plannedStart) {
       const loadWeather = async () => {
         const { data } = await db.from("weather").select("race_slug, valid_at, model, temp, feels, precip, wind, dir, code, is_day, fetched_at").eq("race_slug", race.slug);
-        if (data) liveRows = data as WeatherRow[];
-        for (const c of document.querySelectorAll<HTMLElement>(".wx-credit")) c.hidden = !liveRows.length;
+        if (data) setWeatherRows(data as WeatherRow[]);
       };
       void loadWeather();
       setInterval(loadWeather, 5 * 60_000);
@@ -396,6 +402,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
         view = mount()!;
       },
       /** Jump to race time t (seconds), spots behind count as passed without an event. */
+      /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
+      weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),
       seek(t: number) {
         clearTimeout(opening);
         const now = performance.now();

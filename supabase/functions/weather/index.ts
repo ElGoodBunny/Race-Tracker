@@ -4,7 +4,7 @@
 // Data: Open-Meteo.com, CC BY 4.0. Viewers read the table, their browser never talks to Open-Meteo.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { fromOpenMeteo, inFetchWindow, toRows } from "../../../src/lib/live/weather.ts";
+import { fromOpenMeteo, inFetchWindow, toRows } from "../_shared/weather.ts";
 
 // Open-Meteo picks the best model for the place (ICON-D2 in Germany, AROME or ECMWF in Spain). Stored per row.
 const MODEL = "best_match";

@@ -182,6 +182,8 @@ const placeholder = Astro.slots.has("placeholder");
     .wx-wind { display: none; }
     .wx { width: 20px; height: 20px; }
     #hud-weather .row { gap: var(--s50); }
+    /* One line each, the card is about 107 px wide next to two others. */
+    #hud-weather > .caption-4, #hud-weather > .caption-5 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .trail { display: none; }
     .bar { right: var(--s100); top: calc(var(--s800) + var(--s300)); transform: none; }
     .toast { bottom: auto; top: calc(var(--s900) + var(--s400)); }

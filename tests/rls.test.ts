@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { fromOpenMeteo, toRows } from "../src/lib/live/weather";
 
 const ADMIN = "11111111-1111-1111-1111-111111111111";
 const GUEST = "22222222-2222-2222-2222-222222222222";
@@ -366,5 +367,14 @@ describe("weather", () => {
     expect((await db.query<{ lat: number | null }>("select weather_lat lat from public.races where slug = 'hamburg-2026'")).rows[0].lat).toBeNull();
     expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 53.5645, weather_lng = 9.969 where slug = 'hamburg-2026'")).toBe("ok");
     expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 91 where slug = 'hamburg-2026'")).toMatch(/check constraint/);
+  });
+
+  it("takes the rows the Edge Function builds from a real Open-Meteo answer (best_match, Barcelona, 25.11.)", async () => {
+    const raw = JSON.parse(readFileSync(new URL("./fixtures/open-meteo-barcelona-best-match-2026-11-25.json", import.meta.url), "utf8"));
+    const rows = toRows(fromOpenMeteo(raw, { model: "best_match" }), "hamburg-2026", "2026-11-25T10:00:00Z");
+    const json = JSON.stringify(rows).replace(/'/g, "''");
+    await db.exec(`insert into public.weather select * from json_populate_recordset(null::public.weather, '${json}')`);
+    const r = await db.query<{ n: number }>("select count(*)::int n from public.weather where model = 'best_match'");
+    expect(r.rows[0].n).toBe(96);
   });
 });
