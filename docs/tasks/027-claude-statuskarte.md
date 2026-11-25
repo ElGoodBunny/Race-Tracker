@@ -1,6 +1,6 @@
 # 027 Statuskarte
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/027-statuskarte
 Roadmap: Phase 1, Statuskarte: km, Pace, Zielzeit-Prognose, "zuletzt gesehen"
 

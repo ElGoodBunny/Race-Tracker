@@ -1,6 +1,6 @@
 # 024 Pinnwand mit Gast-Anmeldung
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/024-gast-onboarding
 Roadmap: Phase 1, Gast-Onboarding und Pinnwand
 

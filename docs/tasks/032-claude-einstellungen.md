@@ -1,6 +1,6 @@
 # 032 Einstellungen und Split-Eingabe
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/032-einstellungen
 Roadmap: Phase 1, Einstellungen (nur Dima) und Zwischenzeiten-Tabelle und Split-Eingabe
 

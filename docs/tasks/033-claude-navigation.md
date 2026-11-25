@@ -1,6 +1,6 @@
 # 033 Navigation, FAQ, Abschluss
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/033-navigation (auf `claude/032-einstellungen`, weil beide `[race].astro` und den Footer ändern. Erst 032 mergen)
 Roadmap: Phase 1, Schwebende Navigation mit Abschnittsmarkierung, Vollbildmenü mobil und FAQ, Abschluss, Footer mit Quellen
 

@@ -1,6 +1,6 @@
 # 031 Wetter live über Supabase
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/031-wetter-live
 Roadmap: Phase 2, Schritt 12, Wetter vor dem Start und live (VISION 4)
 

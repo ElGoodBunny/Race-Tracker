@@ -1,6 +1,6 @@
 # 026 Gesehen-Button
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/026-gesehen
 Roadmap: Phase 1, Pinnwand mit Schnellnachrichten und "Gesehen"-Button
 

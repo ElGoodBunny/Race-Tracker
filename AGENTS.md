@@ -84,15 +84,15 @@ Roadmap: <Phase und Schritt>
 - 017 3D-Ansicht in der Rennseite (Phase 2, Schritte 15 und 13): claude, erledigt
 - 018 Datenschicht Supabase (Phase 1): claude, erledigt
 - 019 Fehlertexte (Phase 1): claude, erledigt
-- 021 Funktionsrechte (Phase 1, Supabase): claude, review
-- 024 Pinnwand mit Gast-Anmeldung (Phase 1): claude, review
-- 025 Cheering Spots aus Supabase (Phase 1): claude, review
-- 026 Gesehen-Button (Phase 1): claude, review
-- 027 Statuskarte (Phase 1): claude, review
-- 028 Zwischenzeiten (Phase 1): claude, review
-- 029 Hero mit Phase (Phase 1): claude, review
+- 021 Funktionsrechte (Phase 1, Supabase): claude, erledigt
+- 024 Pinnwand mit Gast-Anmeldung (Phase 1): claude, erledigt
+- 025 Cheering Spots aus Supabase (Phase 1): claude, erledigt
+- 026 Gesehen-Button (Phase 1): claude, erledigt
+- 027 Statuskarte (Phase 1): claude, erledigt
+- 028 Zwischenzeiten (Phase 1): claude, erledigt
+- 029 Hero mit Phase (Phase 1): claude, erledigt
 - 030 Wetter im HUD, Replay (Phase 2, Schritt 12): claude, erledigt
-- 031 Wetter live über Supabase (Phase 2, Schritt 12): claude, review
-- 032 Einstellungen und Split-Eingabe (Phase 1): claude, review
-- 033 Navigation, FAQ, Abschluss (Phase 1): claude, review
-- 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, review
+- 031 Wetter live über Supabase (Phase 2, Schritt 12): claude, erledigt
+- 032 Einstellungen und Split-Eingabe (Phase 1): claude, erledigt
+- 033 Navigation, FAQ, Abschluss (Phase 1): claude, erledigt
+- 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, erledigt

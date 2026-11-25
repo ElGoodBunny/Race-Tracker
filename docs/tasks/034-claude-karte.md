@@ -1,6 +1,6 @@
 # 034 Spot per Tippen, 2D-Karte als Ersatz
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/034-karte (auf `claude/033-navigation`, das auf 032 aufbaut. Erst 032 und 033 mergen)
 Roadmap: Phase 1, Interaktive 2D-Karte: Läufer, gelaufener Teil, Spots, Tippen setzt Spot, Neigen-Ansicht, Mobil-Labels
 

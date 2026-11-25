@@ -1,6 +1,6 @@
 # 029 Hero mit Phase
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/029-hero
 Roadmap: Phase 1, Hero mit Phase (vor dem Start, live, im Ziel) und phasenabhängiger Hauptaktion
 

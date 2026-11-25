@@ -1,6 +1,6 @@
 # 028 Zwischenzeiten
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/028-zwischenzeiten
 Roadmap: Phase 1, Zwischenzeiten-Tabelle und Split-Eingabe (nur Dima), hier nur die Tabelle
 

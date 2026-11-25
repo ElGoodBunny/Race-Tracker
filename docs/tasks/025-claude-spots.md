@@ -1,6 +1,6 @@
 # 025 Cheering Spots aus Supabase
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/025-cheering-spots
 Roadmap: Phase 1, Cheering Spots mit ETA, eigener Spot hervorgehoben
 

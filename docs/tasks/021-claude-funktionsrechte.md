@@ -1,6 +1,6 @@
 # 021 Funktionsrechte
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/021-funktionsrechte
 Roadmap: Phase 1, Supabase-Projekt (Sicherheit)
 
