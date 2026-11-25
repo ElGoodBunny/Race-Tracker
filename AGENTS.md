@@ -93,3 +93,6 @@ Roadmap: <Phase und Schritt>
 - 029 Hero mit Phase (Phase 1): claude, review
 - 030 Wetter im HUD, Replay (Phase 2, Schritt 12): claude, erledigt
 - 031 Wetter live über Supabase (Phase 2, Schritt 12): claude, review
+- 032 Einstellungen und Split-Eingabe (Phase 1): claude, review
+- 033 Navigation, FAQ, Abschluss (Phase 1): claude, review
+- 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, review

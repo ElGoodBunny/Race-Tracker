@@ -132,6 +132,8 @@ const placeholder = Astro.slots.has("placeholder");
   .fill { height: 100%; background: var(--route); transform-origin: left; transform: scaleX(0); }
   .values { display: flex; flex-direction: column; gap: var(--s75); }
   .values div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s200); }
+  /* Fixed width for the numbers: "k. A." turning into "5:12 /km" must not move the value (layout shift). */
+  .values dd.mono { min-width: 9ch; text-align: right; }
   #hud-quality { display: inline-flex; align-items: center; gap: var(--s75); }
   .dot { width: var(--s75); height: var(--s75); border-radius: 9999px; background: var(--good); }
   .dot.estimated { background: var(--warn); }
