@@ -51,4 +51,10 @@ Geprüft:
 - Sichtprüfung lokal: Hamburg hell 800 px (Leiste, Markierung wandert auf "Pinnwand" und "FAQ", FAQ auf und zu, Abschluss "Danke fürs Anfeuern" mit "Zeiten ansehen"), Barcelona dunkel 375 px (Menü auf, Escape zu, Seite wieder scrollbar, kein waagrechter Überlauf), Barcelona hell 375 px, Barcelona dunkel Desktop über der 3D-Ansicht
 - Nicht geprüft: Phase "live" in Leiste und Abschluss im Browser (gleicher Weg wie im Hero, `finalText` im Test)
 
+Nachtrag (Branch `claude/033-fix-pace-spalte`):
+- `npm run e2e` war seit diesem Paket rot: "3D erst beim Sichtbarwerden, ohne Layout-Verschiebung" maß 0,00008 statt 0 (Hamburg und Barcelona). Per Bisect gefunden, erster roter Commit 8f4dc52
+- Ursache: Durch `scroll-margin-top` liegt die Zeile "Pace jetzt" im Test jetzt im Fenster. Beim Replay-Start wird "k. A." zu "4:33 /km", der rechtsbündige Wert wächst nach links, das zählt als Verschiebung. Vorher lag die Zeile außerhalb und wurde nicht gemessen
+- Fix: Zahlen im Panel (`.values dd.mono`) mit fester Mindestbreite 9ch, rechtsbündig
+- Geprüft: `npm run e2e` 9 grün, `npm test` 412 grün, `npm run check` 0 Fehler, Panel hell und dunkel auf Desktop 1280 px und Handy 390 px angesehen
+
 ## Review
