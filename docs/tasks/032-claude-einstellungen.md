@@ -67,4 +67,10 @@ Für Dima am echten Projekt:
 3. Einmal speichern (zum Beispiel Startnummer), einen Split bei 5 km eintragen und wieder löschen, LiveTrack-Link setzen. Erwartet: Startnummer im Hero, Split in der Tabelle als "offiziell", Status "Link hinterlegt seit …"
 4. Start/Ziel nicht am echten Barcelona-Rennen testen, oder danach zurücksetzen
 
+Nachtrag 25.11., Fehler beim echten Test:
+- Dimas Anmeldung kam bei Supabase an (`/auth/v1/verify` 303, `last_sign_in_at` gesetzt), auf der Seite gab es aber keine Sitzung. Danach kam kein einziger Aufruf von `is_admin` mehr an
+- Ursache: Der Rücksprung war `…/barcelona-2027#einstellungen`. Supabase hängt `#access_token=…` an, mit zwei `#` findet supabase-js das Token nicht
+- Fix: `loginRedirect` ohne `#` (Test erst rot "loginRedirect is not a function", dann grün). Der Bereich klappt nach der Anmeldung trotzdem auf und scrollt hin
+- Der nachgebaute Client in der Sichtprüfung hat das nicht zeigen können, weil er die Anmeldung über `_notifyAllSubscribers` vorgetäuscht hat
+
 ## Review

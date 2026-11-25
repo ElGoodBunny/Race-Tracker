@@ -11,6 +11,7 @@ import {
   liveTrackStatus,
   localToIso,
   loadRole,
+  loginRedirect,
   officialSplits,
   saveSettings,
   sendMagicLink,
@@ -209,5 +210,12 @@ describe("sendMagicLink", () => {
     const { client, calls } = fakeClient();
     expect(await sendMagicLink(client, "dima", "https://example.com/")).toEqual({ error: "Gib eine E-Mail-Adresse ein." });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("loginRedirect", () => {
+  it("has no fragment: Supabase appends #access_token, a second # hides it from supabase-js", () => {
+    expect(loginRedirect({ origin: "http://localhost:4322", pathname: "/barcelona-2027" })).toBe("http://localhost:4322/barcelona-2027");
+    expect(loginRedirect({ origin: "https://example.com", pathname: "/hamburg-2026" })).not.toContain("#");
   });
 });
