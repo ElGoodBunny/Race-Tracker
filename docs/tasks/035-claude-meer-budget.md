@@ -42,13 +42,14 @@ Umgesetzt:
 - `scripts/sea-km.ts`: Abschnitte aus dem OSM-Cache. Barcelona bei 300 m: km 23,38 bis 24,75 (Port Vell), 26,93 bis 30,10 (Barceloneta bis Fòrum), 38,57 bis 39,12 (Port Olímpic). Drei statt einem, Grenze nicht angepasst, siehe `docs/decisions/2026-11-25-meer-abschnitt.md`
 - `new-race.ts` reicht `waterKm` und `seaKm` aus der Konfig durch, Schema um `seaKm` ergänzt. Wasserstellen für Barcelona leer, im Repo gibt es dafür keine Quelle
 - FAQ: "Wo läuft die Strecke am Meer?" in der Ich-Form wie die anderen Antworten, 2 Tests erst rot, dann grün. Datentest: Barcelona hat einen Abschnitt über km 27 bis 30
-- Budget gemessen (Werte in der Roadmap). Dateien mit `gzip -9`, Code aus `npm run build` (three, live-stage, scene), Dreiecke über `__live.view.stats()` auf `/barcelona-2027` bei 1280 × 800 nach `seek` an Start, Sagrada Família, Port Vell, km 28,5 und Ziel
+- Budget gemessen. Dateien mit `gzip -9`: `scene.json` 442 kB, `trees.json` 138 kB. Code aus `npm run build`: three, live-stage und scene zusammen 164 kB gzip, mit Supabase 222 kB. Dreiecke über `__live.view.stats()` auf `/barcelona-2027` bei 1280 × 800: Übersicht 382.055. Folgemodus mit `seek` alle 300 s, km aus `#hud-km` abgelesen, 44 Stellen von km 0,1 bis 42,2: 34.820 (km 29,1) bis 141.348 (km 40,5)
+- **Budget im Folgemodus verfehlt** an drei Stellen: km 21,0 mit 133.993, km 40,5 mit 141.348, km 41,4 mit 122.142. Grenze 120.000. Eine erste Messung hatte Zeit und km falsch zugeordnet (`km × 273 s`), die Werte daraus sind verworfen. Beheben ist nicht Teil dieses Pakets, Roadmap-Punkt bleibt offen
 
 Abweichungen:
 - Anzeige nur im FAQ, Band in 3D und 2D zurückgestellt (Entscheidung mit Alternativen)
 
 Geprüft:
-- `npm test` 427 grün, `npm run check` 0 Fehler, `npm run e2e` 8 grün, 1 rot: `pinch.e2e.ts` "Zoom mit zwei Fingern", größter Schritt 6,5 statt unter 5. Auf `phase-2` (fbfc989) ohne dieses Paket genauso rot, am Mittag beim Merge von 031 noch grün. Nicht angefasst, gemeldet
+- `npm test` 427 grün, `npm run check` 0 Fehler, `npm run e2e` 8 grün, 1 rot: `pinch.e2e.ts` "Zoom mit zwei Fingern", größter Schritt 6,50 bis 6,51 statt unter 5, bei jedem Lauf gleich. Derselbe Commit 692be31 war um 16:10 grün und ist um 17:03 rot, ebenso `phase-2` (fbfc989) ohne dieses Paket. Ursache liegt also nicht im Code, sondern in Umgebung oder Uhrzeit, noch ungeklärt. Nicht angefasst, gemeldet
 - Sichtprüfung des neuen FAQ-Eintrags auf `/barcelona-2027`, hell und dunkel, Handy 390 px und Desktop 1280 px
 - Nicht geprüft: 60 Bilder pro Sekunde auf Dimas Handy
 
