@@ -1,6 +1,6 @@
 # 035 Strecke am Meer, Wasserstellen per Konfig, Budget
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/035-meer
 Roadmap: Phase 3, alle drei Punkte
 
@@ -36,5 +36,21 @@ Phase 3 der Roadmap: Ein neues Rennen soll in 10 Minuten stehen, Barcelona soll 
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- Basislinie: `new-race.ts` mit der Barcelona-Konfig erzeugte die eingecheckte JSON bis auf `"runner": "Dima"`. Das Feld war später von Hand in die JSON gekommen und fehlte in der Konfig, der nächste Lauf hätte es gelöscht. Jetzt in der Konfig, Lauf bytegleich
+- `kmNearLines` in `src/lib/course.ts`: 3 Tests mit künstlicher Küste, erst rot ("kmNearLines is not a function"), dann grün
+- `scripts/sea-km.ts`: Abschnitte aus dem OSM-Cache. Barcelona bei 300 m: km 23,38 bis 24,75 (Port Vell), 26,93 bis 30,10 (Barceloneta bis Fòrum), 38,57 bis 39,12 (Port Olímpic). Drei statt einem, Grenze nicht angepasst, siehe `docs/decisions/2026-11-25-meer-abschnitt.md`
+- `new-race.ts` reicht `waterKm` und `seaKm` aus der Konfig durch, Schema um `seaKm` ergänzt. Wasserstellen für Barcelona leer, im Repo gibt es dafür keine Quelle
+- FAQ: "Wo läuft die Strecke am Meer?" in der Ich-Form wie die anderen Antworten, 2 Tests erst rot, dann grün. Datentest: Barcelona hat einen Abschnitt über km 27 bis 30
+- Budget gemessen (Werte in der Roadmap). Dateien mit `gzip -9`, Code aus `npm run build` (three, live-stage, scene), Dreiecke über `__live.view.stats()` auf `/barcelona-2027` bei 1280 × 800 nach `seek` an Start, Sagrada Família, Port Vell, km 28,5 und Ziel
+
+Abweichungen:
+- Anzeige nur im FAQ, Band in 3D und 2D zurückgestellt (Entscheidung mit Alternativen)
+
+Geprüft:
+- `npm test` 427 grün, `npm run check` 0 Fehler, `npm run e2e` 8 grün, 1 rot: `pinch.e2e.ts` "Zoom mit zwei Fingern", größter Schritt 6,5 statt unter 5. Auf `phase-2` (fbfc989) ohne dieses Paket genauso rot, am Mittag beim Merge von 031 noch grün. Nicht angefasst, gemeldet
+- Sichtprüfung des neuen FAQ-Eintrags auf `/barcelona-2027`, hell und dunkel, Handy 390 px und Desktop 1280 px
+- Nicht geprüft: 60 Bilder pro Sekunde auf Dimas Handy
+
 
 ## Review

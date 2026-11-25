@@ -96,4 +96,4 @@ Roadmap: <Phase und Schritt>
 - 032 Einstellungen und Split-Eingabe (Phase 1): claude, erledigt
 - 033 Navigation, FAQ, Abschluss (Phase 1): claude, erledigt
 - 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, erledigt
-- 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, in Arbeit
+- 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, review
