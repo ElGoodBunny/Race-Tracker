@@ -97,4 +97,4 @@ Roadmap: <Phase und Schritt>
 - 033 Navigation, FAQ, Abschluss (Phase 1): claude, erledigt
 - 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, erledigt
 - 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, review
-- 036 Feinere Kacheln im Folgemodus (Phase 3, Budget): claude, in Arbeit
+- 036 Feinere Kacheln im Folgemodus (Phase 3, Budget): claude, review

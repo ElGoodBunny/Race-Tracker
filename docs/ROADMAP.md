@@ -114,9 +114,9 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 
 ## Phase 3: Neues Rennen in 10 Minuten
 - [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Offen: Wasserstellen für Barcelona, im Repo gibt es dafür keine Quelle
-- [ ] Performance-Budget an Barcelona prüfen
+- [x] Performance-Budget an Barcelona prüfen
   - [x] Gemessen 25.11. (Paket 035): `scene.json` 442 kB und `trees.json` 138 kB gzip, 3D-Code 164 kB gzip, Übersicht 382.055 Dreiecke, alles unter den Grenzen. Folgemodus alle 300 s des Replays bei 1280 × 800: 34.820 bis 141.348 Dreiecke, über 120.000 bei km 21,0 (133.993), 40,5 (141.348) und 41,4 (122.142)
-  - [ ] Folgemodus an diesen drei Stellen unter 120.000 bringen. 60 Bilder pro Sekunde siehe Schritt 15
+  - [x] Folgemodus unter 120.000: zwei Kachelstufen, im Folgemodus bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen (Paket 036). 60 Bilder pro Sekunde siehe Schritt 15
 - [x] Strecke am Meer (km 27 bis 30, gemessen gegen OSM-Küstenlinie, Grenze 300 m) hervorheben (Sagrada Família siehe Schritt 14). Gemessen km 26,93 bis 30,10, dazu 23,38 bis 24,75 und 38,57 bis 39,12, im FAQ genannt (Paket 035, `docs/decisions/2026-11-25-meer-abschnitt.md`). Offen: Band in 3D und 2D, zurückgestellt
 
 ## Phase 4: Live gehen

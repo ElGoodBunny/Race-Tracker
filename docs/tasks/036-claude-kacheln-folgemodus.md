@@ -1,6 +1,6 @@
 # 036 Feinere Kacheln im Folgemodus
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/036-kacheln (auf `claude/035-meer`)
 Roadmap: Phase 3, Performance-Budget an Barcelona
 
@@ -29,5 +29,18 @@ Paket 035 hat gemessen: Im Folgemodus liegt Barcelona an mehreren Stellen über 
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- `cellMesh` und `rangeSphere` in `geometry.ts`, 2 Tests erst rot ("cellMesh is not a function"), dann grün: Zellen teilen die Kachel ohne Lücke und doppelt, gleiche Dreieckssumme, jede Zelle in ihrer Hüllkugel
+- `scene.ts`: pro 400-m-Kachel ein Puffer, die Übersicht zeichnet ihn ganz, bis `FINE_UNTIL_M` = 400 m Kameraabstand zeichnen 200-m-Zellen mit `drawRange` auf denselben Puffern. Umschalten in `setDistance`. Kein zusätzlicher Grafikspeicher, deshalb keine Größe der Puffer geloggt
+- Messwerte in `docs/decisions/2026-11-13-3d-konzept.md` (Nachtrag 25.11.): Übersicht gleich, Folgemodus Barcelona bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen, Handy bis 72.817 und 42, Hamburg bis 61.906 und 56
+
+Abweichungen:
+- Herausgezoomt auf 400 m bis 92 Aufrufe (fein) statt bis 150.135 Dreiecke (grob). Keine Stufe hält dort beide Grenzen, entschieden für fein, Begründung in der Entscheidung
+
+Geprüft:
+- `npm test` 429 grün, `npm run check` 0 Fehler, `npm run e2e` 9 grün. Der Pinch-Check aus 035 ist wieder grün: größter Schritt 3,44 statt 6,50. Passt dazu, dass er mit der Zeit pro Bild wächst
+- Sichtprüfung alt gegen neu bei km 21 und 40, hell und dunkel, Desktop und Handy: 0,15 bis 0,57 % der Pixel anders, nur der Läufer
+- Nicht geprüft: 60 Bilder pro Sekunde auf Dimas Handy
+
 
 ## Review

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
-import { TILE_M, areaMesh, buildingMesh, groupTiles, type Mesh } from "../src/lib/view3d/geometry";
+import { TILE_M, areaMesh, buildingMesh, cellMesh, groupTiles, rangeSphere, type Mesh } from "../src/lib/view3d/geometry";
 
 const scene = unpackScene(JSON.parse(readFileSync("public/data/hamburg-2026/scene.json", "utf8")));
 
@@ -119,6 +119,40 @@ describe("groupTiles", () => {
       [0, 0, 1],
       [1, 0, 1],
     ]);
+  });
+});
+
+describe("cellMesh (Paket 036)", () => {
+  // One 400 m tile with buildings in three of its four 200 m cells, two in the same cell.
+  const bs = [
+    { ring: square(10, 10, 10), h: 10 },
+    { ring: square(50, 50, 20), h: 30 },
+    { ring: square(250, 20, 10), h: 10 },
+    { ring: square(260, 300, 15), h: 20 },
+  ];
+  const { mesh, cells } = cellMesh(bs);
+  const tris = (m: Mesh) => m.indices.length / 3;
+
+  it("splits a tile into 200 m cells that draw every building once, with the same triangles as the whole tile", () => {
+    expect(cells).toHaveLength(3);
+    expect(tris(mesh)).toBe(tris(buildingMesh(bs)));
+    expect(cells.reduce((n, c) => n + c.count, 0)).toBe(mesh.indices.length);
+    expect(cells[0].start).toBe(0);
+    for (let i = 1; i < cells.length; i++) expect(cells[i].start).toBe(cells[i - 1].start + cells[i - 1].count);
+    expect(cells.map((c) => c.count / 3)).toEqual(groupTiles(bs, TILE_M / 2).map((t) => tris(buildingMesh(t.buildings))));
+  });
+
+  it("indices of a cell point at its own vertices only", () => {
+    for (const c of cells) {
+      const ids = mesh.indices.slice(c.start, c.start + c.count);
+      const s = rangeSphere(mesh, c.start, c.count);
+      for (const i of ids) {
+        const d = Math.hypot(mesh.positions[i * 3] - s[0], mesh.positions[i * 3 + 1] - s[1], mesh.positions[i * 3 + 2] - s[2]);
+        expect(d).toBeLessThanOrEqual(s[3] + 1e-6);
+      }
+      // A cell is 200 m wide, its sphere stays far smaller than the one of the whole tile.
+      expect(s[3]).toBeLessThan(160);
+    }
   });
 });
 

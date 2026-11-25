@@ -3,11 +3,11 @@
 
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, type Material, type PerspectiveCamera, type Scene,
+  MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene,
 } from "three";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
-import { areaMesh, buildingMesh, groupTiles, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, type Mesh as MeshData } from "./geometry";
+import { areaMesh, cellMesh, groupTiles, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, type Mesh as MeshData } from "./geometry";
 import type { Layer } from "./layer";
 import type { Track } from "./world";
 
@@ -24,6 +24,9 @@ export function depthRange(d: number) {
   const fogFar = (d * 1400) / 140;
   return { near: d / 50, far: fogFar, fogNear, fogFar };
 }
+
+/** Up to this camera distance (m) the buildings are drawn by 200 m cells, further out by 400 m tiles (Paket 036). */
+export const FINE_UNTIL_M = 400;
 
 function toGeometry(m: MeshData): BufferGeometry {
   const g = new BufferGeometry();
@@ -59,17 +62,34 @@ export function createCity(data: SceneData): City {
   const water = flatLayer(toGeometry(areaMesh(data.water)), 2);
   group.add(ground, parks, water);
 
-  // One mesh per 400 m tile, so three.js skips tiles outside the view by itself.
+  // One mesh per 400 m tile, so three.js skips tiles outside the view by itself. Close up a 400 m tile is drawn whole
+  // as soon as a corner is in view, so the follow mode draws its 200 m cells instead, on the same buffers (Paket 036).
   const buildingMat = new MeshLambertMaterial({ flatShading: true });
   let triangles = 0;
   const tiles = groupTiles(data.buildings);
+  const coarse = new Group();
+  const fine = new Group();
   for (const t of tiles) {
-    const m = buildingMesh(t.buildings);
+    const { mesh: m, cells } = cellMesh(t.buildings);
     triangles += m.indices.length / 3;
-    const mesh = new Mesh(toGeometry(m), buildingMat);
+    const g = toGeometry(m);
+    const mesh = new Mesh(g, buildingMat);
     mesh.renderOrder = 3;
-    group.add(mesh);
+    coarse.add(mesh);
+    for (const c of cells) {
+      const cg = new BufferGeometry();
+      cg.setAttribute("position", g.getAttribute("position"));
+      cg.setIndex(g.getIndex());
+      cg.setDrawRange(c.start, c.count);
+      const [x, y, z, r] = rangeSphere(m, c.start, c.count);
+      cg.boundingSphere = new Sphere(new Vector3(x, y, z), r);
+      const cm = new Mesh(cg, buildingMat);
+      cm.renderOrder = 3;
+      fine.add(cm);
+    }
   }
+  fine.visible = false;
+  group.add(coarse, fine);
 
   // Roofs facing up get hemi + sun ≈ π, so they show the token colour. Walls come out darker,
   // the ones facing the sun (south west, 50° high) lighter than the others.
@@ -95,6 +115,8 @@ export function createCity(data: SceneData): City {
       buildingMat.color.set(c.building);
     },
     setDistance(camera, scene, d) {
+      fine.visible = d <= FINE_UNTIL_M;
+      coarse.visible = !fine.visible;
       const r = depthRange(d);
       camera.near = r.near;
       camera.far = r.far;

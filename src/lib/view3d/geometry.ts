@@ -134,6 +134,49 @@ export function groupTiles<T extends Polygon>(buildings: T[], size = TILE_M): Ti
   return [...tiles.values()].sort((a, b) => a.ix - b.ix || a.iy - b.iy);
 }
 
+/**
+ * The buildings of one tile as one mesh, sorted by cells of half the tile size, plus the index range of every cell.
+ * The overview draws the whole mesh, the follow mode one draw per cell on the same buffers, so only cells in view
+ * count (docs/tasks/036-claude-kacheln-folgemodus.md).
+ */
+export function cellMesh(buildings: Building[], size = TILE_M / 2): { mesh: Mesh; cells: { start: number; count: number }[] } {
+  const parts = groupTiles(buildings, size).map((c) => buildingMesh(c.buildings));
+  const positions = new Float32Array(parts.reduce((n, m) => n + m.positions.length, 0));
+  const indices = new Uint32Array(parts.reduce((n, m) => n + m.indices.length, 0));
+  const cells: { start: number; count: number }[] = [];
+  let p = 0;
+  let i = 0;
+  for (const m of parts) {
+    positions.set(m.positions, p);
+    const base = p / 3;
+    for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k] + base;
+    cells.push({ start: i, count: m.indices.length });
+    p += m.positions.length;
+    i += m.indices.length;
+  }
+  return { mesh: { positions, indices }, cells };
+}
+
+/** Bounding sphere [x, y, z, radius] of the vertices an index range uses: centre of their box, radius to the farthest. */
+export function rangeSphere(m: Mesh, start: number, count: number): [number, number, number, number] {
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (let k = start; k < start + count; k++) {
+    const v = m.indices[k] * 3;
+    for (let a = 0; a < 3; a++) {
+      lo[a] = Math.min(lo[a], m.positions[v + a]);
+      hi[a] = Math.max(hi[a], m.positions[v + a]);
+    }
+  }
+  const c = [0, 1, 2].map((a) => (lo[a] + hi[a]) / 2);
+  let r = 0;
+  for (let k = start; k < start + count; k++) {
+    const v = m.indices[k] * 3;
+    r = Math.max(r, Math.hypot(m.positions[v] - c[0], m.positions[v + 1] - c[1], m.positions[v + 2] - c[2]));
+  }
+  return [c[0], c[1], c[2], r];
+}
+
 /* ---------- trees (step 6) ---------- */
 
 /** Trees are drawn around the camera target up to this distance (m), at most TREE_MAX of them, the nearest first. */
