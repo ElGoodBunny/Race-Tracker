@@ -154,6 +154,15 @@ export async function liveTrackStatus(client: SupabaseClient, slug: string): Pro
  * so the form does not tell who has an account. Only a missing network and a failed bot check are reported.
  * Supabase asks for the Turnstile token on every sign-in, not only the anonymous one.
  */
+/**
+ * Where the mail link leads back to: this page, without a fragment. Supabase appends "#access_token=…";
+ * with "#einstellungen" in front supabase-js does not find the token and no session starts (found 25.11.).
+ * The settings scroll into view on their own after the sign-in.
+ */
+export function loginRedirect(loc: Pick<Location, "origin" | "pathname">): string {
+  return `${loc.origin}${loc.pathname}`;
+}
+
 export function checkEmail(raw: string): { email: string } | { error: string } {
   const email = raw.trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { email } : { error: "Gib eine E-Mail-Adresse ein." };

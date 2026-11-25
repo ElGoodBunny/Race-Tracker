@@ -10,6 +10,7 @@ import {
   isoToLocal,
   liveTrackStatus,
   loadRole,
+  loginRedirect,
   officialSplits,
   saveSettings,
   sendMagicLink,
@@ -150,7 +151,7 @@ export function startSettings(root: HTMLElement): void {
     busy = true;
     fieldErr(mail, loginErr, "");
     loginHint.hidden = true;
-    const r = await sendMagicLink(db, email.email, `${location.origin}${location.pathname}${HASH}`, captchaToken);
+    const r = await sendMagicLink(db, email.email, loginRedirect(location), captchaToken);
     busy = false;
     // A token is good for one sign-in only.
     if (captchaId && window.turnstile) window.turnstile.reset(captchaId);
