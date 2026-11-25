@@ -89,4 +89,5 @@ Einspielen am 25.11. (Claude über die Supabase-Anbindung, Geheimnis von Dima):
 - Schritt 7: `pg_cron` und `pg_net` eingeschaltet, Job `weather` alle 15 min. Beides nur im Projekt, nicht als Migration im Repo, weil PGlite in den Tests diese Erweiterungen nicht hat
 - Probe: ohne Geheimnis 403, über `net.http_get` mit dem Geheimnis aus dem Vault 200 mit leerem Bericht (Barcelona liegt noch außerhalb des Fensters)
 - Advisor: keine Meldung zu `weather`
-- Offen: Abruf bei Open-Meteo und Upsert liefen im Projekt noch nie. Ab 12.03.2027 `select count(*) from public.weather` prüfen, dann Sichtprüfung auf `/barcelona-2027`
+- Live-Test 25.11., mit Dimas Zustimmung: Testrennen `zz-wettertest` mit Start in einer Stunde und dem Punkt von Barcelona angelegt, Funktion über `net.http_get` mit dem Geheimnis aus dem Vault aufgerufen. 96 Zeilen für den 25.11. von 0:00 bis 23:45 UTC, Modell `best_match`, keine Temperatur fehlt, zur Startzeit 12,2 °C, Code 0, Wind 27 km/h. Danach Testrennen gelöscht, die Wetterzeilen gingen mit (`on delete cascade`), `weather` wieder leer, in `races` nur Barcelona und Hamburg
+- Offen: Ab 12.03.2027 `select count(*) from public.weather` für Barcelona prüfen, dann Sichtprüfung auf `/barcelona-2027`
