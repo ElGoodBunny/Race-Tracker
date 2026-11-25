@@ -82,3 +82,11 @@ Review am 25.11. (Branch `claude/031-wetter-merge`, `claude/031-wetter-live` plu
 - `npm test` 421 grün, `npm run check` 0 Fehler, `npm run e2e` 9 grün
 - Sichtprüfung auf `/barcelona-2027` mit Zeilen aus der Fixture, auf den 14.03.2027 verschoben und über `__live.weatherRows` eingespielt: "Zum Start 13 °C bedeckt", Handy 390 px hell und Desktop 1280 px dunkel, Quellenangabe mit "Modellwerte"
 - Weiter offen: Die Edge Function lief noch nie. Nach dem Merge die Schritte 1 bis 7 oben, Schritt 1 vor oder mit dem Merge
+
+Einspielen am 25.11. (Claude über die Supabase-Anbindung, Geheimnis von Dima):
+- Schritte 1, 2 und 5: Migration `weather` (Inhalt gleich `20261125000000_weather.sql`), Punkt für Barcelona 41.3986/2.1843, Funktion `weather` v1 ohne JWT-Prüfung. Die Supabase CLI war dafür nicht nötig
+- Schritt 4 ohne CLI: Dima hat das Geheimnis im Dashboard unter Edge Functions, Secrets (`WEATHER_CRON_SECRET`) und im Vault (`weather_cron_secret`) angelegt
+- Schritt 7: `pg_cron` und `pg_net` eingeschaltet, Job `weather` alle 15 min. Beides nur im Projekt, nicht als Migration im Repo, weil PGlite in den Tests diese Erweiterungen nicht hat
+- Probe: ohne Geheimnis 403, über `net.http_get` mit dem Geheimnis aus dem Vault 200 mit leerem Bericht (Barcelona liegt noch außerhalb des Fensters)
+- Advisor: keine Meldung zu `weather`
+- Offen: Abruf bei Open-Meteo und Upsert liefen im Projekt noch nie. Ab 12.03.2027 `select count(*) from public.weather` prüfen, dann Sichtprüfung auf `/barcelona-2027`
