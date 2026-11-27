@@ -1,0 +1,53 @@
+# 005 Playwright-Wächter für den Datenschutz
+Besitzer: codex
+Status: offen
+Branch: codex/005-datenschutz-waechter (von `phase-2`)
+Roadmap: Phase 1 "Gast-Onboarding" (Prüfpunkt § 25 TDDDG) und Phase 4 "Keine Dritt-Requests aus dem Browser"
+
+## Worum es geht
+Zwei Regeln sollen nie still kaputtgehen:
+- Beim reinen Aufruf einer Seite meldet sich niemand bei Supabase an und es landet nichts von Supabase-Auth im Browser-Speicher. Anmelden darf die Seite erst, wenn ein Gast etwas schreibt.
+- Der Browser lädt nur von der eigenen Seite (und später von Supabase und dem CAPTCHA). Keine Fonts, Skripte oder Bilder von fremden Hosts.
+
+Heute sind beide Regeln erfüllt, die Tests müssen also grün laufen. Sie sollen später Alarm schlagen, wenn jemand das Gast-Onboarding oder ein Wetter-Widget falsch einbaut. Du schreibst nur Testcode.
+
+Lies vorher:
+- `AGENTS.md` (Spielregeln)
+- `docs/ROADMAP.md`, Abschnitt "Recht und Datenschutz"
+- `package.json`: Ist `@playwright/test` schon da, und gibt es eine `playwright.config.ts`?
+
+**Stopp-Regel:** Falls `@playwright/test` nicht in `package.json` steht, installierst du nichts. Trag in "Rückfragen" ein, was fehlt, und hör auf. Neue Abhängigkeiten entscheidet Dima.
+
+## Auftrag
+1. Neue Datei `tests/e2e/privacy.spec.ts`. Falls die vorhandene Playwright-Konfiguration E2E-Tests woanders erwartet, nimm diesen Ort und schreib es ins Ergebnis.
+2. Geprüft werden diese Seiten: `/`, `/hamburg-2026`, `/barcelona-2027`.
+3. Test "Kein Login beim Aufruf", für jede Seite:
+   - Seite laden, nichts anklicken, warten bis `networkidle`, dann 2 s zusätzlich.
+   - Kein Request, dessen URL `/auth/v1` enthält.
+   - Im `localStorage` kein Schlüssel, der auf `/^sb-.*-auth-token$/` passt. Im `sessionStorage` ebenso nicht.
+   - Kein Cookie, dessen Name mit `sb-` beginnt.
+4. Test "Nur erlaubte Hosts", für jede Seite:
+   - Alle Requests beim Laden mitschneiden (`page.on("request")`), bis `networkidle` plus 2 s.
+   - Erlaubt ist der Host der Seite selbst. Zusätzlich der Host aus `PUBLIC_SUPABASE_URL`, falls die Variable gesetzt ist. Die Liste steht als Konstante oben in der Datei, mit Kommentar, dass CAPTCHA später dazukommt.
+   - `data:` und `blob:` zählen nicht als Host.
+   - Bei einem Verstoß nennt die Fehlermeldung Seite, Host und vollständige URL.
+5. Ein Skript in `package.json` ist nur erlaubt, wenn es noch keins für Playwright gibt: `"test:e2e": "playwright test"`. Sonst das vorhandene nutzen.
+
+## Erlaubte Dateien
+- `tests/e2e/privacy.spec.ts` (neu)
+- `package.json`: nur das Skript aus Punkt 5, keine Abhängigkeiten
+- `docs/tasks/005-codex-datenschutz-waechter.md`: Status und Ergebnis
+
+## Prüfpunkt
+1. `npm run build` und danach der Playwright-Lauf sind grün.
+2. Gegenprobe, nicht committen: Füg in `src/layouts/Base.astro` vorübergehend `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">` ein. Der Host-Test muss rot werden und `fonts.googleapis.com` nennen. Danach die Änderung zurücknehmen und `git diff src/` muss leer sein. Ergebnis der Gegenprobe (Ausgabe der Fehlermeldung) ins Ergebnis kopieren.
+3. `npm run check` und `npm test` bleiben grün.
+
+## Nicht Teil des Pakets
+Tests für Replay und für Schreiben als Gast (kommen, wenn das Gast-Onboarding steht), Datenschutzerklärung, Impressum, Änderungen an Seiten oder Komponenten, CI-Konfiguration.
+
+## Rückfragen
+
+## Ergebnis
+
+## Review
