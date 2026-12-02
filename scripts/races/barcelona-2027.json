@@ -15,6 +15,7 @@
  },
  "source": "Strava-Route von RPM SPORTS auf OpenStreetMap-Daten (ODbL), deckungsgleich mit der Strecke 2025, vor dem Rennen mit der offiziellen Strecke 2027 abgleichen",
  "seaKm": [[23.38, 24.75], [26.93, 30.1], [38.57, 39.12]],
+ "features": { "landmark3d": { "sagrada-familia": [41.40363, 2.17436] } },
  "landmarks": [
   { "name": "Start Passeig de Gràcia", "at": "start" },
   { "name": "Sagrada Família", "at": [41.4035046, 2.1744283], "osm": "relation/9194723" },
