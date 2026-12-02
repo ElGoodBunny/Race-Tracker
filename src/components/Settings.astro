@@ -3,6 +3,7 @@
 // Markup and look from #ownerCard and #splitForm in legacy/hamburg-2026.html. Hidden until someone follows
 // the footer link or has a session. Roles only decide what is shown, RLS and the functions decide what works.
 import { splitPoints } from "../lib/live/splits";
+import TelemetryStatus from "./TelemetryStatus.astro";
 
 interface Props {
   slug: string;
@@ -100,6 +101,7 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
           </div>
           <div class="row"><button class="btn button-md" type="submit">Link speichern</button></div>
         </form>
+        <TelemetryStatus slug={slug} timezone={timezone} />
       </div>
     </div>
   </div>
