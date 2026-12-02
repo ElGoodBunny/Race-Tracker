@@ -1,6 +1,6 @@
 # 052 Replay-Schreiber: Aufzeichnung in Echtzeit nach `telemetry`
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/052-replay-schreiber-e9eb86 (von `phase-2`)
 Roadmap: Phase 2b, Generalprobe mit Abbruch ("Ohne Lauf testen", `docs/decisions/2026-11-12-architektur.md`, Abschnitt 5)
 

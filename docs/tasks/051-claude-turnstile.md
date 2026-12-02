@@ -1,6 +1,6 @@
 # 051 Turnstile vor der anonymen Gast-Anmeldung
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/051-turnstile-9cb13d (von `phase-2`)
 Roadmap: Phase 1, Unterpunkt "CAPTCHA (Cloudflare Turnstile) und Limit für anonyme Anmeldungen pro IP"
 

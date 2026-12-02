@@ -1,6 +1,6 @@
 # 054 Startnummer als Textur auf dem 3D-Läufer
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/054-startnummer-9eaa96
 Roadmap: Phase 2, Schritt 9, Unterpunkt "Startnummer als Textur (Hamburg)"
 

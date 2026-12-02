@@ -1,6 +1,6 @@
 # 055 Vorschaubild pro Rennen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/055-og-bild-773855 (von `phase-2`)
 Roadmap: Phase 4, "OG-Bild pro Rennen"
 
