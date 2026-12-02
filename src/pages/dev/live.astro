@@ -23,7 +23,7 @@ const races = await Promise.all(
   setup.map(async ({ slug, note, spots }) => {
     const { city, course: c, targetSec, plannedStart, timezone, bib, block } = (await getEntry("races", slug))!.data;
     const km = (s: { landmark?: string; km?: number }) => s.km ?? c.km[c.landmarks.find((l) => l.name === s.landmark)!.idx];
-    return { slug, city, note, targetSec, plannedStart, timezone, bib, block, course: { route: c.route, km: c.km, landmarks: c.landmarks, seaKm: c.seaKm }, spots: spots.map((s, i) => ({ id: `demo-${i + 1}`, name: s.name, km: km(s) })) };
+    return { slug, city, note, targetSec, plannedStart, timezone, bib, block, course: { route: c.route, km: c.km, landmarks: c.landmarks, seaKm: c.seaKm, waterKm: c.waterKm }, spots: spots.map((s, i) => ({ id: `demo-${i + 1}`, name: s.name, km: km(s) })) };
   }),
 );
 // The recording all demos run on. Its own course length decides how it is stretched onto another course.

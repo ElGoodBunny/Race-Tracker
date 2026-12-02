@@ -45,7 +45,7 @@ const live: LiveRace | null = existsSync(`public/data/${race.slug}/scene.json`)
       timezone: race.timezone,
       bib: race.bib,
       block: race.block,
-      course: { route: race.course.route, km: race.course.km, landmarks: race.course.landmarks, seaKm: race.course.seaKm },
+      course: { route: race.course.route, km: race.course.km, landmarks: race.course.landmarks, seaKm: race.course.seaKm, waterKm: race.course.waterKm },
       // Filled at runtime from Supabase (live below), the same rows as in the spots section.
       spots: [],
     }

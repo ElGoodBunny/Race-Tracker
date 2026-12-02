@@ -17,6 +17,7 @@ import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors 
 import { createLandmarks } from "./landmarks";
 import { lookAt, marksOf } from "./moment";
 import { createTrees } from "./trees";
+import { createWater } from "./water";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
@@ -36,8 +37,8 @@ const DOLLY_S = 0.5;
 
 export interface ViewOptions {
   scene: SceneData;
-  /** seaKm: stretches at the sea, drawn as rails beside the band (Paket 053). */
-  course: Pick<CourseData, "route" | "km"> & { seaKm?: readonly (readonly [number, number])[] };
+  /** seaKm: stretches at the sea, drawn as rails beside the band (Paket 053). waterKm: water stations beside it (Paket 064). */
+  course: Pick<CourseData, "route" | "km"> & { seaKm?: readonly (readonly [number, number])[]; waterKm?: readonly number[] };
   /** Current design tokens and theme. Called at the start and on setColors(). */
   tokens(): Tokens;
   dark(): boolean;
@@ -334,6 +335,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   let ready = false;
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
+  add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
   add(createTrees(o.scene.trees));
   add(createLandmarks(o.scene.landmarks ?? []));
   const actors = createActors(track);
