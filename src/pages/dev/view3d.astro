@@ -23,7 +23,7 @@ const races = await Promise.all(
   setup.map(async ({ slug, spots }) => {
     const { city, course: c } = (await getEntry("races", slug))!.data;
     const km = (s: { landmark?: string; km?: number }) => s.km ?? c.km[c.landmarks.find((l) => l.name === s.landmark)!.idx];
-    return { slug, city, course: { route: c.route, km: c.km, seaKm: c.seaKm }, spots: spots.map((s) => ({ label: s.label, km: km(s), low: s.low })) };
+    return { slug, city, course: { route: c.route, km: c.km }, spots: spots.map((s) => ({ label: s.label, km: km(s), low: s.low })) };
   }),
 );
 ---
@@ -93,7 +93,7 @@ const races = await Promise.all(
   const stage = document.getElementById("stage")!;
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const root = document.documentElement;
-  type RaceView = { slug: string; course: Pick<CourseData, "route" | "km"> & { seaKm: [number, number][] }; spots: { label: string; km: number; low?: boolean }[] };
+  type RaceView = { slug: string; course: Pick<CourseData, "route" | "km">; spots: { label: string; km: number; low?: boolean }[] };
   const races = JSON.parse(stage.dataset.races!) as RaceView[];
   const race = races.find((r) => r.slug === new URLSearchParams(location.search).get("race")) ?? races[0];
   const course = race.course;
