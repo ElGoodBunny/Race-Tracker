@@ -40,12 +40,14 @@ export interface StrideInput {
  * wall time, at every replay speed: the figure is drawn about 12 times a person's size, so its feet slide over the
  * ground at 1× and glide at 60× whatever the rhythm, and a rhythm tied to the ground would be slow motion at 1× and
  * flicker at 60×. Without a pace the runner stands. Standing and running blend over STRIDE_BLEND_S. With reduced motion
- * the figure holds one pose and never moves its legs.
+ * the figure holds one stride pose, also when it stops, and never moves its legs.
  */
 export function stride(s: Stride, i: StrideInput): Stride {
   const running = i.moving && i.pace !== null;
   const amp = running ? Math.min(1, FULL_SWING_PACE / i.pace!) : s.amp;
-  if (!i.animate) return { phase: STILL_PHASE, run: running ? 1 : 0, amp, swing: running ? amp : 0 };
+  // The view draws nothing more once the runner stops with reduced motion, so the pose must not depend on stopping:
+  // it changes only while running. Before the first run the figure stands.
+  if (!i.animate) return { phase: STILL_PHASE, run: 0, amp, swing: amp };
   let run = s.run + ((running ? 1 : -1) * i.dt) / STRIDE_BLEND_S;
   // Snap the ends, so a float rest of 1e-16 does not keep the legs turning.
   run = run < 1e-6 ? 0 : run > 1 - 1e-6 ? 1 : run;

@@ -24,5 +24,5 @@ Wenn das Gleiten bei 60× in der Sichtprüfung mit Dima stört, wäre der kleins
 ## Was sich geändert hat
 - Ohne Pace (Stand, Gehen unter 10 m in 30 s, die ersten Meter nach dem Start) steht die Figur, statt mit vollem Schwung zu laufen
 - Zwischen Stehen und Laufen 500 ms auf der einen Kurve aus `docs/DESIGN.md` (`ease` aus `camera.ts`), vorher sprang die Pose in einem Bild
-- Mit reduzierter Bewegung hält die Figur eine Laufpose und bewegt die Beine nicht. Vorher liefen die Beine mit 164 Schritten pro Minute weiter
+- Mit reduzierter Bewegung hält die Figur eine Laufpose und bewegt die Beine nicht, auch nicht beim Anhalten: `view.ts` zeichnet dann kein neues Bild, eine Standpose käme nicht an. Vorher liefen die Beine mit 164 Schritten pro Minute weiter
 - Kadenz 0 bei laufendem Läufer zählt wie keine Kadenz (170)

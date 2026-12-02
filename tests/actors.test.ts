@@ -270,12 +270,16 @@ describe("stride (package 059)", () => {
     expect(jump).toBeLessThan(0.15);
   });
 
-  it("holds one stride pose with reduced motion: no leg movement, standing when the runner stands", () => {
+  it("holds one stride pose with reduced motion: no leg movement, also not when the runner stops", () => {
+    // Standing before the first run.
+    expect(stride(still, input({ animate: false, moving: false })).swing).toBe(0);
     const a = stride(still, input({ animate: false }));
     const b = stride(a, input({ animate: false, dt: 0.1 }));
     expect(a.phase).toBe(b.phase);
     expect(a.swing).toBe(1);
-    expect(stride(b, input({ animate: false, moving: false })).swing).toBe(0);
+    // view.ts draws no frame once the runner stops with reduced motion, so stopping must not change the pose.
+    const c = stride(b, input({ animate: false, moving: false }));
+    expect([c.phase, c.swing]).toEqual([b.phase, b.swing]);
   });
 });
 
