@@ -8,7 +8,8 @@ const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
 
 test("Telemetrie-Status zeigt die Zustände", async ({ page }) => {
   await page.goto("/barcelona-2027");
-  await page.waitForFunction(() => (window as any).__telemetryStatus);
+  // Polling instead of requestAnimationFrame: the 3D view on the same page can hold up frames (full run, 02.12.).
+  await page.waitForFunction(() => (window as any).__telemetryStatus, null, { polling: 200 });
   const set = (rows: { recorded_at: string; source: string }[] | null) =>
     page.evaluate(([r, now]) => (window as any).__telemetryStatus.set(r, now), [rows, NOW] as const);
   const block = page.locator("#tstat");
