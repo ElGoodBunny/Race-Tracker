@@ -33,7 +33,7 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 
 ## Rückfragen
 - `src/lib/supabase.ts` stand nicht im Auftrag (dort `src/lib/live/supabase.ts`). Der statische Import sitzt aber in `src/lib/supabase.ts`, deshalb dort umgebaut. Bitte im Review bestätigen
-- Der Symlink auf `.env` wurde in dieser Session nicht erlaubt. Gemessen wurde mit Platzhaltern (`PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 PUBLIC_SUPABASE_ANON_KEY=x`). Für die Bundle-Größe ist das gleichwertig, die Baseline damit traf die 75,9 kB des Leads (75,8). Lauf mit echter `.env` und Sichtprüfung mit echten Daten stehen noch aus
+- Erste Messungen mit Platzhaltern (`PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 PUBLIC_SUPABASE_ANON_KEY=x`), weil der Symlink auf `.env` zuerst nicht erlaubt war. Die Baseline damit traf die 75,9 kB des Leads (75,8). Danach mit echter `.env` nachgeprüft, siehe Ergebnis
 - `e2e/telemetry-status.e2e.ts` stand nicht im Auftrag. Eine Zeile geändert (siehe Abweichungen), bitte bestätigen
 - `npm run e2e` braucht jetzt eine Supabase-URL beim Build. Ohne Schlüssel reichen die Platzhalter oben. Alternative für den Lead: Platzhalter als Vorgabe in `playwright.config.ts` (nicht meine Datei). `.gitlab-ci.yml` führt kein e2e aus, dort bricht nichts
 
@@ -64,12 +64,16 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 **Prüfung** (mit Platzhalter-env): `npm run check` 0 Fehler, `npm test` 587 grün, `npm run e2e` 21 grün
 - Sichtprüfung `/barcelona-2027` per Playwright, Handy und Desktop, hell und dunkel: Pinnwand, Spots, Status rendern wie vorher. Layout-Verschiebung Desktop 0,0004. Handy 0,037, aber identisch auf phase-2 (0,037): eine Verschiebung im Hero bei etwa 90 ms, vor Supabase, nicht aus diesem Paket
 
+**Mit echter `.env`** (nach Freigabe des Symlinks)
+- `npm run e2e`: 21 grün. Laden 22,5 kB, Supabase 55,4 kB, nach 3D ohne Supabase 195,2 kB
+- Dev-Server `/barcelona-2027` und `/hamburg-2026`: supabase-js abgerufen 21 ms nach `loadEventStart` (245 ms, 266 ms). Abfragen an `races`, `spots`, `messages`, `checkpoints`, `telemetry`, `weather` alle 200. Sie starten erst nach `SUBSCRIBED`, Realtime steht also. Pinnwand und Spots zeigen ihren Leertext, weil die Datenbank für beide Rennen keine Zeilen hat
+
 **Abweichungen**
 - `e2e/telemetry-status.e2e.ts`: wartet vor dem Hook auf `networkidle`. Vorher lief die Sitzungsprüfung der Einstellungen vor dem Hook, jetzt danach und versteckte `#signed-in` wieder. 3 Läufe mit, 1 ohne env grün. Restrisiko: `networkidle` ist nur ein Stellvertreter für "Sitzungsprüfung gelaufen". Eine sichere DOM-Spur gibt es nur mit Backend (`#login-form` verliert `hidden`), der Test läuft aber auch ohne
 - Gast, Pinnwand, Spots und Einstellungen sind eine Leerlaufpause nach `load` bedienbar statt sofort
 
 **Offen**
-- Lauf mit echter `.env` und Sichtprüfung mit echten Daten (Pinnwand, Spots, Realtime, Gast mit Turnstile, Magic Link)
+- Pinnwand und Spots mit vorhandenen Zeilen, Gast-Anmeldung mit Turnstile und Magic-Link-Rücksprung nicht im Browser durchgespielt. Dafür müsste öffentlich geschrieben und ein CAPTCHA gelöst werden. Bitte einmal von Hand prüfen
 - Hero-Verschiebung auf dem Handy (0,037, besteht schon auf phase-2)
 
 ## Review
