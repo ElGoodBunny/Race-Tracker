@@ -99,6 +99,20 @@ export interface MixOptions {
   course: Pick<CourseData, "route" | "km">;
   /** Target time in seconds, the pace of the estimate before the first measurement. */
   targetSec: number;
+  /** Race page: the inputs of the status card, anchors while there is no fresh measurement (058). */
+  card?: CardAnchors;
+}
+
+/**
+ * What the status card estimates from (raceInputs in spots.ts). Without any measurement the km is the card's:
+ * estimate() at wall time t0 + t + leadS, t0 the start of state. leadS because the live view runs behind the clock and
+ * the card does not. After a measurement the checkpoints count only from one that is newer than it.
+ */
+export interface CardAnchors {
+  state: RaceState;
+  checkpoints: Checkpoint[];
+  distanceKm: number;
+  leadS: number;
 }
 
 /** Back from a gap the shown km goes over to the measured one within at least this distance (km), see mixedSource. */
@@ -114,6 +128,8 @@ interface Gap {
   startKm: number;
   /** Seconds per km, from estimate(). */
   pace: number;
+  /** The gap follows the card (058): always before the first measurement, after one only from a newer checkpoint on. */
+  card: boolean;
   /** Shown minus measured km when the data returns, and the measured distance over which it fades out. */
   offset: number;
   blendKm: number;
@@ -127,7 +143,8 @@ interface Gap {
  * anchored on that km and on a measurement at least 2 km before. The sample says "measured" until the last measurement
  * is staleS old. When data returns, the difference between shown and measured km fades out over twice its size of
  * measured distance, so the km never goes back and never moves faster than 1.5 times the runner.
- * sampleAt(t) depends on t and points only. Without gaps it is exactly replaySource.
+ * With o.card the gaps follow the status card instead (CardAnchors), so both show the same km while nothing is measured.
+ * sampleAt(t) depends on t, points and o.card only. Without gaps it is exactly replaySource.
  */
 export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Source {
   const pts = [...points].sort((a, b) => a.t - b.t);
@@ -135,8 +152,18 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
   const distanceKm = o.course.km[o.course.km.length - 1];
   const race: RaceState = { plannedStart: 0, actualStart: 0, finishedAt: null, targetSec: o.targetSec };
   const measuredKm = (t: number) => measured!.sampleAt(t).km;
-  // Never below where the gap started, also when that is already within the last 50 m.
-  const gapKm = (g: Gap, t: number) => Math.max(g.startKm, Math.min(distanceKm - FINISH_GAP_KM, g.startKm + (t - g.from) / g.pace));
+  const card = o.card;
+  const t0 = card ? (card.state.actualStart ?? card.state.plannedStart) : 0;
+  const cardAt = (t: number) => estimate(card!.state, card!.checkpoints, card!.distanceKm, t0 + (t + card!.leadS) * 1000);
+  /** km and pace in a gap. Following the card, a real gap does so only once a checkpoint newer than its start counts. */
+  function inGapAt(g: Gap, t: number): { km: number; pace: number } {
+    const e = g.card ? cardAt(t) : null;
+    const own = e && (!g.real || (e.last != null && e.last.t > t0 + g.from * 1000));
+    const km = own ? e.km : g.startKm + (t - g.from) / g.pace;
+    // Never below where the gap started, also when that is already within the last 50 m.
+    return { km: Math.max(g.startKm, Math.min(distanceKm - FINISH_GAP_KM, km)), pace: own ? e.pace : g.pace };
+  }
+  const gapKm = (g: Gap, t: number) => inGapAt(g, t).km;
   const weight = (g: Gap, t: number) => Math.max(0, 1 - (measuredKm(t) - g.backKm) / g.blendKm);
 
   const gaps: Gap[] = [];
@@ -164,7 +191,8 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
       anchors.push({ km: startKm, netSec: from, at: null, src: "seen" });
     }
     const pace = estimate(race, anchors, distanceKm, from * 1000).pace;
-    const g: Gap = { from, to, real, startKm, pace, offset: 0, blendKm: BLEND_MIN_KM, backKm: 0 };
+    const newer = !!card?.checkpoints.some((c) => (c.netSec != null ? t0 + c.netSec * 1000 : (c.at ?? -Infinity)) > t0 + from * 1000);
+    const g: Gap = { from, to, real, startKm, pace, card: !!card && (!real || newer), offset: 0, blendKm: BLEND_MIN_KM, backKm: 0 };
     if (Number.isFinite(to)) {
       g.backKm = measuredKm(to);
       g.offset = gapKm(g, to) - g.backKm;
@@ -196,10 +224,10 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
       // Without any measurement the whole race is the one gap, also at and before t = 0.
       const { inGap, after } = measured ? locate(t) : { inGap: gaps[0], after: undefined };
       if (inGap) {
-        const km = gapKm(inGap, t);
+        const { km, pace } = inGapAt(inGap, t);
         const [lat, lng] = onCourse(km);
         const quality: Quality = inGap.real && a !== undefined && a <= o.staleS ? "measured" : "estimated";
-        return { t, km, lat, lng, hr: null, cad: null, alt: null, pace: inGap.pace, quality, age: a };
+        return { t, km, lat, lng, hr: null, cad: null, alt: null, pace, quality, age: a };
       }
       const s = measured!.sampleAt(t);
       const w = after ? weight(after, t) : 0;

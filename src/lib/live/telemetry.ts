@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { latLngAt, type CourseData } from "../course";
 import { projectOnCourse, type ReplaySample } from "../replay";
-import { mixedSource, type MixOptions, type Sample } from "./source";
+import { mixedSource, type CardAnchors, type MixOptions, type Sample } from "./source";
 
 export interface TelemetryRow {
   recorded_at: string;
@@ -77,9 +77,12 @@ export interface LiveSource {
   readonly duration: number;
   /**
    * New points known at shown time t. The shown km continues from where it was, without a step back.
-   * The first points after none jump straight to the measured km: until then only the target pace was shown.
+   * The first points after none jump straight to the measured km when until then only the target pace was shown,
+   * and fade in like any other change when checkpoints anchored the km (058).
    */
   setPoints(points: readonly ReplaySample[], t: number): void;
+  /** New inputs of the status card at shown time t (058). The shown km goes on from where it was, like setPoints. */
+  setCard(card: CardAnchors | undefined, t: number): void;
   sampleAt(t: number): Sample;
 }
 
@@ -91,8 +94,10 @@ export interface LiveSource {
  * Behind the newest point mixedSource only carries the km on: pulse, cadence and altitude of that point stay
  * while the data counts as measured, the HUD would show "k. A." next to "gemessen" otherwise.
  */
-export function createLiveSource(o: MixOptions): LiveSource {
-  let inner = mixedSource([], o);
+export function createLiveSource(options: MixOptions): LiveSource {
+  let o = options;
+  let points: readonly ReplaySample[] = [];
+  let inner = mixedSource(points, o);
   let fade = { offset: 0, fromKm: 0, blendKm: BLEND_MIN_KM };
   let measured = false;
   let newest: ReplaySample | null = null;
@@ -105,18 +110,28 @@ export function createLiveSource(o: MixOptions): LiveSource {
     const [lat, lng] = latLngAt(o.course as CourseData, km);
     return { ...s, km, lat, lng };
   };
+  /** New inner source, the difference to the km shown before fades out (none without one). */
+  function rebuild(t: number, before: number | null) {
+    inner = mixedSource(points, o);
+    const now = inner.sampleAt(t).km;
+    const offset = before == null ? 0 : before - now;
+    fade = { offset, fromKm: now, blendKm: Math.max(BLEND_MIN_KM, 2 * Math.abs(offset)) };
+  }
   return {
     get duration() {
       return inner.duration;
     },
-    setPoints(points, t) {
-      const before = measured ? sampleAt(t).km : null;
+    setPoints(next, t) {
+      const before = measured || o.card?.checkpoints.length ? sampleAt(t).km : null;
+      points = next;
       measured = points.length > 0;
       newest = points.reduce<ReplaySample | null>((a, p) => (!a || p.t > a.t ? p : a), null);
-      inner = mixedSource(points, o);
-      const now = inner.sampleAt(t).km;
-      const offset = before == null ? 0 : before - now;
-      fade = { offset, fromKm: now, blendKm: Math.max(BLEND_MIN_KM, 2 * Math.abs(offset)) };
+      rebuild(t, before);
+    },
+    setCard(card, t) {
+      const before = sampleAt(t).km;
+      o = { ...o, card };
+      rebuild(t, before);
     },
     sampleAt,
   };

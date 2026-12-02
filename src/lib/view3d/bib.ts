@@ -10,6 +10,11 @@ export function raceBib(file?: string | null, db?: string | null): string | null
   return db?.trim() || file?.trim() || null;
 }
 
+/** Line "Startnummer …, Block …" of the HUD (058), empty without both. bib and block as raceBib returns them. */
+export function hudWho(bib: string | null, block: string | null): string {
+  return [bib && `Startnummer ${bib}`, block && `Block ${block}`].filter(Boolean).join(", ");
+}
+
 /** Canvas in about the aspect of the bib on the shirt: an arc of 1.4 rad on radius 4.48 (6.3 wide), 4 high. */
 export const BIB_W = 256;
 export const BIB_H = 160;

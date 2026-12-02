@@ -1,7 +1,7 @@
 // Cheering spots (docs/tasks/025-claude-spots.md): checks like the database, add and delete, arrival per spot.
 // Author name and owner are set by the database, never by the client. Security comes from RLS.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { estimate, type Checkpoint, type Estimate } from "../estimate";
+import { estimate, type Checkpoint, type Estimate, type RaceState } from "../estimate";
 import { errorText } from "./errors";
 import type { CheckpointRow, RaceRow, SpotRow } from "./supabase";
 
@@ -54,8 +54,8 @@ export interface RacePlan {
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null);
 
-/** The legacy estimate on the race row and checkpoints from Supabase. */
-export function raceEstimate(race: RaceRow | null, checkpoints: CheckpointRow[], plan: RacePlan, now: number): Estimate {
+/** What estimate() gets for the race row and checkpoints from Supabase. The 3D view takes the same (058). */
+export function raceInputs(race: RaceRow | null, checkpoints: CheckpointRow[], plan: RacePlan, now: number): { state: RaceState; checkpoints: Checkpoint[]; distanceKm: number } {
   const cps: Checkpoint[] = checkpoints.map((c) => ({ id: c.id, km: c.km, netSec: c.net_sec, at: time(c.seen_at ?? c.created_at), src: c.src }));
   const plannedStart = time(race?.planned_start ?? null) ?? Date.parse(plan.plannedStart);
   const actualStart = time(race?.actual_start ?? null);
@@ -67,7 +67,13 @@ export function raceEstimate(race: RaceRow | null, checkpoints: CheckpointRow[],
     finishedAt: time(race?.finished_at ?? null) ?? (resultAt != null && now >= resultAt ? resultAt : null),
     targetSec: race?.target_sec || plan.targetSec,
   };
-  return estimate(state, cps, race?.distance_km || plan.distanceKm, now);
+  return { state, checkpoints: cps, distanceKm: race?.distance_km || plan.distanceKm };
+}
+
+/** The legacy estimate on the race row and checkpoints from Supabase. */
+export function raceEstimate(race: RaceRow | null, checkpoints: CheckpointRow[], plan: RacePlan, now: number): Estimate {
+  const i = raceInputs(race, checkpoints, plan, now);
+  return estimate(i.state, i.checkpoints, i.distanceKm, now);
 }
 
 /** Passed like in the legacy list (finish, or the estimate is at or past the spot), otherwise the arrival in ms. */
