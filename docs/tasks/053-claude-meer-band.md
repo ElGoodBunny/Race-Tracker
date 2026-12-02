@@ -22,6 +22,7 @@ Paket 035 hat die Abschnitte am Meer gemessen (`seaKm` in der Rennen-JSON, Barce
 - `src/pages/[race].astro`, `src/pages/dev/live.astro`, `src/pages/dev/view3d.astro`
 - `src/styles/tokens.css` nur nach Freigabe (siehe Rückfragen)
 - `src/lib/live/map.ts`, `tests/map.test.ts` (beim Umsetzen nachgetragen, siehe Abweichungen)
+- `docs/DESIGN.md`: eine Zeile zu `--sea` (vom Lead am 02.12. verlangt)
 - `docs/decisions/2026-12-02-meer-band.md` (neu) mit Bildern in `docs/decisions/2026-12-02-meer-band/`
 - diese Datei
 
@@ -34,11 +35,11 @@ Paket 035 hat die Abschnitte am Meer gemessen (`seaKm` in der Rennen-JSON, Barce
 
 ## Nicht Teil des Pakets
 - Ortsangabe im Panel, Eintrag in "Als Nächstes"
-- Änderungen an `docs/DESIGN.md` (Vorschlag steht im Ergebnis, der Lead trägt ihn ein)
 - Budget im Folgemodus an anderen Stellen (Paket 035)
 
 ## Rückfragen
-- 02.12.: Neues Token `--sea` in `tokens.css`? Kein bestehendes Token schafft 3:1 gegen `--ground` und `--land` in beiden Themen (Zahlen in `docs/decisions/2026-12-02-meer-band.md`). Frage an den Lead geschickt, bis zum Abschluss ohne Antwort. Umgesetzt mit `--sea`, damit Tests und Sichtprüfung laufen. Fällt die Entscheidung anders, ist es ein Token-Name in `view.ts` (`VIEW_TOKENS`), `scene.ts` (`setColors`) und `CourseMap.astro`
+- 02.12.: Neues Token `--sea` in `tokens.css`? Kein bestehendes Token schafft 3:1 gegen `--ground` und `--land` in beiden Themen (Zahlen in `docs/decisions/2026-12-02-meer-band.md`). Frage an den Lead geschickt, bis zum Abschluss ohne Antwort. Umgesetzt mit `--sea`, damit Tests und Sichtprüfung laufen.
+  - Antwort Lead 02.12.: freigegeben, Säume mit Lücke passen. Bedingungen: in allen Farbblöcken, in `VIEW_TOKENS`, Zeile in `docs/DESIGN.md`, Kontraste und verworfene Alternativen in der Entscheidung. Alles erfüllt. Die Freigabe nennt dunkel `#4FC1D6` (Wert aus der Frage). Umgesetzt ist `#2A8FA6`, weil die Säume mit `#4FC1D6` in der Sichtprüfung heller als das gelaufene Band waren. Zurück auf `#4FC1D6` ist eine Zeile in zwei Dunkelblöcken, der Kontrasttest hält beide Werte
 
 ## Ergebnis
 Umgesetzt:
@@ -58,7 +59,6 @@ Geprüft:
 
 Offen:
 - Die 2D-Karte von Barcelona zeigt kein Wasser und keine Parks (`course.features` in der Rennen-JSON hat nur `landmark3d`, keine `parks`, `water`, `canals`). Vorher schon so, nicht Teil des Pakets. Die Säume liegen dort auf `--land`
-- `docs/DESIGN.md` nennt `--sea` noch nicht. Vorschlag für den Lead, unter "Akzente": "Türkis `--sea` nur für die Säume der Abschnitte am Meer, nie als Fläche"
 - 60 Bilder pro Sekunde auf Dimas Handy nicht geprüft
 - In der Übersicht liegen die Säume über den Häusern. Dunkel hat `--sea` gegen `--building` nur 2,63:1 (hell 5,61:1), der Test deckt das nicht ab. In den Bildern trotzdem gut zu sehen, weil die Säume als Linie über viele Dächer laufen
 - 2D-Karte: An den Enden der Abschnitte entstehen kleine Haken, weil der Saum quer abgeschnitten wird und die Route weiterläuft. Bei km 23,4 liegt das an einer engen Kurve. Nicht weiter verfolgt
@@ -66,6 +66,7 @@ Offen:
 
 Abweichungen:
 - `src/lib/live/map.ts` und `tests/map.test.ts` standen nicht in der ersten Liste. `routeBetween` gehört neben `doneRoute`, statt als Einmal-Code ins Astro-Frontmatter
-- `tokens.css` ohne Antwort auf die Rückfrage geändert (siehe Rückfragen)
+- `tokens.css` vor der Antwort auf die Rückfrage geändert, Freigabe kam danach (siehe Rückfragen)
+- `docs/DESIGN.md` geändert, auf Wunsch des Lead
 
 ## Review
