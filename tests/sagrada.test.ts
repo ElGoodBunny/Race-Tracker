@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
-import { sagradaGeometry, sagradaParts } from "../src/lib/view3d/landmarks";
+import { Color } from "three";
+import { paintModel, sagradaGeometry, sagradaModel, sagradaParts } from "../src/lib/view3d/landmarks";
 
 // Package 042. Heights from the English Wikipedia article "Sagrada Família" (wikitext read 02.12.2026): Jesus tower
 // 172.5 m, finished 2026; nave vault 45 m, central vault 60 m, apse vault 75 m; fourteen spires stand, the Glory
@@ -58,12 +59,49 @@ describe("Sagrada Família model", () => {
     expect(mary.y).toBeGreaterThan(jesus.y);
   });
 
-  it("builds one geometry from 0 to 172.5 m, small enough for the budget", () => {
+  it("builds one geometry from 0 to 172.5 m with the cross, at most 8,000 triangles (package 043)", () => {
     const g = sagradaGeometry(ring);
     g.computeBoundingBox();
     expect(g.boundingBox!.min.y).toBeCloseTo(0, 6);
     expect(g.boundingBox!.max.y).toBeCloseTo(172.5, 6);
     const tris = (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-    expect(tris).toBeLessThan(2000);
+    expect(tris).toBeLessThan(8000);
+  });
+});
+
+describe("Sagrada Família colours (package 043)", () => {
+  const { geometry, ranges } = sagradaModel(ring);
+  const n = geometry.getAttribute("position").count;
+
+  it("gives every vertex exactly one colour", () => {
+    expect(geometry.getAttribute("color").count).toBe(n);
+    const sorted = [...ranges].sort((a, b) => a.start - b.start);
+    let at = 0;
+    for (const r of sorted) {
+      expect(r.start).toBe(at);
+      at += r.count;
+    }
+    expect(at).toBe(n);
+  });
+
+  it("is stone, with colourful tips on the 8 apostle towers and a light cross and star", () => {
+    const keys = ranges.map((r) => r.key);
+    expect(new Set(keys)).toEqual(new Set(["landmark", "building", "flag-1", "flag-2", "flag-3", "flag-4"]));
+    expect(ranges.filter((r) => r.key.startsWith("flag-") && r.part === "tip")).toHaveLength(8);
+    expect(ranges.filter((r) => r.key === "building").map((r) => r.part).sort()).toEqual(["cross", "star"]);
+  });
+
+  it("paints from the tokens and again on a theme change", () => {
+    const tokens = { landmark: "#D9C29B", building: "#FFFFFF", "flag-1": "#E2501B", "flag-2": "#E9B517", "flag-3": "#1F6FC0", "flag-4": "#1D7F55" };
+    const color = geometry.getAttribute("color");
+    const check = (t: Record<string, string>) => {
+      paintModel(geometry, ranges, t);
+      for (const r of ranges) {
+        const c = new Color(t[r.key]);
+        expect([color.getX(r.start), color.getY(r.start), color.getZ(r.start)]).toEqual([c.r, c.g, c.b].map((v) => expect.closeTo(v, 5)));
+      }
+    };
+    check(tokens);
+    check({ ...tokens, landmark: "#6E6252", building: "#434343" });
   });
 });
