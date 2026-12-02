@@ -36,6 +36,8 @@ Erledigt:
 - `projectOnCourse` sucht auf der ganzen Strecke, wenn im Fenster nichts näher als 30 m liegt. Ohne das blieb der km nach 10 min Loch hängen und Zeilen ab km 10 landeten bei km 0 (Tests in `tests/live-telemetry.test.ts`)
 - Neuer Start oder Zurücksetzen: Die Live-Quelle beginnt neu. Nach dem Ziel bleibt die Ansicht auf der letzten Position, solange Zeilen da sind. Ohne Zeilen (archiviert) läuft wieder das Replay mit Bedienleiste
 
+- Hinter dem neuesten Punkt zeigte der Puls "k. A.", obwohl "gemessen" dastand (Supabase-Test nach 35 s). Jetzt hält die Live-Quelle Puls, Kadenz und Höhe des neuesten Punkts, solange er als gemessen gilt. Test in `tests/live-telemetry.test.ts`, im Browser geprüft: 32 s hinter dem neuesten Punkt 175 bpm statt "k. A."
+
 Geprüft:
 - `npm run check`: 0 Fehler. `npm test`: 41 Dateien, 500 Tests grün. `npm run e2e`: 18 grün, Bundle-Wächter eingeschlossen, nach allen Nachträgen erneut grün
 - Gegenprobe: Ohne die Ausblendung in `createLiveSource` wird der Test "whole gap at once" rot
@@ -46,7 +48,6 @@ Geprüft:
 Offen:
 - Im Browser nicht geprüft: Start vor den Zeilen und das Rennende. Der Browser-Bereich war ausgeblendet, ohne Frames bleibt das HUD stehen. Abgedeckt nur durch Unit-Tests
 - Die Rennzeit im HUD läuft live 30 s hinter der echten Uhr, weil sie zur angezeigten Position gehört
-- Hinter dem neuesten Punkt zeigt der Puls "k. A.", obwohl "gemessen" dasteht (gesehen beim Supabase-Test nach 35 s)
 - Verzögerung und Schwelle nach der LiveTrack-Messung (037) festlegen
 - Ohne Telemetrie läuft die 3D-Ansicht nur auf der Zielzeit, die Statuskarte nutzt die Checkpoints. Dann können zwei verschiedene Positionen auf der Seite stehen
 - Hamburg mit Wende bei km 17: Die Projektion verlässt sich auf lückenlose Punkte ab Start, `distance_m` wird noch nicht genutzt

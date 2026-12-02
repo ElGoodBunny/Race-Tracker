@@ -130,6 +130,19 @@ describe("createLiveSource", () => {
     expect(live.sampleAt(3570).km).toBeCloseTo(mixedSource(points, opts).sampleAt(3570).km, 6);
   });
 
+  it("behind the newest point keeps its pulse, cadence and altitude while measured, not once estimated", () => {
+    const live = createLiveSource(opts);
+    const known = points.filter((p) => p.t <= 3600);
+    const last = known.at(-1)!;
+    live.setPoints(known, 3600);
+    const s = live.sampleAt(last.t + 20);
+    expect(s.quality).toBe("measured");
+    expect(s).toMatchObject({ hr: last.hr, cad: last.cad, alt: last.alt });
+    const later = live.sampleAt(last.t + 200);
+    expect(later.quality).toBe("estimated");
+    expect(later).toMatchObject({ hr: null, cad: null, alt: null });
+  });
+
   it("without any telemetry runs on the estimate from the target time", () => {
     const live = createLiveSource(opts);
     live.setPoints([], 0);

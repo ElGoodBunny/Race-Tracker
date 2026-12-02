@@ -88,13 +88,17 @@ export interface LiveSource {
  * points fill a gap at once, its km would snap from the estimate to the measured one. Here the difference at the moment
  * of the change fades out over twice its size of measured distance, the same rule as in mixedSource: never back,
  * never faster than 1.5 times the runner.
+ * Behind the newest point mixedSource only carries the km on: pulse, cadence and altitude of that point stay
+ * while the data counts as measured, the HUD would show "k. A." next to "gemessen" otherwise.
  */
 export function createLiveSource(o: MixOptions): LiveSource {
   let inner = mixedSource([], o);
   let fade = { offset: 0, fromKm: 0, blendKm: BLEND_MIN_KM };
   let measured = false;
+  let newest: ReplaySample | null = null;
   const sampleAt = (t: number): Sample => {
-    const s = inner.sampleAt(t);
+    let s = inner.sampleAt(t);
+    if (newest && t > newest.t && s.quality === "measured") s = { ...s, hr: newest.hr, cad: newest.cad, alt: newest.alt };
     const w = fade.offset ? Math.max(0, 1 - (s.km - fade.fromKm) / fade.blendKm) : 0;
     if (w === 0) return s;
     const km = s.km + fade.offset * w;
@@ -108,6 +112,7 @@ export function createLiveSource(o: MixOptions): LiveSource {
     setPoints(points, t) {
       const before = measured ? sampleAt(t).km : null;
       measured = points.length > 0;
+      newest = points.reduce<ReplaySample | null>((a, p) => (!a || p.t > a.t ? p : a), null);
       inner = mixedSource(points, o);
       const now = inner.sampleAt(t).km;
       const offset = before == null ? 0 : before - now;
