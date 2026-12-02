@@ -1,6 +1,6 @@
 # 046 Themenwechsel in der 3D-Ansicht
 Besitzer: codex
-Status: offen
+Status: in Arbeit
 Branch: codex/046-themenwechsel-3d (von `phase-2`)
 Roadmap: Phase 2, Schritt 5 (Farben der Stadt aus den Tokens, hell und dunkel)
 
