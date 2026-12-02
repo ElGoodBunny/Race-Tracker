@@ -1,6 +1,6 @@
 # 038 Spots fertig: Zuschauer, mehrere Konfetti, Name beim Antippen
 Besitzer: claude
-Status: review (Prüfpunkt Budget verfehlt, Entscheidung bei Dima)
+Status: review
 Branch: claude/038-spots (von `phase-2`)
 Roadmap: Phase 2, Schritt 11 (Spots) und der offene Punkt "Spot-Namen in der Übersicht beim Antippen" unter Schritt 10
 
@@ -54,7 +54,7 @@ Umgesetzt:
 
 Geprüft:
 - Tests zuerst rot (14 Fälle in `actors`, `figures`, `labels`), dann grün. `npm run check` 0 Fehler, `npm test` 443 grün, `npm run build` grün, `npm run e2e` 9 grün, 3D-Code weiter etwa 164 kB gzip
-- **Prüfpunkt 60 Zeichenaufrufe verfehlt.** Ungünstiger Fall, zwei volle Gruppen vor dem Läufer: bis 108.138 Dreiecke (unter 120.000), aber 69 bis 81 Zeichenaufrufe statt 54 bis 57. Vorschlag in `docs/decisions/2026-11-13-3d-konzept.md`, Nachtrag 02.12.: 60 für die Stadt, Spots dazu, Entscheidung über die Messung auf Dimas Handy. Dima kann das ablehnen
+- **Prüfpunkt 60 Zeichenaufrufe verfehlt.** Ungünstiger Fall, zwei volle Gruppen vor dem Läufer: bis 108.138 Dreiecke (unter 120.000), aber 69 bis 81 Zeichenaufrufe statt 54 bis 57. Vorschlag in `docs/decisions/2026-11-13-3d-konzept.md`, Nachtrag 02.12.: 60 für die Stadt, Spots dazu, Entscheidung über die Messung auf Dimas Handy. Von Dima am 02.12. angenommen: die 60 gelten für die Stadt, Spots kommen dazu
 - Sichtprüfung in `docs/decisions/2026-12-02-spots/`: km 21 im Folgemodus und Übersicht, hell und dunkel, Desktop 1280 × 900 und Handy 390 × 844. Figuren stehen hinter den Pins neben der Strecke, kleiner als der Läufer, in der Übersicht keine. Antippen per Playwright: vorher nur "Dima", nach dem Tipp "Deniz 21,3 km", nach 4,5 s wieder "Dima"
 - Mit Bewegung, 60× über vier Spots: Meldungen "Ben passiert", "Carla passiert", "Deniz passiert" jeweils beim Überschreiten, Konfetti am Pin, keine Konsolenfehler. Ein Bild mit Konfetti in der Mitte des Fluges geprüft. Figuren beim Auftauchen in 600 m Entfernung nicht gesehen, die Kamera dreht bei 60× in Kurven nach
 - `/dev/figures` nach dem Zusammenfassen (`dev-figures-hell.jpg`): Gesichter, Frisuren und Farben wie vorher, die Arme sind jetzt fest oben statt winkend
