@@ -53,10 +53,12 @@ const live: LiveRace | null = existsSync(`public/data/${race.slug}/scene.json`)
 const ogTitle = done ? `${race.runner} im Ziel beim ${race.title}` : `${race.runner} läuft beim ${race.title}`;
 const description = `${race.runner} beim ${race.title} am ${dateFmt.format(planned)}. Sieh, wo ${race.runner} gerade ist und wann es bei dir so weit ist.`;
 // Whose race it is, phase-neutral: "Dimas Rennen", "Jonas’ Rennen".
-const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
+// Link preview image from scripts/og-images.ts. tests/og.test.ts makes sure every race has one.
+const ogImage = existsSync(`public/og/${race.slug}.png`) ? `/og/${race.slug}.png` : undefined;
+const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
 ---
 
-<Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source}>
+<Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage}>
   <Nav brand={`${race.runner} läuft ${race.city}`} cta={cta} />
 
   <section class="wrap hero live-sec" id="hero" data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
