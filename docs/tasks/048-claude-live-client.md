@@ -41,10 +41,12 @@ Geprüft:
 - Gegenprobe: Ohne die Ausblendung in `createLiveSource` wird der Test "whole gap at once" rot
 - `/dev/live?race=hamburg-2026` mit 851 Hamburg-Zeilen, Start vor 60 min: km 11,9 (Aufzeichnung 11,908), Puls 175 bpm, Bedienleiste weg. Das Alter stand erst auf "vor 32 s" (Alter des angezeigten Punkts plus Verzögerung, falsch), nach dem Fix "vor 18 s" bei einem 18 s alten neuesten Punkt, danach steigend. Nur Zeilen bis 3300 s: "geschätzt, letzte Messung vor 5 min", Puls "k. A.". Danach alle Zeilen auf einmal: km bleibt 11,9, kein Rücksprung, wieder "gemessen". Handy dunkel und Desktop hell angesehen, Layout unverändert
 
+- Gegen Supabase (02.12., Testzeilen `source = 'replay'` für Barcelona, danach gelöscht): `/barcelona-2027` zeigte km 5,4, Puls 150 bpm, "gemessen, vor 22 s", keine Bedienleiste. Ein Insert im SQL Editor kam ohne Neuladen an ("vor 9 s", km 5,5). Start danach zurückgesetzt, Zeilen gelöscht, per REST nachgeprüft
+
 Offen:
 - Im Browser nicht geprüft: Start vor den Zeilen und das Rennende. Der Browser-Bereich war ausgeblendet, ohne Frames bleibt das HUD stehen. Abgedeckt nur durch Unit-Tests
 - Die Rennzeit im HUD läuft live 30 s hinter der echten Uhr, weil sie zur angezeigten Position gehört
-- Echte Realtime gegen Supabase ungeprüft, das Projekt fehlt noch. Der Roadmap-Punkt bleibt deshalb offen
+- Hinter dem neuesten Punkt zeigt der Puls "k. A.", obwohl "gemessen" dasteht (gesehen beim Supabase-Test nach 35 s)
 - Verzögerung und Schwelle nach der LiveTrack-Messung (037) festlegen
 - Ohne Telemetrie läuft die 3D-Ansicht nur auf der Zielzeit, die Statuskarte nutzt die Checkpoints. Dann können zwei verschiedene Positionen auf der Seite stehen
 - Hamburg mit Wende bei km 17: Die Projektion verlässt sich auf lückenlose Punkte ab Start, `distance_m` wird noch nicht genutzt
