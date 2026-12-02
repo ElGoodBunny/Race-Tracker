@@ -1,6 +1,6 @@
 # 005 Playwright-Wächter für den Datenschutz
 Besitzer: codex
-Status: offen
+Status: in Arbeit
 Branch: codex/005-datenschutz-waechter (von `phase-2`)
 Roadmap: Phase 1 "Gast-Onboarding" (Prüfpunkt § 25 TDDDG) und Phase 4 "Keine Dritt-Requests aus dem Browser"
 
