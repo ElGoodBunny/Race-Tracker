@@ -9,7 +9,7 @@
 //   --outage <a-b>      no writes from a to b seconds after the start (wall time)
 //   --backfill          rows held back in the outage arrive together afterwards, else they are lost
 //   --set-start         set races.actual_start to the start (and finished_at to empty)
-//   --cleanup           delete the replay rows of this race and reset the start, then end
+//   --cleanup           delete the replay rows of this race and reset the start of an unfinished race, then end
 //   --dry-run           only print what would be written when, no key needed
 // Access: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from the environment, never from the repo.
 
@@ -74,9 +74,10 @@ if (a.cleanup) {
   if (other.count) {
     console.log(`Start bleibt: ${other.count} Zeilen aus anderen Quellen gehören zu einem echten Lauf`);
   } else {
-    const up = await db.from("races").update({ actual_start: null, finished_at: null }).eq("slug", slug).select("slug");
+    // A race with a finish is over: its start stays, also when no telemetry was kept.
+    const up = await db.from("races").update({ actual_start: null }).eq("slug", slug).is("finished_at", null).select("slug");
     if (up.error) fail(`Start zurücksetzen fehlgeschlagen: ${up.error.message}`);
-    console.log(up.data?.length ? "Start und Ziel zurückgesetzt" : `Rennen ${slug} gibt es in Supabase nicht`);
+    console.log(up.data?.length ? "Start zurückgesetzt" : `Start bleibt: ${slug} hat ein Ziel oder gibt es in Supabase nicht`);
   }
   process.exit(0);
 }

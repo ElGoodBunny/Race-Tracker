@@ -28,13 +28,13 @@ Die Live-Kette (Zeilen in `public.telemetry`, Realtime, `rowsToPoints`, Live-Que
 Poller, Edge Function, Ausführen gegen das echte Projekt, `races.finished_at` setzen, Eintrag in `package.json`.
 
 ## Rückfragen
-Keine.
+- **km ab 10×** (an den Lead): Rohwerte ohne km lassen sich nur bei 1× proben, weil `projectOnCourse` den Läufer bei 8 m/s kappt. Das Skript schreibt deshalb ab `--speed` über 1 auch `km`, die Generalprobe bei 10× prüft die Projektion also nicht. Alternative: die Kappung in `src/lib/replay.ts` an die Beschleunigung koppeln (eigenes Paket, Kernmodul). So lassen oder ändern?
 
 ## Ergebnis
 Erledigt:
 - `scripts/lib/replay-telemetry.ts`: reines Modul. `parseRecording` liest `replay.json`, `replayRows` macht daraus Zeilen, `planTicks` verteilt sie auf Takte, `parseOutage` liest `a-b`
 - `scripts/replay-to-telemetry.ts`: dünnes Skript drumherum (Optionen, Umgebung, Warten, Supabase). Upsert auf `race_slug,source,recorded_at`. Schlägt ein Schreiben fehl, kommen die Zeilen mit dem nächsten Takt wieder, wie beim Poller
-- `tests/replay-telemetry.test.ts`: 16 Tests
+- `tests/replay-telemetry.test.ts`: 18 Tests, davon zwei Proben der Rennseite bei 10× (Takte über die Wandzeit, `createLiveSource` mit `LIVE_STALE_S` und `liveTime`)
 - Ohne `SUPABASE_URL` und `SUPABASE_SERVICE_ROLE_KEY` bricht das Skript vor allem anderen ab, nur `--dry-run` läuft ohne. Der Key wird nirgends ausgegeben, Fehler zeigen nur `error.message`. Client ohne Session und ohne Token-Erneuerung
 
 Annahmen und Lesarten:
@@ -43,21 +43,22 @@ Annahmen und Lesarten:
 - **Barcelona hat keine Aufzeichnung**, nur Hamburg (Halbmarathon, 21,1 km in 6429 s). Für ein anderes Rennen kommt die Position aus dem km der Aufzeichnung auf der Zielstrecke (`latLngAt`), damit der Läufer auf der Strecke bleibt. Gleiches Rennen: Originalkoordinaten. Höhe bleibt die aus Hamburg, auch in Barcelona. Punkte hinter dem Ziel der Zielstrecke fallen weg
 - **`distance_m`** = km der Aufzeichnung mal 1000. Die echte Uhr misst anders, die Aufzeichnung hat keine eigene Distanz
 - **`hr` und `cadence`** werden gerundet, Werte außerhalb der Checks der Tabelle werden leer. Kadenz steht in `replay.json` schon in Schritten pro Minute (116 bis 176) und wird nicht verdoppelt
-- **`--set-start`** setzt `actual_start` direkt per Service Role und `finished_at` auf leer. `set_race_times` geht nicht, es prüft Admin oder Crew
+- **`--set-start`** setzt `actual_start` direkt per Service Role. `set_race_times` geht nicht, es prüft Admin oder Crew
 - **Doppelter Lauf** ist nur mit derselben Startzeit harmlos. Ohne `--start` nimmt das Skript jetzt, ein zweiter Lauf schreibt dann eine zweite Spur mit derselben Quelle, und `rowsToPoints` mischt beide. Das Skript gibt die Startzeit aus und sagt das. Also `--start` wiederverwenden oder vorher `--cleanup`
 
 Abweichung vom Auftrag:
 - **Ab `--speed` über 1 schreibt das Skript auch `km`.** Mit leerem km verliert der Client den Läufer: `projectOnCourse` kappt bei 8 m/s, in gestauchter Zeit läuft der Läufer 33 m/s, und die Projektion hängt am Ende 20 km zurück (Test "loses the runner …"). Mit km in jeder Zeile nimmt `rowsToPoints` ihn direkt. Bei 1× bleibt km leer, dort prüft der Lauf auch die Projektion. Wer bei 10× Rohwerte will, müsste die Kappung in `src/lib/replay.ts` an die Beschleunigung koppeln, das gehört nicht in dieses Paket
-- `--cleanup` setzt den Start nur zurück, wenn es für das Rennen keine Zeilen aus anderen Quellen gibt. Sonst bliebe nach einer Probe am Renntag der echte Start weg. Trotzdem: `--cleanup` am Renntag nicht laufen lassen
+- `--cleanup` setzt nur `actual_start` zurück, und nur wenn das Rennen kein Ziel hat und es keine Zeilen aus anderen Quellen gibt. Sonst bliebe der echte Start eines Rennens weg (Hamburg hat ein Ziel und keine Telemetrie). `finished_at` fasst `--cleanup` nie an. Trotzdem: `--cleanup` am Renntag nicht laufen lassen
+- `--set-start` setzt `finished_at` auf leer, sonst stünde die Ansicht nach einem früheren Ziel still. Für Barcelona vor dem Rennen harmlos, für ein beendetes Rennen nicht: dort nicht benutzen
 
 Geprüft:
 - Vorher `npm test`: 41 Dateien, 501 Tests grün
 - `npm run check`: 0 Fehler, 0 Warnungen, 1 Hinweis (nicht in den neuen Dateien)
-- `npm test`: 42 Dateien, 517 Tests grün
+- `npm test`: 42 Dateien, 519 Tests grün
 - Rundweg in den Tests: Zeilen durch `rowsToPoints` mit der Barcelona-Strecke, bei 1× roh und bei 1×, 10×, 60× mit km. Abweichung zum km der Aufzeichnung unter 50 m, km steigt
 - Ausfall: ohne Nachlieferung fehlen die Zeilen, mit Nachlieferung kommen sie im ersten Takt danach (300 bis 480 s bei 10×: 437 Zeilen auf einmal). Auch ein Ausfall über das Ende hinaus liefert nach
 - Gleicher Start ergibt dieselben Schlüssel
-- `--dry-run` für Barcelona ohne Key: 1500 Zeilen in 94 Takten, Ende nach 645 s. Ohne Key und ohne `--dry-run` (auch mit `--cleanup`): Abbruch mit Exit 1 und dem Hinweis auf die Umgebung. `--race ../x` wird abgelehnt
+- `--dry-run` des Befehls unten ohne Key: 1500 Zeilen in 118 Takten, Ende nach 645 s, 157 Zeilen im ersten Takt nach dem Ausfall (360 s). Ohne Key und ohne `--dry-run` (auch mit `--cleanup`): Abbruch mit Exit 1 und dem Hinweis auf die Umgebung. `--race ../x` wird abgelehnt
 - Nicht gegen Supabase ausgeführt. Upsert, `--set-start` und `--cleanup` sind damit ungeprüft
 
 **Generalprobe** (Barcelona, 10×, 60 s Ausfall mit Nachlieferung, dauert rund 11 Minuten). Mit `--dry-run` statt `--set-start` vorher ansehen. Die Startzeit einmal festlegen und für Wiederholung und Aufräumen behalten:
@@ -68,11 +69,11 @@ node scripts/replay-to-telemetry.ts --race barcelona-2027 --start "$START" --spe
 node scripts/replay-to-telemetry.ts --race barcelona-2027 --cleanup
 ```
 
-Wichtig für die Probe: **60 s Ausfall zeigen im HUD nie "geschätzt".** Die Ansicht läuft 30 s hinter der Uhr (`LIVE_DELAY_S`), "geschätzt" kommt erst 60 s (`LIVE_STALE_S`) hinter dem neuesten Punkt, zusammen 90 s Wandzeit. Bei 60 s Ausfall kommen die Zeilen vorher zurück. Die Probe zeigt dann nur, dass nach der Nachlieferung nichts springt. Um den Rückfall zu sehen, den Ausfall auf mindestens 120 s setzen, zum Beispiel `--outage 300-480`: dann "geschätzt" ab etwa 390 s, ab 480 s wieder "gemessen".
+Wichtig für die Probe: **60 s Ausfall zeigen im HUD nie "geschätzt".** Die Ansicht läuft 30 s hinter der Uhr (`LIVE_DELAY_S`), "geschätzt" kommt erst 60 s (`LIVE_STALE_S`) hinter dem neuesten Punkt, zusammen 90 s Wandzeit. Bei 60 s Ausfall kommen die Zeilen vorher zurück. Zu sehen ist nur: ab etwa 325 s wird der Läufer langsamer (Zieltempo statt 10×), nach der Nachlieferung bei 360 s holt er ohne Sprung auf, ab etwa 420 s stimmt der km wieder. Um den Rückfall zu sehen, den Ausfall auf mindestens 120 s setzen, zum Beispiel `--outage 300-480`: dann "geschätzt" ab etwa 390 s, ab 480 s wieder "gemessen". Beides ist in `tests/replay-telemetry.test.ts` nachgestellt, im Browser nicht geprüft.
 
 Offen:
 - Lauf gegen Supabase (braucht den Service-Role-Key von Dima)
-- Bei 10× schätzt die Ansicht im Ausfall mit dem Tempo der Zielzeit, also zehnmal langsamer als der Läufer der Probe. Nach der Nachlieferung ist der Abstand deshalb größer als in echt. Im Browser nicht geprüft
+- Bei 10× schätzt die Ansicht im Ausfall mit dem Tempo der Zielzeit, also zehnmal langsamer als der Läufer der Probe. Nach der Nachlieferung ist der Abstand deshalb größer als in echt (60 s Ausfall: über 0,5 km bei 360 s). Bei 1× fällt das weg
 - Nach dem letzten Punkt setzt das Skript kein Ziel. Die Ansicht schätzt danach weiter, bis jemand `finished_at` setzt oder `--cleanup` läuft
 
 ## Review

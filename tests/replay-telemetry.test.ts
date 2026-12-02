@@ -4,7 +4,7 @@ import replayJson from "../public/data/hamburg-2026/replay.json";
 import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { haversineKm, type CourseData } from "../src/lib/course";
-import { rowsToPoints, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, type TelemetryRow } from "../src/lib/live/telemetry";
 import { parseOutage, parseRecording, planTicks, replayRows, type PlanOptions, type ReplayRow } from "../scripts/lib/replay-telemetry";
 
 const rec = parseRecording(replayJson);
@@ -142,6 +142,48 @@ describe("the way back through rowsToPoints", () => {
     const pts = rowsToPoints(asTelemetry(rows), START, barcelona);
     expect(pts.length).toBeLessThan(rec.t.length);
     for (const p of pts) expect(Math.abs(p.km - recKmAt(p.t))).toBeLessThan(0.05);
+  });
+});
+
+describe("rehearsal on the race page at 10x", () => {
+  const asTelemetry = (rows: ReplayRow[]): TelemetryRow[] => rows.map(({ race_slug: _, ...r }) => r);
+  /** Walks the wall clock second by second like the page: rows arrive with their tick, the view runs with the live delay. */
+  const rehearse = (outage: string) => {
+    const { ticks } = planTicks(rec, { ...base, withKm: true, outage: parseOutage(outage, true) });
+    const src = createLiveSource({ staleS: LIVE_STALE_S, course: barcelona, targetSec: barcelonaJson.targetSec });
+    const seen: { w: number; km: number; quality: string }[] = [];
+    let known: ReplayRow[] = [];
+    for (let w = 0, k = 0; w <= ticks.at(-1)!.atS; w++) {
+      const t = liveTime(START + w * 1000, START, null);
+      if (k < ticks.length && ticks[k].atS <= w) {
+        known = [...known, ...ticks[k++].rows];
+        src.setPoints(rowsToPoints(asTelemetry(known), START, barcelona), t);
+      }
+      const s = src.sampleAt(t);
+      seen.push({ w, km: s.km, quality: s.quality });
+    }
+    return seen;
+  };
+
+  it("never shows estimated for a 60 s outage and never steps back after the backfill", () => {
+    const seen = rehearse("300-360");
+    expect(seen.filter((s) => s.w >= 30 && s.quality !== "measured")).toEqual([]);
+    for (let i = 1; i < seen.length; i++) expect(seen[i].km).toBeGreaterThanOrEqual(seen[i - 1].km - 1e-9);
+    // The last tick before the outage is at 295 s, from 325 s the view is past the newest point and carries on at the target pace, ten times slower than this
+    // runner. After the backfill at 360 s it catches up by fading, not by a jump.
+    const off = (s: { w: number; km: number }) => Math.abs(s.km - recKmAt((s.w - 30) * 10));
+    for (const s of seen.filter((x) => x.w >= 30 && (x.w < 325 || x.w >= 420))) expect(off(s)).toBeLessThan(0.1);
+    expect(off(seen[359])).toBeGreaterThan(0.5);
+  });
+
+  it("shows estimated from about 390 s in a 300 to 480 s outage and measured again after it", () => {
+    const seen = rehearse("300-480");
+    const at = (w: number) => seen[w].quality;
+    expect([at(380), at(400), at(479), at(480)]).toEqual(["measured", "estimated", "estimated", "measured"]);
+    const first = seen.find((s) => s.quality === "estimated" && s.w > 30)!.w;
+    expect(first).toBeGreaterThanOrEqual(385);
+    expect(first).toBeLessThanOrEqual(395);
+    for (let i = 1; i < seen.length; i++) expect(seen[i].km).toBeGreaterThanOrEqual(seen[i - 1].km - 1e-9);
   });
 });
 
