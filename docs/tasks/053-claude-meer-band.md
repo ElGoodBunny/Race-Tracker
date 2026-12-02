@@ -55,7 +55,7 @@ Geprüft:
 - Sichtprüfung mit Playwright im installierten Chrome auf `/dev/live?race=barcelona-2027` (Folgen km 28 und Übersicht) und `/barcelona-2027` ohne WebGL (2D-Karte), hell und dunkel, Desktop 1280 × 800 und Handy 390 × 844. Gegen `frame-04.jpg` (Band mit hellem Rand). Dunkel waren die Säume mit dem ersten Wert `#4FC1D6` heller als das Band, deshalb `#2A8FA6`. Säume nah dran zuerst 35 % breit, wirkten wie zusätzliche Spuren, jetzt 20 %
 
 Offen:
-- Die 2D-Karte von Barcelona zeigt kein Wasser und keine Parks (`course.features` leer). Vorher schon so, nicht Teil des Pakets. Die Säume liegen dort auf `--land`
+- Die 2D-Karte von Barcelona zeigt kein Wasser und keine Parks (`course.features` in der Rennen-JSON hat nur `landmark3d`, keine `parks`, `water`, `canals`). Vorher schon so, nicht Teil des Pakets. Die Säume liegen dort auf `--land`
 - `docs/DESIGN.md` nennt `--sea` noch nicht. Vorschlag für den Lead, unter "Akzente": "Türkis `--sea` nur für die Säume der Abschnitte am Meer, nie als Fläche"
 - 60 Bilder pro Sekunde auf Dimas Handy nicht geprüft
 
