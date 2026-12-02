@@ -63,7 +63,7 @@ Gemessen auf `/dev/live?race=barcelona-2027` (Hamburg-Replay auf Barcelona), Fol
 Geprüft:
 - Tests zuerst rot (8 neue in `tests/actors.test.ts`), dann grün: Takt aus der Kadenz, 170 ohne und bei 0, Weite aus der Pace, Stand ohne Pace, Übergang auf der Kurve ohne Sprung, feste Pose bei reduzierter Bewegung, Beine bewegen sich im Laufen und stehen bei reduzierter Bewegung (über `createActors`)
 - `npm run check` 0 Fehler, `npm test` 45 Dateien, 559 grün, `npm run e2e` 20 grün (mit Bundle-Wächter). Keine neue Geometrie, keine neue Abhängigkeit
-- Sichtprüfung in `docs/decisions/2026-12-02-laufanimation/`: Folgemodus km 10, 1× und 10×, hell und dunkel, Desktop 1200 × 800 und Handy 390 × 844, dazu reduzierte Bewegung. Läufer in Schrittpose, Beine und Arme gegengleich, Startnummer und Ring wie vorher. Abweichung: Desktop mit 800 px Höhe schneidet den Ring unten an, der Läufer ist ganz zu sehen
+- Sichtprüfung in `docs/decisions/2026-12-02-laufanimation/`: Folgemodus km 10, 1× und 10×, hell und dunkel, Desktop 1200 × 800 und Handy 390 × 844, dazu reduzierte Bewegung. Läufer in Schrittpose, Beine und Arme gegengleich, Ring wie vorher. Abweichung: Desktop mit 800 px Höhe schneidet den Ring unten an, der Läufer ist ganz zu sehen
 - Messskript und Screenshot-Skript liegen nicht im Repo (Scratchpad der Session), der Weg steht oben
 
 Offen:
