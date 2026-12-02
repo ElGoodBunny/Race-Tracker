@@ -36,15 +36,18 @@ Erledigt:
 - `projectOnCourse` sucht auf der ganzen Strecke, wenn im Fenster nichts näher als 30 m liegt. Ohne das blieb der km nach 10 min Loch hängen und Zeilen ab km 10 landeten bei km 0 (Tests in `tests/live-telemetry.test.ts`)
 - Neuer Start oder Zurücksetzen: Die Live-Quelle beginnt neu. Nach dem Ziel bleibt die Ansicht auf der letzten Position, solange Zeilen da sind. Ohne Zeilen (archiviert) läuft wieder das Replay mit Bedienleiste
 
+- Hinter dem neuesten Punkt zeigte der Puls "k. A.", obwohl "gemessen" dastand (Supabase-Test nach 35 s). Jetzt hält die Live-Quelle Puls, Kadenz und Höhe des neuesten Punkts, solange er als gemessen gilt. Test in `tests/live-telemetry.test.ts`, im Browser geprüft: 32 s hinter dem neuesten Punkt 175 bpm statt "k. A."
+
 Geprüft:
 - `npm run check`: 0 Fehler. `npm test`: 41 Dateien, 500 Tests grün. `npm run e2e`: 18 grün, Bundle-Wächter eingeschlossen, nach allen Nachträgen erneut grün
 - Gegenprobe: Ohne die Ausblendung in `createLiveSource` wird der Test "whole gap at once" rot
 - `/dev/live?race=hamburg-2026` mit 851 Hamburg-Zeilen, Start vor 60 min: km 11,9 (Aufzeichnung 11,908), Puls 175 bpm, Bedienleiste weg. Das Alter stand erst auf "vor 32 s" (Alter des angezeigten Punkts plus Verzögerung, falsch), nach dem Fix "vor 18 s" bei einem 18 s alten neuesten Punkt, danach steigend. Nur Zeilen bis 3300 s: "geschätzt, letzte Messung vor 5 min", Puls "k. A.". Danach alle Zeilen auf einmal: km bleibt 11,9, kein Rücksprung, wieder "gemessen". Handy dunkel und Desktop hell angesehen, Layout unverändert
 
+- Gegen Supabase (02.12., Testzeilen `source = 'replay'` für Barcelona, danach gelöscht): `/barcelona-2027` zeigte km 5,4, Puls 150 bpm, "gemessen, vor 22 s", keine Bedienleiste. Ein Insert im SQL Editor kam ohne Neuladen an ("vor 9 s", km 5,5). Start danach zurückgesetzt, Zeilen gelöscht, per REST nachgeprüft
+
 Offen:
 - Im Browser nicht geprüft: Start vor den Zeilen und das Rennende. Der Browser-Bereich war ausgeblendet, ohne Frames bleibt das HUD stehen. Abgedeckt nur durch Unit-Tests
 - Die Rennzeit im HUD läuft live 30 s hinter der echten Uhr, weil sie zur angezeigten Position gehört
-- Echte Realtime gegen Supabase ungeprüft, das Projekt fehlt noch. Der Roadmap-Punkt bleibt deshalb offen
 - Verzögerung und Schwelle nach der LiveTrack-Messung (037) festlegen
 - Ohne Telemetrie läuft die 3D-Ansicht nur auf der Zielzeit, die Statuskarte nutzt die Checkpoints. Dann können zwei verschiedene Positionen auf der Seite stehen
 - Hamburg mit Wende bei km 17: Die Projektion verlässt sich auf lückenlose Punkte ab Start, `distance_m` wird noch nicht genutzt

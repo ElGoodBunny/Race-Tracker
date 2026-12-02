@@ -118,7 +118,9 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [ ] Poller als Supabase Edge Function oder kleiner Worker, schreibt `telemetry`
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
   - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
-  - [ ] Gegen echtes Supabase prüfen, Verzögerung und Schwelle nach Paket 037 festlegen
+  - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
+  - [ ] Verzögerung und Schwelle nach Paket 037 festlegen
+  - [x] Puls, Kadenz und Höhe hinter dem neuesten Punkt halten, solange "gemessen"
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 
 ## Phase 3: Neues Rennen in 10 Minuten
