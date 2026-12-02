@@ -14,6 +14,7 @@ import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { getSupabase } from "../lib/supabase";
+import { LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
 
@@ -69,6 +70,56 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let source = build();
   let stats = createStats(known());
   const clock = createClock(source.duration);
+  /**
+   * Race page after the start (docs/tasks/048-claude-live-client.md): the real clock and the rows of public.telemetry
+   * instead of the demo. Null while the demo runs: before the start, without Supabase and on /dev/live.
+   */
+  let live: { startMs: number; finishedMs: number | null } | null = null;
+  let telemetry: TelemetryRow[] = [];
+  /** Race time of the newest known point, for the real age of the data in the HUD. */
+  let newestT: number | null = null;
+  const newLiveSource = () => createLiveSource({ staleS: LIVE_STALE_S, course: race.course, targetSec: race.targetSec });
+  let liveSource = newLiveSource();
+  /** Live on the view: after the start, and after the finish only while rows are there (archived rows are the replay again). */
+  const liveOn = () => !!live && (live.finishedMs == null || newestT != null);
+  const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
+  /** Rows or start changed: new points for the live source and the statistics, the shown km goes on without a step. */
+  function applyTelemetry() {
+    if (!live) return;
+    const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
+    const first = newestT == null && pts.length > 0;
+    newestT = pts.length ? pts[pts.length - 1].t : null;
+    const t = timeAt(performance.now());
+    liveSource.setPoints(pts, t);
+    // The first points jump from the estimate to the measured km: spots in between count as passed without confetti.
+    if (first) tracker.reset(liveSource.sampleAt(t).km);
+    el("controls").hidden = liveOn();
+    stats = createStats(liveOn() ? pts : known());
+    splitCount = -1;
+  }
+  /** Start, finish or reset from the race row. Without a start the demo runs as before. */
+  function setLive(startIso: string | null, finishedIso: string | null) {
+    const startMs = startIso ? Date.parse(startIso) : NaN;
+    const next = Number.isFinite(startMs) ? { startMs, finishedMs: finishedIso ? Date.parse(finishedIso) : null } : null;
+    if (next?.startMs === live?.startMs && next?.finishedMs === live?.finishedMs) return;
+    const entering = !!next !== !!live || next?.startMs !== live?.startMs;
+    live = next;
+    if (entering) {
+      // A new start (or a reset) counts from scratch, without fading from the old position.
+      liveSource = newLiveSource();
+      newestT = null;
+    }
+    el("controls").hidden = liveOn();
+    if (live) {
+      applyTelemetry();
+      // Spots behind the runner count as passed without confetti, as after a seek.
+      if (entering) tracker.reset(liveSource.sampleAt(timeAt(performance.now())).km);
+    } else {
+      stats = createStats(known());
+      splitCount = -1;
+      tracker.reset(source.sampleAt(clock.time(performance.now())).km);
+    }
+  }
   const tracker = createSpotTracker();
   /** The static spots of the page, or on the race page the rows from Supabase, replaced on every change (see below). */
   let spots: Spot[] = race.spots;
@@ -151,7 +202,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const finish = done ? null : finishForecast(s.t, s.km, total);
     putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : "");
     const measured = s.quality === "measured";
-    putMixed("hud-quality-text", measured ? (s.age != null ? `gemessen, ${ago(s.age)}` : "gemessen") : s.age != null ? `geschätzt, letzte Messung ${ago(s.age)}` : "geschätzt");
+    // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
+    // the HUD counts from the newest known point to now (048).
+    const age = live && live.finishedMs == null ? (newestT == null ? undefined : Math.max(0, (Date.now() - live.startMs) / 1000 - newestT)) : s.age;
+    putMixed("hud-quality-text", measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
     el("hud-dot").classList.toggle("estimated", !measured);
     // Pulse curve of the last 10 minutes, redrawn once per 2 s of race time.
     if (Math.abs(s.t - trailAt) >= 2) {
@@ -290,11 +344,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       onTap,
       // One measurement per frame: clock, source, events, then the view and the HUD get the same sample.
       tick(now) {
-        const sample = source.sampleAt(clock.time(now));
+        const sample = (liveOn() ? liveSource : source).sampleAt(timeAt(now));
         announce(tracker.update(sample.km, spots));
         view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id) })));
         showHud(sample);
-        if (clock.playing && sample.t >= source.duration) setPlaying(false, now);
+        if (!liveOn() && clock.playing && sample.t >= source.duration) setPlaying(false, now);
       },
       onState({ mode, free }) {
         for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.setAttribute("aria-pressed", String(!free && b.dataset.mode === mode));
@@ -353,6 +407,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     watchRace(db, race.slug, (s) => {
       spots = s.spots.map(({ id, name, km }) => ({ id, name, km }));
       el("next-block").hidden = !spots.length;
+      if (s.race) setLive(s.race.actual_start, s.race.finished_at);
+    });
+    // Own channel for the rows of the watch, a row every few seconds (048).
+    watchTelemetry(db, race.slug, (rows) => {
+      telemetry = rows;
+      applyTelemetry();
     });
     // Weather rows change every 15 min (Edge Function "weather"), so a load every 5 min is enough, no Realtime (031).
     if (!weather && race.plannedStart) {
@@ -441,6 +501,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       setSpots(list: Spot[]) {
         spots = list;
         el("next-block").hidden = !spots.length;
+      },
+      /** Start, finish and telemetry rows as if loaded from Supabase, to check live mode without a project (048). */
+      telemetry(startIso: string | null, rows: TelemetryRow[], finishedIso: string | null = null) {
+        telemetry = rows;
+        setLive(startIso, finishedIso);
+        applyTelemetry();
       },
       /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
       weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),

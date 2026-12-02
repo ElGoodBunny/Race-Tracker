@@ -112,3 +112,4 @@ Roadmap: <Phase und Schritt>
 - 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, erledigt, `docs/tasks/045-codex-szenen-budget.md`
 - 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, erledigt, `docs/tasks/046-codex-themenwechsel-3d.md`
 - 047 Kamera am Wahrzeichen (Phase 2, Schritt 14): claude, erledigt
+- 048 Live-Client: Telemetrie auf der Rennseite (Phase 2b): claude, review, `docs/tasks/048-claude-live-client.md`

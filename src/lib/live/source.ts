@@ -193,7 +193,8 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
     duration: pts.length ? pts[pts.length - 1].t : 0,
     sampleAt(t) {
       const a = age(t);
-      const { inGap, after } = locate(t);
+      // Without any measurement the whole race is the one gap, also at and before t = 0.
+      const { inGap, after } = measured ? locate(t) : { inGap: gaps[0], after: undefined };
       if (inGap) {
         const km = gapKm(inGap, t);
         const [lat, lng] = onCourse(km);
