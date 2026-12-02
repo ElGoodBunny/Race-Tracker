@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BIB_FONT, BIB_W, drawBib, raceBib } from "../src/lib/view3d/bib";
+import { BIB_FONT, BIB_W, drawBib, hudWho, raceBib } from "../src/lib/view3d/bib";
 
 describe("raceBib (package 054)", () => {
   it("takes the number from the race file", () => {
@@ -61,5 +61,17 @@ describe("drawBib (package 054)", () => {
     expect(5 * 57.6 * s).toBeLessThanOrEqual(BIB_W - 2 * 20 + 1e-9);
     expect(long.calls.find((c) => c.op === "scale")!.args).toEqual([s, s]);
     expect(drawBib(fakeContext().ctx as never, "7", "#FFFFFF", "#111111")).toBe(1);
+  });
+});
+
+describe("hudWho (package 058)", () => {
+  it("takes number and block like the shirt: Supabase wins once set, else the race file", () => {
+    expect(hudWho(raceBib("14821"), raceBib("B"))).toBe("Startnummer 14821, Block B");
+    expect(hudWho(raceBib("14821", "2207"), raceBib("B", "C"))).toBe("Startnummer 2207, Block C");
+    expect(hudWho(raceBib(undefined, "2207"), raceBib(undefined, null))).toBe("Startnummer 2207");
+  });
+
+  it("is empty without number and block, so the line is hidden", () => {
+    expect(hudWho(raceBib(undefined, " "), raceBib(undefined))).toBe("");
   });
 });
