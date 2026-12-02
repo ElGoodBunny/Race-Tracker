@@ -35,11 +35,13 @@ Bilder, Fonts, `scene.json` (Paket 045), Änderungen am Build oder an Komponente
 ## Rückfragen
 
 ## Ergebnis
-- Erledigt: `e2e/bundle.e2e.ts` misst JavaScript-Antwortkörper mit `gzipSync`, prüft beim ersten Laden das 20-kB-Budget und `WebGLRenderer`, scrollt anschließend zur gezeichneten 3D-Ansicht und prüft das Gesamtbudget von 250 kB.
-- Gemessen: `/barcelona-2027` 19,8 kB gzip beim Laden und 191,0 kB nach 3D. `/hamburg-2026` 19,8 kB beim Laden und 191,0 kB nach 3D.
+- Erledigt: `e2e/bundle.e2e.ts` misst JavaScript-Antwortkörper mit `gzipSync`, prüft beim ersten Laden das 30-kB-Budget und `WebGLRenderer`, scrollt anschließend zur gezeichneten 3D-Ansicht und prüft das Gesamtbudget von 250 kB. Die Messung rechnet mit 1024 Bytes pro kB wie Paket 045.
+- Gemessen: `/barcelona-2027` 19,3 kB gzip beim Laden und 186,6 kB nach 3D. `/hamburg-2026` 19,3 kB beim Laden und 186,6 kB nach 3D.
 - Geprüft: `npm ci` erfolgreich (307 Pakete, 0 Schwachstellen); `npm test` erfolgreich (38 Dateien, 462 Tests); `npm run check` erfolgreich (0 Fehler, 0 Warnungen, 1 bestehender Hinweis zu ungenutztem `Object3D` in `src/lib/figures.ts`); `npm run e2e` erfolgreich (17 Tests bestanden).
-- Gegenprobe: Der temporäre Import `import "three";` oben in `src/components/live-stage.ts` ließ den Bundle-Test grün; beide Werte blieben 19,8/191,0 kB. Die Rennseite lädt `live-stage.ts` erst dynamisch nach dem Scrollen, daher landet dieser Import nicht im ersten Skript. Import zurückgenommen; `git diff -- src/` ist leer.
-- Offen: Die im Paket beschriebene Gegenprobe löst den erwarteten Fehler nicht aus. Der Wächter prüft den Erstladeumfang und sucht dort nach `WebGLRenderer`, aber der genaue Probe-Import verändert diesen Umfang nicht.
-- Abweichung: Die vorgegebene Gegenprobe wurde ausgeführt, aber sie konnte die rote Reaktion nicht nachweisen. Keine weiteren Dateien geändert.
+- Gegenprobe: Der korrigierte temporäre Import `import "three";` als erste Zeile im zweiten Script von `src/pages/[race].astro` ließ den Bundle-Test grün; beide Werte blieben 19,3/186,6 kB. Die erwartete Meldung `WebGLRenderer wurde vor dem Sichtbarwerden geladen` erschien nicht. Import zurückgenommen; `git diff -- src/` ist leer.
+- Offen: Auch die korrigierte Gegenprobe löst den erwarteten Fehler nicht aus. Der Bare-Import verändert das Erstlade-Bundle in diesem Build nicht; der vorgegebene Probe-Schritt bestätigt die rote Reaktion daher nicht.
+- Abweichung: Die Probe aus dem Review wurde exakt ausgeführt, aber sie blieb grün. Das alte Ergebnis zur Probe in `live-stage.ts` wurde durch diesen Befund ersetzt.
 
 ## Review
+1. Gegenprobe in `src/pages/[race].astro` ausgeführt und zurückgenommen. Sie blieb grün, die Fehlermeldung zu `WebGLRenderer` erschien nicht; `git diff -- src/` ist leer.
+2. `INITIAL_BUDGET_KB` auf 30 und `BYTES_PER_KB` auf 1024 gesetzt. Kommentar ergänzt: am 02.12. rund 19 kB gemessen, 30 kB lässt Luft. Ergebniswerte in der neuen Einheit: 19,3 kB beim Laden und 186,6 kB nach 3D auf beiden Seiten.
