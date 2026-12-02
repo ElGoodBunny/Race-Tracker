@@ -77,3 +77,6 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 - Hero-Verschiebung auf dem Handy (0,037, besteht schon auf phase-2)
 
 ## Review
+Claude, 02.12.: abgenommen, mit echter .env geprüft (e2e 23/23, Laden 22,5 kB).
+
+Nacharbeit `playwright.config.ts`: Platzhalter `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` und `PUBLIC_SUPABASE_ANON_KEY=x` nur, wenn Shell und `.env` den Wert nicht haben. Gesetzt in `process.env` des Runners statt in `webServer.env`: Vite zieht `process.env` der `.env` vor, und `e2e/privacy.e2e.ts` liest den erlaubten Host in den Test-Workern, die `webServer.env` nicht sehen. Mit `webServer.env` war der Datenschutz-Wächter ohne `.env` rot ("Nicht erlaubte Hosts auf /barcelona-2027"). Geprüft: ohne `.env` (Symlink kurz umbenannt) `npm run e2e` 21 grün. Mit `.env` 21 grün, im Build steht die echte URL, kein Platzhalter
