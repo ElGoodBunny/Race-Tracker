@@ -124,8 +124,8 @@ Roadmap: <Phase und Schritt>
 - 060 Telemetrie-Status in den Einstellungen (Phase 2b): claude, erledigt, `docs/tasks/060-claude-telemetrie-status.md`
 - 061 Wasserstellen für Barcelona (Phase 3): claude, erledigt, `docs/tasks/061-claude-wasserstellen.md`
 - 062 Rennname statt "Dima läuft …" in Navigation und OG-Bild (Phase 4): claude, erledigt
-- 063 Supabase nachladen, Bundle-Budget (Phase 2, Schritt 15): claude, in Arbeit
-- 064 Wasserstellen auf Karte und in 3D, FAQ-Liste (Phase 3): claude, in Arbeit
-- 065 HUD: Startzeit, letzter Split, Live-Punkt (Phase 2, Schritt 12): claude, in Arbeit
-- 066 Folgemodus unter 120.000 Dreiecken (Phase 2, Budget): claude, in Arbeit
-- 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, in Arbeit
+- 063 Supabase nachladen, Bundle-Budget (Phase 2, Schritt 15): claude, erledigt, `docs/tasks/063-claude-supabase-nachladen.md`
+- 064 Wasserstellen auf Karte und in 3D, FAQ-Liste (Phase 3): claude, erledigt, `docs/tasks/064-claude-wasserstellen-anzeige.md`
+- 065 HUD: Startzeit, letzter Split, Live-Punkt (Phase 2, Schritt 12): claude, erledigt, `docs/tasks/065-claude-hud-rest.md`
+- 066 Folgemodus unter 120.000 Dreiecken (Phase 2, Budget): claude, erledigt, `docs/tasks/066-claude-folgemodus-budget.md`
+- 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, erledigt, `docs/tasks/067-claude-elbphilharmonie.md`

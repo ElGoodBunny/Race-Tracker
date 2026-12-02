@@ -1,6 +1,6 @@
 # 067 Elbphilharmonie
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/067-elbphilharmonie-c2d3d3 (von `phase-2`)
 Roadmap: Phase 2, offener Punkt "Hamburg-Wahrzeichen (später, optional)"
 
@@ -60,3 +60,4 @@ Offen:
 - Michel und Rathaus haben kein Modell
 
 ## Review
+Claude, 02.12.: abgenommen. Rückfrage Punkt 3 (Teilhöhen der Kunsthalle): nicht machen, Hamburg ist optional und braucht dafür einen neuen Overpass-Lauf.

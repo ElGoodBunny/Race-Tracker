@@ -99,6 +99,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Zahlen in Geist Mono
   - [x] Obere Leiste, Panel und Bottom Sheet auf `/dev/live` mit Replay-Daten, Sichtprüfung hell und dunkel, Desktop und Handy (`docs/decisions/2026-11-13-3d-konzept.md`)
   - [ ] Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split (brauchen Supabase, Wetterquelle und offizielle Splits)
+    - [x] Startzeit in der Zeitzone des Rennens, letzter offizieller Split (nur live), Live-Punkt nur bei "gemessen" (Paket 065). Offen: Avatar, Entscheidung Dima (Foto im Repo oder Spalte `avatar_url`)
     - [x] Wetter im Replay: Open-Meteo, Renntag aus fester Datei, Karte nur auf der eigenen Strecke (Paket 030)
     - [x] Wetter vor dem Start und live über Supabase, nie direkt vom Browser zum Anbieter (Paket 031). Offen: Migration, Edge Function und Zeitplan einspielen (Anleitung im Paket), echte Zeilen ab 12.03.2027
 - [ ] 13. **Replay-Steuerung** ersetzt die Simulation. Mischquelle mit Rückfall auf die Schätzung. Prüfpunkt: Check "Rückfall ohne Sprung" als Test: Telemetrie 60 s abschneiden, km läuft stetig weiter, Qualität wechselt auf "geschätzt", beim Wiederkommen kein Rücksprung
@@ -112,7 +113,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [ ] 15. **Einbau in die Rennseite.** Nachladen beim Sichtbarwerden, 2D-Karte als Platzhalter, Rückfall ohne WebGL und bei reduzierter Bewegung. Prüfpunkt: Bundle unter 250 kB gzip aus dem Build. Layout-Verschiebung 0 per Playwright. 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy. Roadmap-Punkte von Phase 2 abhaken
   - [x] Einbau mit Nachladen, 2D-Karte als Platzhalter, Rückfall ohne WebGL. 3D-Bundle 165 kB gzip, Skript der Rennseite 1,2 kB. Layout-Verschiebung 0 per Playwright (Paket 017)
   - [ ] 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy, sobald eine Vorschau online ist
-  - [ ] Bundle-Wächter mit `.env` rot: Supabase-Client (55 kB gzip) lädt beim ersten Laden mit, erstes Laden 75,9 kB statt höchstens 30 kB, nach 3D 248,6 von 250 kB (02.12.). Nachladen in Paket 063
+  - [x] Supabase lädt nach dem load-Event nach, eigener Posten im Bundle-Wächter: erstes Laden 22,5 kB (vorher 75,9), Supabase 55,4 kB, nach 3D ohne Supabase 197,0 kB, gemessen mit echter `.env` (Paket 063)
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
 - [ ] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/`
@@ -128,9 +129,9 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 
 ## Phase 3: Neues Rennen in 10 Minuten
-- [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Barcelona: 15 Stellen aus dem offiziellen Plan 2026 (Paket 061), Abgleich mit dem Racebook 2027 offen
+- [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Barcelona: 15 Stellen aus dem offiziellen Plan 2026 (Paket 061), Abgleich mit dem Racebook 2027 offen. Sichtbar als Tropfen auf der 2D-Karte und als Tische in 3D (Paket 064)
 - [x] Performance-Budget an Barcelona prüfen
-  - [x] Gemessen 25.11. (Paket 035): `scene.json` 442 kB und `trees.json` 138 kB gzip, 3D-Code 164 kB gzip, Übersicht 382.055 Dreiecke, alles unter den Grenzen. Folgemodus alle 300 s des Replays bei 1280 × 800: 34.820 bis 141.348 Dreiecke, über 120.000 bei km 21,0 (133.993), 40,5 (141.348) und 41,4 (122.142)
+  - [x] Gemessen 25.11. (Paket 035): `scene.json` 442 kB und `trees.json` 138 kB gzip, 3D-Code 164 kB gzip, Übersicht 382.055 Dreiecke, alles unter den Grenzen. Folgemodus alle 300 s des Replays bei 1280 × 800: 34.820 bis 141.348 Dreiecke, über 120.000 bei km 21,0 (133.993), 40,5 (141.348) und 41,4 (122.142). Seit Paket 036 erledigt: am 02.12. höchstens 93.455, Wächter `e2e/follow-budget.e2e.ts` (Paket 066)
   - [x] Folgemodus unter 120.000: zwei Kachelstufen, im Folgemodus bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen (Paket 036). 60 Bilder pro Sekunde siehe Schritt 15
 - [x] Strecke am Meer (km 27 bis 30, gemessen gegen OSM-Küstenlinie, Grenze 300 m) hervorheben (Sagrada Família siehe Schritt 14). Gemessen km 26,93 bis 30,10, dazu 23,38 bis 24,75 und 38,57 bis 39,12, im FAQ genannt (Paket 035, `docs/decisions/2026-11-25-meer-abschnitt.md`). Band als Säume in `--sea` in 3D und 2D (Paket 053)
 
@@ -144,4 +145,4 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 ## Später
 - [ ] Echte Position: Garmin-LiveTrack-Link ist schon im Schema, optional eigene PWA, die GPS sendet
 - [ ] PWA mit Offline-Karte
-- [ ] Hamburg-Wahrzeichen (später, optional): Elbphilharmonie aus dem Legacy portieren, OSM-Klotz an der Stelle entfernen. Gebäude-Relationen mit den Rollen `outline`/`part` (u. a. Kunsthalle) übernehmen
+- [x] Hamburg-Wahrzeichen (später, optional): Elbphilharmonie aus dem Legacy portieren, OSM-Klotz an der Stelle entfernen (Paket 067). Nicht gemacht: Teilhöhen der Gebäude-Relationen (u. a. Kunsthalle), bräuchte einen neuen Overpass-Lauf

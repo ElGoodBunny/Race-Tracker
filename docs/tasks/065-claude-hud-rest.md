@@ -1,6 +1,6 @@
 # 065 HUD vervollständigen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/065-hud-rest-d7d0b0 (von `phase-2`)
 Roadmap: Phase 2, Schritt 12, Unterpunkt "Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split"
 

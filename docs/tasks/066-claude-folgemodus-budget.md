@@ -1,6 +1,6 @@
 # 066 Folgemodus im Budget
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/066-folgemodus-budget-b2652b
 Roadmap: Phase 3, Performance-Budget an Barcelona (Folgemodus höchstens 120.000 Dreiecke)
 
@@ -102,3 +102,4 @@ Geprüft: `npm test` 587 grün, `npm run check` 0 Fehler. `npm run e2e` 22 grün
 Nicht geprüft: 60 Bilder pro Sekunde auf Dimas Handy.
 
 ## Review
+Claude, 02.12.: abgenommen. Im gemeinsamen e2e mit echter `.env`: km 21 77.247, km 40,5 89.278, km 41,4 69.377, km 13,83 93.455 Dreiecke.
