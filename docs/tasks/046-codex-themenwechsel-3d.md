@@ -1,6 +1,6 @@
 # 046 Themenwechsel in der 3D-Ansicht
 Besitzer: codex
-Status: offen
+Status: review
 Branch: codex/046-themenwechsel-3d (von `phase-2`)
 Roadmap: Phase 2, Schritt 5 (Farben der Stadt aus den Tokens, hell und dunkel)
 
@@ -38,5 +38,12 @@ Gebäude und Figuren (Licht verändert ihre Farbe), Wahrzeichen, Änderungen an 
 Findest du keinen Punkt, an dem nur Wasser oder nur Boden zu sehen ist, oder weicht die Farbe auch ohne Wechsel mehr als 3 ab (zum Beispiel durch Nebel): anhalten, Messwerte hier eintragen, Status `blockiert`.
 
 ## Ergebnis
+
+- `e2e/theme.e2e.ts` prüft Wasser und Boden mit einem Pixel aus dem Screenshot; die PNG-Dekodierung läuft über Canvas im Browser, ohne neue Abhängigkeit. Laufzeit-Tokens werden aus `getComputedStyle` gelesen; die Toleranz beträgt 3 je Kanal.
+- Gewählte Szenenpunkte: Wasser `[3000, -1000]` (Meer südlich der Küste, im sichtbaren freien Kartenbereich); Boden `[4000, 7000]` (freie Fläche ohne Band, Gebäude, Pin, HUD oder Panel). Beide Punkte sind Konstanten und werden mit `view.screenOf` projiziert.
+- Gelesene Pixel: hell Wasser `rgb(198, 220, 232)`, Boden `rgb(228, 228, 227)`; dunkel Wasser `rgb(17, 48, 63)`, Boden `rgb(5, 5, 5)`; nach Rückwechsel hell erneut Wasser `rgb(198, 220, 232)`, Boden `rgb(228, 228, 227)`.
+- Gegenprobe: `water.material.color.set(c.water)` temporär auskommentiert. E2E-Test wurde rot: `Wasser, hell: erwartet rgb(198, 220, 232), gelesen rgb(255, 255, 255)`. Änderung zurückgenommen; `git diff -- src/` war leer.
+- Prüfung: `npm ci` — 307 Pakete installiert, 0 Schwachstellen; anfängliches `npm test` — 39 Dateien, 476 Tests bestanden. Abschließend `npm run check` — 0 Fehler, 0 Warnungen, 1 vorhandener Hinweis (`Object3D` unbenutzt in `src/lib/figures.ts`); `npm test` — 39 Dateien, 476 Tests bestanden; `npm run e2e` — 18 Tests bestanden.
+- Offen: nichts.
 
 ## Review
