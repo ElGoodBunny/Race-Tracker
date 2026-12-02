@@ -50,7 +50,7 @@ describe("statusView", () => {
   it("an official split is named as such", () => {
     const t = START + 3600_000;
     const v = statusView(est(t, [{ km: 10, netSec: 3000, at: null, src: "official" }]), { ...opts, now: t });
-    expect(v.chip).toEqual({ kind: "official", text: "Offizieller Split" });
+    expect(v.chip).toEqual({ kind: "official", text: "Offizielle Zwischenzeit" });
   });
   it("close to the finish and without any data", () => {
     const late = START + (3 * 3600 + 44 * 60 + 50) * 1000;

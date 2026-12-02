@@ -129,3 +129,4 @@ Roadmap: <Phase und Schritt>
 - 065 HUD: Startzeit, letzter Split, Live-Punkt (Phase 2, Schritt 12): claude, erledigt, `docs/tasks/065-claude-hud-rest.md`
 - 066 Folgemodus unter 120.000 Dreiecken (Phase 2, Budget): claude, erledigt, `docs/tasks/066-claude-folgemodus-budget.md`
 - 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, erledigt, `docs/tasks/067-claude-elbphilharmonie.md`
+- 071 Revision vor der Beta: claude, erledigt, `docs/decisions/2026-12-02-revision.md`

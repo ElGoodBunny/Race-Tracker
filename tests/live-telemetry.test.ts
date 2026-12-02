@@ -1,12 +1,12 @@
 // Live telemetry on the race page (docs/tasks/048-claude-live-client.md): rows to points, the live source, loading.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import replay from "../public/data/hamburg-2026/replay.json";
 import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
 import { mixedSource, type Sample } from "../src/lib/live/source";
-import { LIVE_DELAY_S, createLiveSource, liveTime, rowsToPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_DELAY_S, createLiveSource, liveTime, rowsToPoints, showsLive, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
 const START = Date.parse("2026-04-26T07:30:00Z");
@@ -65,6 +65,22 @@ describe("liveTime", () => {
     expect(liveTime(START + 100_000, START, null)).toBe(100 - LIVE_DELAY_S);
     expect(liveTime(START + 5_000, START, null)).toBe(0);
     expect(liveTime(START + 9_000_000, START, START + 8_000_000)).toBe(8000);
+  });
+});
+
+describe("showsLive", () => {
+  const base = { started: true, finished: false, hasRows: false, rowsLoaded: true, anchors: false };
+  it("live from the start until the finish, with or without telemetry", () => {
+    expect(showsLive({ ...base, started: false })).toBe(false);
+    expect(showsLive(base)).toBe(true);
+  });
+  it("after the finish stays on the race while rows or checkpoints carry it, never flips to the demo of another race", () => {
+    expect(showsLive({ ...base, finished: true, hasRows: true })).toBe(true);
+    expect(showsLive({ ...base, finished: true, anchors: true })).toBe(true);
+    expect(showsLive({ ...base, finished: true, rowsLoaded: false })).toBe(true);
+  });
+  it("an old race without any data shows the recording again", () => {
+    expect(showsLive({ ...base, finished: true })).toBe(false);
   });
 });
 
@@ -154,7 +170,8 @@ describe("createLiveSource", () => {
 
 /* ---------- loading ---------- */
 
-function fakeClient(rows: TelemetryRow[]) {
+function fakeClient(rows: TelemetryRow[], failFirst = 0) {
+  let failures = failFirst;
   const ranges: [number, number][] = [];
   const handlers: { event: string; filter?: string; fn: (p: unknown) => void }[] = [];
   let status: ((s: string) => void) | undefined;
@@ -172,6 +189,10 @@ function fakeClient(rows: TelemetryRow[]) {
           return chain;
         },
         then(resolve: (r: { data: unknown; error: unknown }) => void) {
+          if (failures > 0) {
+            failures--;
+            return resolve({ data: null, error: { message: "timeout" } });
+          }
           resolve({ data: rows.slice(range[0], range[1] + 1), error: null });
         },
       };
@@ -215,5 +236,22 @@ describe("watchTelemetry", () => {
     expect(seen.at(-1)).toHaveLength(2501);
     stop();
     expect(fake.removed()).toBe(true);
+  });
+
+  it("loads the history again after a failed page instead of living on inserts only", async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakeClient(Array.from({ length: 1500 }, (_, i) => row(i * 5)), 2);
+      const seen: TelemetryRow[][] = [];
+      const stop = watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r));
+      fake.status("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(seen).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(seen.at(-1)).toHaveLength(1500);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

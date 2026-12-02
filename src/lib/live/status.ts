@@ -70,7 +70,7 @@ export function statusView(est: Estimate, { now, tz, targetSec, distanceKm, runn
     big: fmtKm(est.km),
     unit: "km",
     stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
-    chip: last ? (last.src === "official" ? { kind: "official", text: "Offizieller Split" } : { kind: "seen", text: "Sichtung" }) : { kind: "plan", text: "Plan" },
+    chip: last ? (last.src === "official" ? { kind: "official", text: "Offizielle Zwischenzeit" } : { kind: "seen", text: "Sichtung" }) : { kind: "plan", text: "Plan" },
     basis: last
       ? [{ text: "Zuletzt bestätigt bei " }, { text: `km ${fmtKm(last.km)}`, bold: true }, { text: `, ${fmtAgo(now - last.t)}. Prognose ${fmtDur(est.netSec)}.` }]
       : [{ text: `Noch keine Bestätigung von der Strecke, geschätzt aus der Zielzeit ${fmtDur(targetSec)}.` }],

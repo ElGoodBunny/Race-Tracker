@@ -73,6 +73,18 @@ export function liveTime(nowMs: number, startMs: number, finishedMs: number | nu
   return Math.max(0, (nowMs - startMs) / 1000 - LIVE_DELAY_S);
 }
 
+/**
+ * Whether the view shows the race live or the recording. From the start on it is live. After the finish it stays live
+ * while telemetry rows or checkpoints carry the position, and until the rows have loaded at all, so a race without a
+ * working watch does not flip to the demo of another race at the finish (revision 02.12.). Only an old race without
+ * any data shows the recording again.
+ */
+export function showsLive(o: { started: boolean; finished: boolean; hasRows: boolean; rowsLoaded: boolean; anchors: boolean }): boolean {
+  if (!o.started) return false;
+  if (!o.finished) return true;
+  return o.hasRows || !o.rowsLoaded || o.anchors;
+}
+
 export interface LiveSource {
   readonly duration: number;
   /**
@@ -138,6 +150,8 @@ export function createLiveSource(options: MixOptions): LiveSource {
 }
 
 const PAGE = 1000;
+/** Waits before loading the history again after a failed page (revision 02.12.): the next SUBSCRIBED may be far off. */
+const RELOAD_RETRY_MS = [3000, 10_000, 30_000];
 const key = (r: TelemetryRow) => `${r.source}|${Date.parse(r.recorded_at)}`;
 
 /**
@@ -149,18 +163,26 @@ export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (ro
   const rows = new Map<string, TelemetryRow>();
   let stopped = false;
   let run = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
   const emit = () => {
     if (!stopped) onRows([...rows.values()]);
   };
   async function reload() {
     const mine = ++run;
+    clearTimeout(retry);
     const loaded: TelemetryRow[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await client.from("telemetry").select(TELEMETRY_COLUMNS).eq("race_slug", slug).order("recorded_at", { ascending: true }).range(from, from + PAGE - 1);
-      if (error || mine !== run || stopped) return;
+      if (mine !== run || stopped) return;
+      if (error) {
+        retry = setTimeout(() => void reload(), RELOAD_RETRY_MS[Math.min(failures++, RELOAD_RETRY_MS.length - 1)]);
+        return;
+      }
       loaded.push(...((data ?? []) as TelemetryRow[]));
       if (!data || data.length < PAGE) break;
     }
+    failures = 0;
     for (const r of loaded) rows.set(key(r), r);
     emit();
   }
@@ -176,6 +198,7 @@ export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (ro
   });
   return () => {
     stopped = true;
+    clearTimeout(retry);
     client.removeChannel(channel);
   };
 }
