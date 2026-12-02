@@ -128,8 +128,12 @@ interface Gap {
   startKm: number;
   /** Seconds per km, from estimate(). */
   pace: number;
-  /** The gap follows the card (058): always before the first measurement, after one only from a newer checkpoint on. */
-  card: boolean;
+  /**
+   * Checkpoints the gap follows (058), null when it does not follow the card. Before the first measurement those up to
+   * its end, so a checkpoint after the first measurement does not move a gap that is already closed. After a
+   * measurement all of the card's, once one of them is newer than it.
+   */
+  cps: Checkpoint[] | null;
   /** Shown minus measured km when the data returns, and the measured distance over which it fades out. */
   offset: number;
   blendKm: number;
@@ -154,10 +158,11 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
   const measuredKm = (t: number) => measured!.sampleAt(t).km;
   const card = o.card;
   const t0 = card ? (card.state.actualStart ?? card.state.plannedStart) : 0;
-  const cardAt = (t: number) => estimate(card!.state, card!.checkpoints, card!.distanceKm, t0 + (t + card!.leadS) * 1000);
+  const cardAt = (cps: Checkpoint[], t: number) => estimate(card!.state, cps, card!.distanceKm, t0 + (t + card!.leadS) * 1000);
+  const cpTime = (c: Checkpoint) => (c.netSec != null ? t0 + c.netSec * 1000 : (c.at ?? -Infinity));
   /** km and pace in a gap. Following the card, a real gap does so only once a checkpoint newer than its start counts. */
   function inGapAt(g: Gap, t: number): { km: number; pace: number } {
-    const e = g.card ? cardAt(t) : null;
+    const e = g.cps ? cardAt(g.cps, t) : null;
     const own = e && (!g.real || (e.last != null && e.last.t > t0 + g.from * 1000));
     const km = own ? e.km : g.startKm + (t - g.from) / g.pace;
     // Never below where the gap started, also when that is already within the last 50 m.
@@ -191,8 +196,10 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
       anchors.push({ km: startKm, netSec: from, at: null, src: "seen" });
     }
     const pace = estimate(race, anchors, distanceKm, from * 1000).pace;
-    const newer = !!card?.checkpoints.some((c) => (c.netSec != null ? t0 + c.netSec * 1000 : (c.at ?? -Infinity)) > t0 + from * 1000);
-    const g: Gap = { from, to, real, startKm, pace, card: !!card && (!real || newer), offset: 0, blendKm: BLEND_MIN_KM, backKm: 0 };
+    let cps: Checkpoint[] | null = null;
+    if (card && !real) cps = card.checkpoints.filter((c) => cpTime(c) <= t0 + to * 1000);
+    else if (card?.checkpoints.some((c) => cpTime(c) > t0 + from * 1000)) cps = card.checkpoints;
+    const g: Gap = { from, to, real, startKm, pace, cps, offset: 0, blendKm: BLEND_MIN_KM, backKm: 0 };
     if (Number.isFinite(to)) {
       g.backKm = measuredKm(to);
       g.offset = gapKm(g, to) - g.backKm;

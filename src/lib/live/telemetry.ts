@@ -77,10 +77,10 @@ export interface LiveSource {
   readonly duration: number;
   /**
    * New points known at shown time t. The shown km continues from where it was, without a step back.
-   * The first points after none jump straight to the measured km when until then only the target pace was shown,
-   * and fade in like any other change when checkpoints anchored the km (058).
+   * The first points after none jump straight to the measured km, unless fadeIn says the estimate was on screen
+   * before them (058: the page had loaded the telemetry, there was none, and checkpoints anchored the km).
    */
-  setPoints(points: readonly ReplaySample[], t: number): void;
+  setPoints(points: readonly ReplaySample[], t: number, fadeIn?: boolean): void;
   /** New inputs of the status card at shown time t (058). The shown km goes on from where it was, like setPoints. */
   setCard(card: CardAnchors | undefined, t: number): void;
   sampleAt(t: number): Sample;
@@ -121,8 +121,8 @@ export function createLiveSource(options: MixOptions): LiveSource {
     get duration() {
       return inner.duration;
     },
-    setPoints(next, t) {
-      const before = measured || o.card?.checkpoints.length ? sampleAt(t).km : null;
+    setPoints(next, t, fadeIn = false) {
+      const before = measured || fadeIn ? sampleAt(t).km : null;
       points = next;
       measured = points.length > 0;
       newest = points.reduce<ReplaySample | null>((a, p) => (!a || p.t > a.t ? p : a), null);

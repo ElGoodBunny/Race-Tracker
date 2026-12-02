@@ -81,6 +81,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let telemetry: TelemetryRow[] = [];
   /** Race time of the newest known point, for the real age of the data in the HUD. */
   let newestT: number | null = null;
+  /** The telemetry has been loaded at least once (watchTelemetry or the hook). */
+  let rowsLoaded = false;
+  /** Live with loaded telemetry and no point in it: the estimate was on screen (058). */
+  let shownEmpty = false;
   /** Inputs of the status card from the race row and checkpoints: without fresh telemetry the view shows its km (058). */
   let card: CardAnchors | undefined;
   const newLiveSource = () => createLiveSource({ staleS: LIVE_STALE_S, course: race.course, targetSec: race.targetSec, card });
@@ -95,10 +99,13 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const first = newestT == null && pts.length > 0;
     newestT = pts.length ? pts[pts.length - 1].t : null;
     const t = timeAt(performance.now());
-    liveSource.setPoints(pts, t);
-    // Without checkpoints the first points jump from the plan to the measured km: spots in between count as passed
-    // without confetti. After checkpoints they fade in, spots passed on the way get their confetti (058).
-    if (first && !card?.checkpoints.length) tracker.reset(liveSource.sampleAt(t).km);
+    // The first points jump to the measured km: on opening the page with telemetry there, and after the plan.
+    // When the checkpoint estimate was on screen before them, they fade in like a new checkpoint (058).
+    const fadeIn = first && shownEmpty && !!card?.checkpoints.length;
+    liveSource.setPoints(pts, t, fadeIn);
+    shownEmpty = rowsLoaded && !pts.length;
+    // After a jump spots in between count as passed without confetti, when fading in they get their confetti on the way.
+    if (first && !fadeIn) tracker.reset(liveSource.sampleAt(t).km);
     el("controls").hidden = liveOn();
     stats = createStats(liveOn() ? pts : known());
     splitCount = -1;
@@ -114,6 +121,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       // A new start (or a reset) counts from scratch, without fading from the old position.
       liveSource = newLiveSource();
       newestT = null;
+      shownEmpty = false;
     }
     el("controls").hidden = liveOn();
     if (live) {
@@ -445,6 +453,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     // Own channel for the rows of the watch, a row every few seconds (048).
     watchTelemetry(db, race.slug, (rows) => {
       telemetry = rows;
+      rowsLoaded = true;
       applyTelemetry();
     });
     // Weather rows change every 15 min (Edge Function "weather"), so a load every 5 min is enough, no Realtime (031).
@@ -538,6 +547,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       /** Start, finish and telemetry rows as if loaded from Supabase, to check live mode without a project (048). */
       telemetry(startIso: string | null, rows: TelemetryRow[], finishedIso: string | null = null) {
         telemetry = rows;
+        rowsLoaded = true;
         setLive(startIso, finishedIso);
         applyTelemetry();
       },

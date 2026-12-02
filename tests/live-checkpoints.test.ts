@@ -59,8 +59,9 @@ function play(a: number, b: number, rows: CheckpointRow[], points: (wall: number
     }
     const p = points(wall);
     if (p.length !== ptCount) {
+      // Like the page: the first points fade in only when an empty load showed the estimate before them.
+      live.setPoints(p, t, ptCount === 0);
       ptCount = p.length;
-      live.setPoints(p, t);
     }
     out.push(live.sampleAt(t));
     cards.push(cardKm(c, now(wall)));
@@ -68,12 +69,15 @@ function play(a: number, b: number, rows: CheckpointRow[], points: (wall: number
   return { out, cards };
 }
 
-/** km never goes back, and never moves faster than 1.5 times a fast runner (2:30 min/km), as in live-telemetry.test.ts. */
+/**
+ * km never goes back, and never moves faster than 1.5 times the runner. The fastest pace in these cases is about
+ * 4:30 min/km (3.7 m/s after the sighting at km 11), so 5.6 m/s.
+ */
 function expectSmooth(samples: Sample[]) {
   for (let i = 1; i < samples.length; i++) {
     const dkm = samples[i].km - samples[i - 1].km;
     expect(dkm, `at t=${samples[i].t}`).toBeGreaterThanOrEqual(-1e-9);
-    expect(dkm / (samples[i].t - samples[i - 1].t || 1), `at t=${samples[i].t}`).toBeLessThanOrEqual(0.01);
+    expect(dkm / (samples[i].t - samples[i - 1].t || 1), `at t=${samples[i].t}`).toBeLessThanOrEqual(0.0056);
   }
 }
 
@@ -128,6 +132,13 @@ describe("change between checkpoints and telemetry (058)", () => {
     const last = out.at(-1)!;
     expect(last.quality).toBe("measured");
     expect(last.km).toBeCloseTo(last.t / 300 + 0.4, 2);
+  });
+
+  it("opening the page with telemetry there shows the measured km at once, not the card", () => {
+    const pts = watch(0, 3600, 0.4);
+    const { out } = play(3400, 3420, rows, (wall) => pts.filter((p) => p.t <= wall - 10));
+    expect(out[0].quality).toBe("measured");
+    expect(out[0].km).toBeCloseTo(out[0].t / 300 + 0.4, 3);
   });
 
   it("after the telemetry stops it runs on from the last measurement, a newer checkpoint takes over without a step back", () => {
