@@ -1,6 +1,6 @@
 # 005 Playwright-Wächter für den Datenschutz
 Besitzer: codex
-Status: in Arbeit
+Status: review
 Branch: codex/005-datenschutz-waechter (von `phase-2`)
 Roadmap: Phase 1 "Gast-Onboarding" (Prüfpunkt § 25 TDDDG) und Phase 4 "Keine Dritt-Requests aus dem Browser"
 
@@ -49,5 +49,10 @@ Tests für Replay und für Schreiben als Gast (kommen, wenn das Gast-Onboarding 
 ## Rückfragen
 
 ## Ergebnis
+- Erledigt: `e2e/privacy.e2e.ts` ergänzt. Sechs Prüfungen auf `/`, `/hamburg-2026` und `/barcelona-2027` kontrollieren Auth-Requests, Auth-Tokens in `localStorage` und `sessionStorage`, `sb-`-Cookies sowie erlaubte Request-Hosts. `package.json` blieb unverändert, weil `npm run e2e` bereits vorhanden ist.
+- Geprüft: `npm ci` erfolgreich (307 Pakete installiert, 0 Schwachstellen); `npm test` erfolgreich (37 Dateien, 429 Tests); `npm run build` erfolgreich (7 Seiten gebaut); `npm run check` erfolgreich (118 Dateien, 0 Fehler, 0 Warnungen, 0 Hinweise); `npm run e2e` erfolgreich (15 Tests bestanden).
+- Gegenprobe: Der Host-Test schlug mit dem temporären Google-Fonts-Link erwartungsgemäß fehl und meldete: `Nicht erlaubte Hosts auf /: - fonts.googleapis.com: https://fonts.googleapis.com/css2?family=Inter`. Die temporäre Änderung wurde zurückgenommen; `git diff -- src/` ist leer.
+- Offen: In der aktuellen `docs/ROADMAP.md` gibt es keinen Abschnitt „Recht und Datenschutz“.
+- Abweichung: Keine. Die im Auftrag erlaubte Ergänzung eines Playwright-Skripts war nicht nötig.
 
 ## Review
