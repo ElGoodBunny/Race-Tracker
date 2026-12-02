@@ -1,6 +1,6 @@
 # 041 Labels am Rand nicht abschneiden
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/041-label-rand (von `phase-2`)
 Roadmap: Phase 2, Schritt 10 (Labels)
 
