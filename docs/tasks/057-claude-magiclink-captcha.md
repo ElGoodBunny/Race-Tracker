@@ -52,6 +52,7 @@ Geprüft:
 - `npm run e2e` ohne `.env`: 20 von 20 grün
 - `npm run e2e` mit eigener `.env` im Worktree (Supabase-Adresse ohne Server, Dummy-Key, Test-Site-Key `1x00000000000000000000AA`, danach gelöscht): `e2e/privacy.e2e.ts` grün, also kein Turnstile beim Aufruf von `/`, `/hamburg-2026`, `/barcelona-2027`. Rot nur `e2e/bundle.e2e.ts` (73,8 KB statt höchstens 30 KB gzip beim ersten Laden), weil mit Supabase-Adresse der `supabase`-Chunk sofort lädt. Auf `phase-2` mit derselben `.env` gebaut ist der Chunk gleich groß (58 KB gzip), das ist also nicht von diesem Paket
 - Im Browser mit derselben `.env` und einem lokalen Server, der Anfragen mitschreibt: Beim Aufruf von `/barcelona-2027` kein Skript von `challenges.cloudflare.com`. Absenden sofort nach dem Öffnen zeigt den Ladehinweis am Feld, nichts geht raus. Danach geht `/auth/v1/otp` mit `gotrue_meta_security.captcha_token` raus, die Erfolgsmeldung erscheint. Gast-Anmeldung über "Lauf, Dima!": gleicher Ladehinweis, danach `/auth/v1/signup` mit Token
+- Echter Klick auf "Anmelden" im Footer: Fokus im E-Mail-Feld, Skript geladen und Widget gerendert, ohne Absenden. Hat das Fenster selbst keinen Fokus (`document.hasFocus()` false, im Test per Skript gesehen), kommt kein Fokus-Ereignis, dann lädt erst der Tipp auf Absenden
 - Sichtprüfung des Login-Formulars mit Ladehinweis hell und dunkel, Desktop und Handy (375 px): Fehler rot direkt unter dem Feld, Umbruch auf dem Handy sauber. Das Widget selbst ist beim Test-Key nicht zu sehen (`appearance: interaction-only`)
 
 Nicht geprüft:
