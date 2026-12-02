@@ -1,0 +1,158 @@
+// Live telemetry on the race page (docs/tasks/048-claude-live-client.md).
+// Rows of public.telemetry become points in race time, the live source shows them with a fixed delay
+// and never moves the runner back when late points arrive. Which watch or poller wrote the rows does not matter.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { latLngAt, type CourseData } from "../course";
+import { projectOnCourse, type ReplaySample } from "../replay";
+import { mixedSource, type MixOptions, type Sample } from "./source";
+
+export interface TelemetryRow {
+  recorded_at: string;
+  source: string;
+  km: number | null;
+  lat: number | null;
+  lng: number | null;
+  hr: number | null;
+  /** Steps per minute. */
+  cadence: number | null;
+  altitude: number | null;
+  distance_m: number | null;
+}
+
+export const TELEMETRY_COLUMNS = "recorded_at, source, km, lat, lng, hr, cadence, altitude, distance_m";
+
+/**
+ * Provisional until the LiveTrack measurement (package 037): the view runs this many seconds behind the clock, so it
+ * mostly interpolates between known points and shows real pulse and cadence instead of running on the estimate.
+ */
+export const LIVE_DELAY_S = 30;
+/** Provisional like LIVE_DELAY_S: with the delay a measurement turns "geschätzt" after 30 + 60 = 90 s, the proposal of the architecture note. */
+export const LIVE_STALE_S = 60;
+/** Back from a gap the shown km fades over to the measured one within at least this distance (km), as in mixedSource. */
+const BLEND_MIN_KM = 0.05;
+
+const num = (v: unknown) => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+/**
+ * Rows to points in race time (seconds since startMs), sorted, without rows before the start.
+ * Only one source counts: the one with the newest row, so a test replay and the real watch never mix.
+ * When every row has a course km it is used, else the positions are projected onto the course like a recording.
+ */
+export function rowsToPoints(rows: readonly TelemetryRow[], startMs: number, course: CourseData): ReplaySample[] {
+  if (!rows.length) return [];
+  const newest = rows.reduce((a, b) => (Date.parse(b.recorded_at) > Date.parse(a.recorded_at) ? b : a));
+  const own = rows
+    .filter((r) => r.source === newest.source)
+    .map((r) => ({ t: (Date.parse(r.recorded_at) - startMs) / 1000, km: num(r.km), lat: num(r.lat), lng: num(r.lng), hr: num(r.hr), cad: num(r.cadence), alt: num(r.altitude) }))
+    .filter((p) => p.t >= 0 && Number.isFinite(p.t))
+    .sort((a, b) => a.t - b.t);
+  if (own.length && own.every((p) => p.km != null)) {
+    return own.map((p) => {
+      const [lat, lng] = p.lat != null && p.lng != null ? [p.lat, p.lng] : latLngAt(course, p.km!);
+      return { ...p, km: p.km!, lat, lng };
+    });
+  }
+  const located = own.filter((p) => p.lat != null && p.lng != null);
+  if (!located.length) return [];
+  return projectOnCourse(
+    course,
+    {
+      time: located.map((p) => p.t),
+      location: located.map((p) => [p.lat!, p.lng!]),
+      heart_rate: located.map((p) => p.hr as number),
+      cadence: located.map((p) => p.cad as number),
+      altitude: located.map((p) => p.alt as number),
+    },
+    false,
+  ).map((p) => ({ ...p, hr: p.hr ?? null, cad: p.cad ?? null, alt: p.alt ?? null }));
+}
+
+/** Race time the view shows at wall time nowMs: LIVE_DELAY_S behind, from the finish on the finish time. */
+export function liveTime(nowMs: number, startMs: number, finishedMs: number | null): number {
+  if (finishedMs != null) return Math.max(0, (finishedMs - startMs) / 1000);
+  return Math.max(0, (nowMs - startMs) / 1000 - LIVE_DELAY_S);
+}
+
+export interface LiveSource {
+  readonly duration: number;
+  /** New points known at shown time t. The shown km continues from where it was, without a step back. */
+  setPoints(points: readonly ReplaySample[], t: number): void;
+  sampleAt(t: number): Sample;
+}
+
+/**
+ * mixedSource for points that arrive while the view runs. mixedSource alone depends only on t and the points: when late
+ * points fill a gap at once, its km would snap from the estimate to the measured one. Here the difference at the moment
+ * of the change fades out over twice its size of measured distance, the same rule as in mixedSource: never back,
+ * never faster than 1.5 times the runner.
+ */
+export function createLiveSource(o: MixOptions): LiveSource {
+  let inner = mixedSource([], o);
+  let fade = { offset: 0, fromKm: 0, blendKm: BLEND_MIN_KM };
+  let started = false;
+  const sampleAt = (t: number): Sample => {
+    const s = inner.sampleAt(t);
+    const w = fade.offset ? Math.max(0, 1 - (s.km - fade.fromKm) / fade.blendKm) : 0;
+    if (w === 0) return s;
+    const km = s.km + fade.offset * w;
+    const [lat, lng] = latLngAt(o.course as CourseData, km);
+    return { ...s, km, lat, lng };
+  };
+  return {
+    get duration() {
+      return inner.duration;
+    },
+    setPoints(points, t) {
+      const before = started ? sampleAt(t).km : null;
+      started = true;
+      inner = mixedSource(points, o);
+      const now = inner.sampleAt(t).km;
+      const offset = before == null ? 0 : before - now;
+      fade = { offset, fromKm: now, blendKm: Math.max(BLEND_MIN_KM, 2 * Math.abs(offset)) };
+    },
+    sampleAt,
+  };
+}
+
+const PAGE = 1000;
+const key = (r: TelemetryRow) => `${r.source}|${Date.parse(r.recorded_at)}`;
+
+/**
+ * Loads all telemetry of a race and follows new rows. onRows gets the full list on every change.
+ * Own channel, not the one of watchRace: a row every few seconds must not redraw pinboard and spots.
+ * Loads again after every reconnect, in pages, because PostgREST returns at most 1000 rows at once.
+ */
+export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (rows: TelemetryRow[]) => void): () => void {
+  const rows = new Map<string, TelemetryRow>();
+  let stopped = false;
+  let run = 0;
+  const emit = () => {
+    if (!stopped) onRows([...rows.values()]);
+  };
+  async function reload() {
+    const mine = ++run;
+    const loaded: TelemetryRow[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await client.from("telemetry").select(TELEMETRY_COLUMNS).eq("race_slug", slug).order("recorded_at", { ascending: true }).range(from, from + PAGE - 1);
+      if (error || mine !== run || stopped) return;
+      loaded.push(...((data ?? []) as TelemetryRow[]));
+      if (!data || data.length < PAGE) break;
+    }
+    for (const r of loaded) rows.set(key(r), r);
+    emit();
+  }
+  const channel = client
+    .channel(`telemetry:${slug}`)
+    .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
+      if (stopped || rows.has(key(p.new))) return;
+      rows.set(key(p.new), p.new);
+      emit();
+    });
+  channel.subscribe((status: string) => {
+    if (!stopped && status === "SUBSCRIBED") void reload();
+  });
+  return () => {
+    stopped = true;
+    client.removeChannel(channel);
+  };
+}

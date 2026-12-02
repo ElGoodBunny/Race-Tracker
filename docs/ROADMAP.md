@@ -117,6 +117,8 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [ ] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/`
 - [ ] Poller als Supabase Edge Function oder kleiner Worker, schreibt `telemetry`
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
+  - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
+  - [ ] Gegen echtes Supabase prüfen, Verzögerung und Schwelle nach Paket 037 festlegen
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 
 ## Phase 3: Neues Rennen in 10 Minuten

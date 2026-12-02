@@ -121,6 +121,12 @@ describe("before the first measurement and after the last", () => {
     expect(s.age).toBeUndefined();
   });
 
+  it("without any telemetry it stands at km 0 at the start instead of failing", () => {
+    const mixed = mixedSource([], { staleS: STALE_S, course: hamburg, targetSec: 6330 });
+    expect(mixed.sampleAt(0)).toMatchObject({ t: 0, km: 0, quality: "estimated" });
+    expect(mixed.sampleAt(-5).km).toBe(0);
+  });
+
   it("keeps going from the last measurement when the data stops, and stops just before the finish", () => {
     const pts = steady(300, 1200);
     const mixed = mixedSource(pts, { staleS: STALE_S, course: hamburg, targetSec: 6600 });
