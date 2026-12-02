@@ -14,6 +14,7 @@ import { DRAG_PX, createFollowGesture } from "./gesture";
 import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, CITY_TOKENS, type CityColors } from "./scene";
+import { createLandmarks } from "./landmarks";
 import { createTrees } from "./trees";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
@@ -321,6 +322,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   let ready = false;
   add(createRibbon(track, o.course.km));
   add(createTrees(o.scene.trees));
+  add(createLandmarks(o.scene.landmarks ?? []));
   add(createActors(track));
   setColors();
   ready = true;
