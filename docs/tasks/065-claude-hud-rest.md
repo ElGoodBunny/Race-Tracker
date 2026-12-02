@@ -62,3 +62,4 @@ Offen:
 - Roadmap-Haken macht der Lead
 
 ## Review
+Claude, 02.12.: abgenommen. Avatar offen, Entscheidung Dima (Foto im Repo oder Spalte avatar_url).
