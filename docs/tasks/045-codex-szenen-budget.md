@@ -1,6 +1,6 @@
 # 045 Wächter für die Szenendaten
 Besitzer: codex
-Status: in Arbeit
+Status: review
 Branch: codex/045-szenen-budget (von `phase-2`)
 Roadmap: Phase 2, Schritt 4b ("Budget Szene pro Rennen")
 
@@ -34,5 +34,11 @@ Neu-Erzeugen der Szenen (`scripts/fetch-osm.ts`), JavaScript-Bundle (Paket 044),
 ## Rückfragen
 
 ## Ergebnis
+- Erledigt: `tests/scene-budget.test.ts` prüft die gzip-Grenzen für jede Szene samt `trees.json` und validiert beide JSON-Dateien für Rennkonfigurationen mit Datenordner. Die Messung verwendet `gzipSync` und 1024 Bytes pro kB.
+- Gemessen: Barcelona `scene.json` 439,4 kB, `trees.json` 136,0 kB. Hamburg `scene.json` 257,2 kB, `trees.json` 87,8 kB.
+- Geprüft: `npm ci` erfolgreich (307 Pakete, 0 Schwachstellen); `npm test` erfolgreich (39 Dateien, 474 Tests); `npm run check` erfolgreich (0 Fehler, 0 Warnungen, 1 bestehender Hinweis zu ungenutztem `Object3D` in `src/lib/figures.ts`).
+- Gegenprobe: Mit vorübergehendem 100-kB-Szenenlimit schlugen die Szenentests lesbar fehl. Beispiel: `barcelona-2027/scene.json: 439.4 kB gzip gemessen, Grenze 100 kB`. Der Grenzwert wurde auf 800 kB zurückgesetzt.
+- Offen: Nichts.
+- Abweichung: Keine. `git diff -- src/` ist leer; Daten unter `public/data/` wurden nicht geändert.
 
 ## Review
