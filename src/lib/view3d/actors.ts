@@ -5,7 +5,7 @@
 import { Group, Mesh, type Material, type Object3D, type Texture } from "three";
 import { createConfetti, createPin, createRunner, createSpectator, figurePalette, type Confetti, type FigurePalette, type Runner, type Spectator } from "../figures";
 import { bibTexture } from "./bib";
-import { pinOffset, type Mode } from "./camera";
+import { ease, pinOffset, type Mode } from "./camera";
 import type { Frame, Layer, SpotState } from "./layer";
 import { toThree, type Track } from "./world";
 
@@ -13,6 +13,47 @@ import { toThree, type Track } from "./world";
 const DEFAULT_CADENCE = 170;
 /** The figure runs at full swing at this pace (seconds per km) and faster. */
 const FULL_SWING_PACE = 330;
+/** Seconds from standing to full stride and back, on the one easing curve (docs/DESIGN.md: 500 ms for position). */
+const STRIDE_BLEND_S = 0.5;
+/** Pose held with reduced motion: one leg forward with the knee bent, the other pushing off. */
+const STILL_PHASE = Math.PI / 4;
+
+/** Running animation between frames. phase 0..2π per two steps, run 0 standing to 1 running, amp the swing at full run. */
+export interface Stride {
+  phase: number;
+  run: number;
+  amp: number;
+  /** What the figure shows: amp along the easing curve of run. */
+  swing: number;
+}
+
+export interface StrideInput {
+  dt: number;
+  moving: boolean;
+  animate: boolean;
+  pace: number | null;
+  cad: number | null;
+}
+
+/**
+ * Next frame of the running animation (docs/tasks/059-claude-laufanimation.md). The legs take the measured cadence in
+ * wall time, at every replay speed: the figure is drawn about 12 times a person's size, so its feet slide over the
+ * ground at 1× and glide at 60× whatever the rhythm, and a rhythm tied to the ground would be slow motion at 1× and
+ * flicker at 60×. Without a pace the runner stands. Standing and running blend over STRIDE_BLEND_S. With reduced motion
+ * the figure holds one pose and never moves its legs.
+ */
+export function stride(s: Stride, i: StrideInput): Stride {
+  const running = i.moving && i.pace !== null;
+  const amp = running ? Math.min(1, FULL_SWING_PACE / i.pace!) : s.amp;
+  if (!i.animate) return { phase: STILL_PHASE, run: running ? 1 : 0, amp, swing: running ? amp : 0 };
+  let run = s.run + ((running ? 1 : -1) * i.dt) / STRIDE_BLEND_S;
+  // Snap the ends, so a float rest of 1e-16 does not keep the legs turning.
+  run = run < 1e-6 ? 0 : run > 1 - 1e-6 ? 1 : run;
+  // A watch may send 0 while the runner moves: that is no cadence.
+  const steps = i.cad && i.cad > 0 ? i.cad : DEFAULT_CADENCE;
+  const phase = run > 0 ? (s.phase + i.dt * (steps / 60) * Math.PI) % (2 * Math.PI) : s.phase;
+  return { phase, run, amp, swing: amp * ease(run) };
+}
 
 /**
  * Where the pin of a spot stands, to the right of the direction of travel: (dy, -dx). Far enough out that the runner
@@ -113,7 +154,7 @@ export function createActors(track: Track, makeBib: (text: string, bg: string, i
   /** Each burst keeps the km of the spot whose pin it came from. */
   let confetti: { c: Confetti; km: number | null; at: number }[] = [];
   let bursts = 0;
-  let phase = 0;
+  let gait: Stride = { phase: 0, run: 0, amp: 0, swing: 0 };
   const pins = new Map<string, { group: Group; passed: boolean; km: number }>();
   /** Spectators by spot id, with the km of the group they stand in and their place in it. */
   const fans = new Map<string, { s: Spectator; km: number; slot: number; of: number }>();
@@ -236,10 +277,8 @@ export function createActors(track: Track, makeBib: (text: string, bg: string, i
       runner.group.position.set(...toThree(f.runner.x, f.runner.y));
       runner.group.rotation.y = f.runner.heading;
       runner.group.scale.setScalar(f.figureScale);
-      // Stride from the measured cadence in wall time, so the legs look right at every replay speed.
-      const swing = f.moving ? Math.min(1.3, FULL_SWING_PACE / (f.sample.pace ?? FULL_SWING_PACE)) : 0;
-      if (f.moving) phase = (phase + f.dt * ((f.sample.cad ?? DEFAULT_CADENCE) / 60) * Math.PI) % (2 * Math.PI);
-      runner.pose(phase, swing);
+      gait = stride(gait, { dt: f.dt, moving: f.moving, animate: f.animate, pace: f.sample.pace, cad: f.sample.cad });
+      runner.pose(gait.phase, gait.swing);
       runner.pulse(f.now / 1000, f.animate);
     },
     setColors(tokens, dark) {
