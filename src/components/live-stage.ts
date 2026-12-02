@@ -18,10 +18,11 @@ import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, w
 import { raceInputs } from "../lib/live/spots";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
+import { headLine, lastOfficialSplit, liveDot, splitText, startText } from "../lib/live/hud";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
 
-type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
+type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
 const el = (id: string) => document.getElementById(id)!;
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 /** Like json, but null when the file is missing or broken: optional data must not stop the view. */
@@ -124,6 +125,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       shownEmpty = false;
     }
     el("controls").hidden = liveOn();
+    showWho();
     if (live) {
       applyTelemetry();
       // Spots behind the runner count as passed without confetti, as after a seek.
@@ -157,13 +159,19 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   };
   const total = race.course.km[race.course.km.length - 1];
   el("hud-total").textContent = `/ ${fmtKm(total)} km`;
-  /** Bib and block like hero and shirt: from Supabase once set there, else from the race file (058). */
-  const showWho = (row: RaceRow | null) => {
-    const text = hudWho(raceBib(race.bib, row?.bib), raceBib(race.block, row?.start_block));
+  /** Last race row from Supabase or the hook, for bib, block and planned start. */
+  let raceRow: RaceRow | null = null;
+  /**
+   * Bib and block like hero and shirt: from Supabase once set there, else from the race file (058).
+   * Then the start in the race's time zone: the actual one live, the planned one before and in the replay (065).
+   */
+  function showWho() {
+    const who = hudWho(raceBib(race.bib, raceRow?.bib), raceBib(race.block, raceRow?.start_block));
+    const text = headLine(who, startText(live?.startMs, raceRow?.planned_start ?? race.plannedStart, race.timezone ?? "Europe/Berlin"));
     putMixed("hud-who", text);
     el("hud-who").hidden = !text;
-  };
-  showWho(null);
+  }
+  showWho();
   /** Text of a node, set only when it changed: the HUD runs every frame, the DOM changes a few times per second. */
   const put = (id: string, text: string) => {
     const node = el(id);
@@ -224,6 +232,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const age = live && live.finishedMs == null ? (newestT == null ? undefined : Math.max(0, (Date.now() - live.startMs) / 1000 - newestT)) : s.age;
     putMixed("hud-quality-text", measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
     el("hud-dot").classList.toggle("estimated", !measured);
+    // Set only on a change, a new hidden would restart the pulse every frame.
+    const dot = liveDot({ live: liveOn(), finished: live?.finishedMs != null, done, measured });
+    if (el("hud-live").hidden === dot) el("hud-live").hidden = !dot;
     // Pulse curve of the last 10 minutes, redrawn once per 2 s of race time.
     if (Math.abs(s.t - trailAt) >= 2) {
       trailAt = s.t;
@@ -442,7 +453,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (changed && live) liveSource.setCard(card, timeAt(performance.now()));
     bib = raceBib(race.bib, row?.bib);
     if (bibFont) view.setBib(bib);
-    showWho(row);
+    raceRow = row;
+    showWho();
+    // Last official split, the row stays away without one (065).
+    const split = lastOfficialSplit(checkpoints);
+    put("hud-split", split ? splitText(split) : "");
+    el("hud-split-row").hidden = !split;
   }
   if (db) {
     watchRace(db, race.slug, (s) => {

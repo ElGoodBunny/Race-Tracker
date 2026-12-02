@@ -5,7 +5,7 @@
 import type { CourseData } from "../lib/course";
 import type { Spot } from "../lib/live/events";
 
-export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
+export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; /** Time zone of the race, for the start in the panel (065). */ timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
 interface Props {
   races: LiveRace[];
   /** Slug of the race whose replay.json all races run on. */
@@ -35,7 +35,8 @@ const placeholder = Astro.slots.has("placeholder");
         <span class="caption-5 muted mono" id="hud-hr-stats"></span>
       </div>
       <div class="card stat">
-        <span class="caption-4 muted">Rennzeit</span>
+        <!-- Live dot like "● Live" in frame-05.jpg: only after the start with measured data, never in the replay (065) -->
+        <span class="caption-4 muted cap">Rennzeit<span class="live" id="hud-live" hidden><span class="live-dot"></span>Live</span></span>
         <span class="title-2 mono" id="hud-time">0:00</span>
         <span class="caption-5 muted" id="hud-finish"></span>
       </div>
@@ -65,6 +66,7 @@ const placeholder = Astro.slots.has("placeholder");
         <div class="more"><dt class="body-6 muted">Kadenz</dt><dd class="body-5 mono" id="hud-cad">k. A.</dd></div>
         <div class="more"><dt class="body-6 muted">Höhe</dt><dd class="body-5 mono" id="hud-alt">k. A.</dd></div>
         <div><dt class="body-6 muted">Daten</dt><dd class="body-5" id="hud-quality"><span class="dot" id="hud-dot"></span><span id="hud-quality-text">gemessen</span></dd></div>
+        <div class="more" id="hud-split-row" hidden><dt class="body-6 muted">Offizieller Split</dt><dd class="body-5 mono" id="hud-split"></dd></div>
       </dl>
       <div class="more" id="panel-more">
         <div class="next-block" id="next-block">
@@ -133,6 +135,12 @@ const placeholder = Astro.slots.has("placeholder");
   .fill { height: 100%; background: var(--route); transform-origin: left; transform: scaleX(0); }
   .values { display: flex; flex-direction: column; gap: var(--s75); }
   .values div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s200); }
+  .values div[hidden], .live[hidden] { display: none; }
+  /* Live dot: slow, opacity only, the one curve (docs/DESIGN.md). The word beside it says the same without colour. */
+  .cap { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s100); }
+  .live { display: inline-flex; align-items: center; gap: var(--s50); color: var(--ink); }
+  .live-dot { width: var(--s75); height: var(--s75); border-radius: 9999px; background: var(--signal); animation: hud-live 2.4s var(--ease) infinite; }
+  @keyframes hud-live { 50% { opacity: 0.4; } }
   /* Fixed width for the numbers: "k. A." turning into "5:12 /km" must not move the value (layout shift). */
   .values dd.mono { min-width: 9ch; text-align: right; }
   #hud-quality { display: inline-flex; align-items: center; gap: var(--s75); }
@@ -205,5 +213,6 @@ const placeholder = Astro.slots.has("placeholder");
   }
   @media (prefers-reduced-motion: reduce) {
     .toast, .scrollable canvas, .scrollable .labels, .scrollable .top, .scrollable .panel, .scrollable .bar, .scrollable .credit { transition: none; }
+    .live-dot { animation: none; }
   }
 </style>

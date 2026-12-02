@@ -30,6 +30,7 @@ Das Wetter im HUD ist da (Pakete 030, 031), Telemetrie live seit 048, Checkpoint
 Avatar ohne Quelle, Avatare der Freunde am Spot, Änderungen an `src/lib/live/telemetry.ts`, `supabase.ts`, Migrationen, Roadmap.
 
 ## Rückfragen
+- Avatar: keine echte Quelle gefunden. Gesucht in `src/`, `public/`, `supabase/` (Migrationen, Spalten von `races`), `src/content/races/*.json` und `src/content.config.ts` nach avatar, portrait, photo, foto. Nur `legacy/hamburg-2026.html` kennt `avatarUrl`, und zwar für Profile auf der Pinnwand, nicht für den Läufer. Nicht gebaut. Für einen Avatar braucht es eine Entscheidung: Bilddatei pro Rennen im Repo (z. B. `public/data/<slug>/avatar.webp`, DSGVO: nur mit Dimas Einverständnis) oder eine Spalte `avatar_url` an `races` mit RLS-Fall. Lesart offen: Foto oder gezeichnete Figur wie im Video
 
 ## Ergebnis
 
