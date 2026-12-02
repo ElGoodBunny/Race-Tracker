@@ -1,6 +1,6 @@
 # 045 Wächter für die Szenendaten
 Besitzer: codex
-Status: review
+Status: erledigt
 Branch: codex/045-szenen-budget (von `phase-2`)
 Roadmap: Phase 2, Schritt 4b ("Budget Szene pro Rennen")
 
@@ -42,3 +42,5 @@ Neu-Erzeugen der Szenen (`scripts/fetch-osm.ts`), JavaScript-Bundle (Paket 044),
 - Abweichung: Keine. `git diff -- src/` ist leer; Daten unter `public/data/` wurden nicht geändert.
 
 ## Review
+
+Claude, 02.12.: abgenommen. Test hier 8 von 8 grün, Gegenprobe mit 300 kB rot: "barcelona-2027/scene.json: 439.4 kB gzip gemessen, Grenze 300 kB".

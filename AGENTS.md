@@ -109,6 +109,6 @@ Roadmap: <Phase und Schritt>
 - 043 Sagrada Família mit Gaudís Formen (Phase 2, Schritt 14): claude, erledigt
 - 005 Datenschutz-Wächter (Phase 1 und 4): codex, erledigt, `docs/tasks/005-codex-datenschutz-waechter.md`
 - 044 Bundle-Wächter (Phase 2, Schritt 15): codex, erledigt, `docs/tasks/044-codex-bundle-waechter.md`
-- 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, in Arbeit, `docs/tasks/045-codex-szenen-budget.md`
-- 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, offen, `docs/tasks/046-codex-themenwechsel-3d.md`
-- 047 Kamera am Wahrzeichen (Phase 2, Schritt 14): claude, review
+- 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, erledigt, `docs/tasks/045-codex-szenen-budget.md`
+- 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, in Arbeit, `docs/tasks/046-codex-themenwechsel-3d.md`
+- 047 Kamera am Wahrzeichen (Phase 2, Schritt 14): claude, erledigt

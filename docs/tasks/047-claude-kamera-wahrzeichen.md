@@ -1,6 +1,6 @@
 # 047 Kamera am Wahrzeichen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/047-kamera-wahrzeichen (von `phase-2`)
 Roadmap: Phase 2, Schritt 14, offener Punkt "Im Folgemodus sind die Türme nicht zu sehen"
 
@@ -66,3 +66,4 @@ Offen:
 - Am Desktop steht der Läufer unten am Rand der Leinwand, die Leiste unten auf der Seite liegt darüber (bestand schon vorher)
 
 ## Review
+Dima, 02.12.: Zeichenaufrufe im Moment (Desktop bis 89, Handy bis 67) bleiben so, bis die Messung auf seinem Handy in Schritt 15 zeigt, ob es flüssig läuft.
