@@ -1,6 +1,6 @@
 # 061 Wasserstellen für Barcelona
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/061-wasserstellen-d84d8e
 Roadmap: Phase 3, "Offen: Wasserstellen für Barcelona, im Repo gibt es dafür keine Quelle"
 
@@ -53,3 +53,4 @@ Geprüft:
 - Nicht geprüft: ob die Stellen 2027 gleich bleiben (Racebook 2027 noch nicht veröffentlicht, Racebook 2026 liefert HTTP 404)
 
 ## Review
+Claude, 02.12.: abgenommen. Rückfragen: 1. km 30,8 aus dem Plan 2026 bleibt, Abgleich mit dem Racebook 2027, sobald es da ist. 2. Gel und Obst später, kein Feld im Schema. 3. FAQ-Liste mit Semikolon und ganzen km ohne ",0", umgesetzt in Paket 064. Abweichung in `scripts/new-race.ts` angenommen.

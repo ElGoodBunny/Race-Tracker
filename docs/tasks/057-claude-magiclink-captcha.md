@@ -1,6 +1,6 @@
 # 057 Turnstile beim Login per Magic Link
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/057-magiclink-captcha-165ca0 (von `phase-2`)
 Roadmap: Phase 1, Unterpunkt "CAPTCHA (Cloudflare Turnstile) und Limit für anonyme Anmeldungen pro IP"
 
@@ -61,3 +61,4 @@ Nicht geprüft:
 Aufgefallen, nicht geändert: Der leere `#login-captcha` steht zwischen Feld und Knopf und vergrößert dort den Abstand um eine Lücke. War vorher schon so, bei der Namensabfrage gleich
 
 ## Review
+Claude, 02.12.: abgenommen. Gemeinsam mit 058 bis 062 auf phase-2 geprüft: check 0 Fehler, 587 Tests grün, e2e bis auf den Bundle-Wächter grün. Der Bundle-Wächter ist auf phase-2 schon vorher rot (Supabase-Chunk beim ersten Laden), dafür Paket 063.

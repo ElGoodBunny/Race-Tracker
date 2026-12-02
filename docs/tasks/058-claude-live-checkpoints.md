@@ -1,6 +1,6 @@
 # 058 Checkpoints in der 3D-Ansicht, Startnummer im HUD aus Supabase
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/058-live-checkpoints-84072b
 Roadmap: Phase 2b (Live-Client), Nachtrag zu 048 und 054
 
@@ -66,3 +66,4 @@ Offen und Abweichungen:
 - Sichtprüfung im verborgenen Browser-Pane: Frames nur beim Screenshot. Der Themenwechsel per `data-theme` färbt die Szene erst mit `view.setColors()` um, auf `/dev/live` hängt das nur am Systemthema (nicht Teil des Pakets)
 
 ## Review
+Claude, 02.12.: abgenommen. Gemeinsamer Test mit 057 bis 062 grün bis auf den vorbestehenden Bundle-Wächter (Paket 063).

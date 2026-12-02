@@ -118,3 +118,14 @@ Roadmap: <Phase und Schritt>
 - 053 Strecke am Meer als Band in 3D und 2D (Phase 3): claude, erledigt, `docs/tasks/053-claude-meer-band.md`
 - 054 Startnummer als Textur (Phase 2, Schritt 9): claude, erledigt, `docs/tasks/054-claude-startnummer.md`
 - 055 OG-Bild pro Rennen (Phase 4): claude, erledigt, `docs/tasks/055-claude-og-bild.md`
+- 057 Turnstile beim Login per Magic Link (Phase 1): claude, erledigt, `docs/tasks/057-claude-magiclink-captcha.md`
+- 058 Checkpoints in 3D, Startnummer im HUD aus Supabase (Phase 2b): claude, erledigt, `docs/tasks/058-claude-live-checkpoints.md`
+- 059 Laufanimation passt zum Tempo (Phase 2, Schritt 9): claude, erledigt, `docs/tasks/059-claude-laufanimation.md`
+- 060 Telemetrie-Status in den Einstellungen (Phase 2b): claude, erledigt, `docs/tasks/060-claude-telemetrie-status.md`
+- 061 Wasserstellen für Barcelona (Phase 3): claude, erledigt, `docs/tasks/061-claude-wasserstellen.md`
+- 062 Rennname statt "Dima läuft …" in Navigation und OG-Bild (Phase 4): claude, erledigt
+- 063 Supabase nachladen, Bundle-Budget (Phase 2, Schritt 15): claude, in Arbeit
+- 064 Wasserstellen auf Karte und in 3D, FAQ-Liste (Phase 3): claude, in Arbeit
+- 065 HUD: Startzeit, letzter Split, Live-Punkt (Phase 2, Schritt 12): claude, in Arbeit
+- 066 Folgemodus unter 120.000 Dreiecken (Phase 2, Budget): claude, in Arbeit
+- 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, in Arbeit
