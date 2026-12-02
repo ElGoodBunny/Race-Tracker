@@ -9,7 +9,8 @@ import {
   type TelemetrySnapshot,
 } from "../lib/live/telemetry-status";
 import type { TelemetryRow } from "../lib/live/telemetry";
-import { getSupabase } from "../lib/supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadSupabase } from "../lib/supabase";
 
 const POLL_MS = 30000;
 /** The age counts on between two queries. */
@@ -22,7 +23,7 @@ export function startTelemetryStatus(root: HTMLElement): void {
   const pill = root.querySelector<HTMLElement>(".pill")!;
   const head = $("tstat-head");
   const fields = { source: $("tstat-source"), at: $("tstat-at"), age: $("tstat-age"), recent: $("tstat-recent") };
-  const client = getSupabase();
+  let client: SupabaseClient | null = null;
 
   /** undefined: not loaded yet, null: the query failed. */
   let snap: TelemetrySnapshot | null | undefined;
@@ -63,6 +64,12 @@ export function startTelemetryStatus(root: HTMLElement): void {
     window.clearInterval(tick);
     poll = tick = 0;
   }
+
+  // The first load may come before the client, then it runs once the client is there.
+  void loadSupabase().then((c) => {
+    client = c;
+    if (poll) void load();
+  });
 
   // Hidden (no admin, settings closed) or scrolled away: no queries.
   new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop())).observe(root);

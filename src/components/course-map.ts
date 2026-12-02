@@ -6,7 +6,7 @@ import { doneRoute } from "../lib/live/map";
 import { watchRace } from "../lib/live/page";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** Like the status card. */
@@ -74,12 +74,12 @@ export function startMap(fig: HTMLElement): void {
   }
 
   render();
-  const client = getSupabase();
-  if (client) {
+  void loadSupabase().then((client) => {
+    if (!client) return;
     watchRace(client, slug, (s) => {
       state = s;
       render();
     });
-  }
+  });
   window.setInterval(render, REFRESH_MS);
 }
