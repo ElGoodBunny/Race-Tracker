@@ -59,7 +59,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 ---
 
 <Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage}>
-  <Nav brand={`${race.runner} läuft ${race.city}`} cta={cta} />
+  <Nav brand={race.title} cta={cta} />
 
   <section class="wrap hero live-sec" id="hero" data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
     <a class="body-5 back" href="/">Alle Rennen</a>

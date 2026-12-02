@@ -35,14 +35,16 @@ const project = (p: LatLng): [number, number] => [ox + (p[1] - w) * cosLat * sca
 const d = route.map((p, i) => `${i ? "L" : "M"}${project(p).map((v) => v.toFixed(1)).join(",")}`).join("");
 const start = project(route[0]);
 const finish = project(route[route.length - 1]);
+// Whose race it is, as in the hero of the race page: "Dimas Rennen", "Jonas’ Rennen".
+const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
 ---
 
 <Base title={`Vorschaubild ${race.title}`} description="Vorlage für das Vorschaubild beim Teilen." noindex>
   <div class="og" id="og">
     <div class="text">
       <p class="name">Race Tracker</p>
-      <h1 class="head">{race.runner} läuft {race.city}</h1>
-      <p class="sub">{race.title}</p>
+      <h1 class="head">{race.title}</h1>
+      <p class="sub">{owner} Rennen</p>
       <dl class="facts">
         <div><dt>Datum</dt><dd>{dateFmt.format(new Date(`${race.date}T12:00:00Z`))}</dd></div>
         <div><dt>Distanz</dt><dd class="mono">{fmtKm(race.distanceKm, 1)} km</dd></div>
