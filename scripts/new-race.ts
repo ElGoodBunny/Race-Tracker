@@ -19,6 +19,8 @@ interface Config {
   waterKm?: number[];
   /** Stretches by the sea, output of scripts/sea-km.ts. Optional. */
   seaKm?: [number, number][];
+  /** Passed through to course.features, e.g. landmark3d positions (Paket 042). Optional. */
+  features?: Record<string, unknown>;
 }
 
 const [file] = process.argv.slice(2);
@@ -57,6 +59,7 @@ const race = {
     ...(cfg.waterKm?.length ? { waterKm: cfg.waterKm } : {}),
     ...(cfg.seaKm?.length ? { seaKm: cfg.seaKm } : {}),
     bounds: { w: r4(b.w), e: r4(b.e), n: r4(b.n), s: r4(b.s) },
+    ...(cfg.features ? { features: cfg.features } : {}),
   },
 };
 const out = `src/content/races/${cfg.race.slug}.json`;
