@@ -37,7 +37,7 @@ Erledigt:
 - Neuer Start oder Zurücksetzen: Die Live-Quelle beginnt neu. Nach dem Ziel bleibt die Ansicht auf der letzten Position, solange Zeilen da sind. Ohne Zeilen (archiviert) läuft wieder das Replay mit Bedienleiste
 
 Geprüft:
-- `npm run check`: 0 Fehler. `npm test`: 41 Dateien, 500 Tests grün. `npm run e2e`: 18 grün, Bundle-Wächter eingeschlossen (vor den Nachträgen zu Projektion und Ziel gelaufen)
+- `npm run check`: 0 Fehler. `npm test`: 41 Dateien, 500 Tests grün. `npm run e2e`: 18 grün, Bundle-Wächter eingeschlossen, nach allen Nachträgen erneut grün
 - Gegenprobe: Ohne die Ausblendung in `createLiveSource` wird der Test "whole gap at once" rot
 - `/dev/live?race=hamburg-2026` mit 851 Hamburg-Zeilen, Start vor 60 min: km 11,9 (Aufzeichnung 11,908), Puls 175 bpm, Bedienleiste weg. Das Alter stand erst auf "vor 32 s" (Alter des angezeigten Punkts plus Verzögerung, falsch), nach dem Fix "vor 18 s" bei einem 18 s alten neuesten Punkt, danach steigend. Nur Zeilen bis 3300 s: "geschätzt, letzte Messung vor 5 min", Puls "k. A.". Danach alle Zeilen auf einmal: km bleibt 11,9, kein Rücksprung, wieder "gemessen". Handy dunkel und Desktop hell angesehen, Layout unverändert
 
