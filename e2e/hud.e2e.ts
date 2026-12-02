@@ -12,6 +12,10 @@ test("barcelona-2027: Live-Punkt, Startzeit und offizieller Split", async ({ pag
   await expect(page.locator("#hud-live")).toBeHidden();
   await expect(page.locator("#hud-who")).toContainText("geplanter Start 08:30");
   await expect(page.locator("#hud-split-row")).toBeHidden();
+  // An official split before the start stays out of the demo, it would stand beside other km.
+  await page.evaluate(() => (window as any).__live.race({}, [{ id: "a", race_slug: "barcelona-2027", km: 5, src: "official", net_sec: 1500, seen_at: null, author_name: "Dima", created_by: null, created_at: new Date().toISOString() }]));
+  await page.waitForTimeout(300);
+  await expect(page.locator("#hud-split-row")).toBeHidden();
 
   // Live: started 10 minutes ago, a row every 5 s up to now. The view runs 30 s behind, so the data is measured.
   const startMs = await page.evaluate(() => {

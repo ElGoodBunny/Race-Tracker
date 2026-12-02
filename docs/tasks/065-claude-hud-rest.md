@@ -35,7 +35,7 @@ Avatar ohne Quelle, Avatare der Freunde am Spot, Änderungen an `src/lib/live/te
 ## Ergebnis
 Erledigt:
 - `src/lib/live/hud.ts`: reines Modul. `startText` (tatsächlicher Start, sonst "geplanter Start" aus der Race-Zeile oder der Rennendatei, Uhrzeit in der Zeitzone des Rennens), `headLine` (Startnummer, Block, Start), `lastOfficialSplit` und `splitText` ("km 15 · 1:14:00"), `liveDot`
-- Panel: Zeile unter dem Namen jetzt "Startnummer 4127, Block 3, Start 15:42", Zahlen in Geist Mono. Neue Wertezeile "Offizieller Split", nur wenn es einen gibt. Auf dem Handy im offenen Sheet
+- Panel: Zeile unter dem Namen jetzt "Startnummer 4127, Block 3, Start 15:42", Zahlen in Geist Mono. Neue Wertezeile "Offizieller Split", nur wenn es einen gibt und nur live (in Replay und Demo stünde er neben fremden km). Auf dem Handy im offenen Sheet
 - Obere Leiste: "● Live" in der Karte "Rennzeit", pulsiert langsam über opacity, ohne Puls bei `prefers-reduced-motion`. Nur live nach dem Start, vor dem Ziel und bei "gemessen"; nie im Replay oder in der Demo
 - Zeitzone kommt über `LiveRace.timezone` aus der Rennendatei, gesetzt in `[race].astro` und `dev/live.astro`
 - Avatar: nicht gebaut, keine Quelle (siehe Rückfragen)
@@ -45,13 +45,16 @@ Annahmen und Lesarten:
 - "Neuester offizieller Split" = am weitesten auf der Strecke, nicht zuletzt eingetragen. Gleicher km: die neuere Zeile gewinnt
 - Startzeit live aus `live.startMs` (setzt auch `__live.telemetry`), geplant aus `planned_start` der Zeile, sonst Rennendatei, wie `raceInputs`
 - Läuft das Rennen, aber die Daten sind geschätzt: kein Live-Punkt
-- Vor dem Start und im Replay steht "geplanter Start", damit Plan und Messung nicht gleich aussehen
+- Vor dem Start und im Replay steht "geplanter Start", damit Plan und Messung nicht gleich aussehen. Auch im Replay eines fertigen Rennens ohne Supabase (Hamburg), dort liest es sich etwas schief, ist aber nicht falsch
+- Mit Startnummer und Block bricht die Zeile vor dem Start auf dem Handy um, das zugeklappte Sheet wird 18 px höher, der Läufer bleibt frei
 
 Geprüft:
 - `npm run check`: 0 Fehler, 0 Warnungen
 - `npm test`: 49 Dateien, 598 Tests grün (11 neu in `tests/hud.test.ts`, zuerst rot)
-- `npm run e2e`: 22 grün, neu `e2e/hud.e2e.ts` (Replay ohne Punkt und mit geplantem Start in Madrider Zeit, live mit Punkt, Startzeit und Split, reduzierte Bewegung ohne Animation, geschätzt und nach dem Ziel ohne Punkt, Zeile weg ohne Split)
-- Sichtprüfung `/barcelona-2027` mit den Hooks: hell und dunkel, Desktop 1200 px und Handy 375 px, Sheet offen und zu. Gegen `frame-01.jpg` und `frame-05.jpg`: Live-Angabe oben, Startzeit hinter Startnummer und Block, offizieller Split als letzte Wertezeile. Kein waagrechtes Scrollen, die Rennzeit-Karte auf dem Handy bleibt einzeilig. Danach das Tief des Pulses von 0,3 auf 0,4 angehoben (Punkt im Dunkelmodus zu matt)
+- `npm run e2e`: 22 grün, neu `e2e/hud.e2e.ts` (Replay ohne Punkt und mit geplantem Start in Madrider Zeit, Split in der Demo versteckt, live mit Punkt, Startzeit und Split, reduzierte Bewegung ohne Animation, geschätzt und nach dem Ziel ohne Punkt, Zeile weg ohne Split)
+- Ein voller e2e-Lauf hatte 5 Fehler, während Nachbar-Sessions parallel ihre e2e-Läufe auf Port 4331 starteten (Port wechselte zwischen den Läufen). Der Lauf danach allein: 22 von 22 grün. Welche 5 es waren, zeigt die Ausgabe nicht mehr; als Konkurrenz um Port und GPU vermutet, nicht bewiesen
+- Sichtprüfung `/barcelona-2027` mit den Hooks, mit Wetterkarte wie am Renntag: hell und dunkel, Desktop 1200 px und Handy 375 px, Sheet offen und zu, live und Grundzustand. Gegen `frame-01.jpg` und `frame-05.jpg`: Live-Angabe oben, Startzeit hinter Startnummer und Block, offizieller Split als letzte Wertezeile. Kein waagrechtes Scrollen. Zwei Korrekturen nach der Sichtprüfung: Puls-Tief 0,3 auf 0,4 (Punkt im Dunkelmodus zu matt) und "Rennzeit ● Live" auf dem Handy ohne Umbruch (sonst Leiste 16 px höher). Messung obere Leiste Handy: 98 px mit und ohne Live
+- Schon vorher da, nicht aus diesem Paket: auf dem Handy brechen bei drei Karten "Ø 152, max 156" und "Ziel etwa 3:24:50" um, die Temperatur stößt an den Kartenrand
 
 Offen:
 - Avatar (Rückfrage)

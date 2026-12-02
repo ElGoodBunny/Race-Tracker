@@ -196,6 +196,8 @@ const placeholder = Astro.slots.has("placeholder");
     /* One line each, the card is about 107 px wide next to two others. */
     #hud-weather > .caption-4, #hud-weather > .caption-5 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .trail { display: none; }
+    /* "Rennzeit" and "Live" in one line in the narrow card, a second line would make the whole bar taller (065). */
+    .cap { flex-wrap: nowrap; column-gap: var(--s50); white-space: nowrap; }
     .bar { right: var(--s100); top: calc(var(--s800) + var(--s300)); transform: none; }
     .toast { bottom: auto; top: calc(var(--s900) + var(--s400)); }
     /* The sheet covers the bottom of the map, so the credit moves into it. */

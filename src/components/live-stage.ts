@@ -161,6 +161,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   el("hud-total").textContent = `/ ${fmtKm(total)} km`;
   /** Last race row from Supabase or the hook, for bib, block and planned start. */
   let raceRow: RaceRow | null = null;
+  /** Text of the last official split, "" without one (065). */
+  let splitLine = "";
   /**
    * Bib and block like hero and shirt: from Supabase once set there, else from the race file (058).
    * Then the start in the race's time zone: the actual one live, the planned one before and in the replay (065).
@@ -235,6 +237,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     // Set only on a change, a new hidden would restart the pulse every frame.
     const dot = liveDot({ live: liveOn(), finished: live?.finishedMs != null, done, measured });
     if (el("hud-live").hidden === dot) el("hud-live").hidden = !dot;
+    // The real split only next to real data: in the replay or demo it would stand beside other km. No row without one.
+    const split = liveOn() ? splitLine : "";
+    put("hud-split", split);
+    if (el("hud-split-row").hidden === !!split) el("hud-split-row").hidden = !split;
     // Pulse curve of the last 10 minutes, redrawn once per 2 s of race time.
     if (Math.abs(s.t - trailAt) >= 2) {
       trailAt = s.t;
@@ -455,10 +461,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (bibFont) view.setBib(bib);
     raceRow = row;
     showWho();
-    // Last official split, the row stays away without one (065).
+    // Last official split, shown by showHud (065).
     const split = lastOfficialSplit(checkpoints);
-    put("hud-split", split ? splitText(split) : "");
-    el("hud-split-row").hidden = !split;
+    splitLine = split ? splitText(split) : "";
   }
   if (db) {
     watchRace(db, race.slug, (s) => {
