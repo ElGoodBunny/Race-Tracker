@@ -20,11 +20,12 @@ import {
   type Role,
   type SettingsInput,
 } from "../lib/live/admin";
-import { loadGuest } from "../lib/live/guest";
+import { captchaHint, loadGuest } from "../lib/live/guest";
 import { guestStore, watchRace } from "../lib/live/page";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { getSupabase } from "../lib/supabase";
-import { fieldErr, loadTurnstile } from "./guest-prompt";
+import { fieldErr } from "./guest-prompt";
+import { turnstileWidget } from "./turnstile";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 const HASH = "#einstellungen";
@@ -110,30 +111,10 @@ export function startSettings(root: HTMLElement): void {
   // ---------- sign-in ----------
 
   const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
-  let captchaId: string | null = null;
-  let captchaToken: string | undefined;
-
-  function mountCaptcha() {
-    if (!siteKey || captchaId) return;
-    loadTurnstile()
-      .then((ts) => {
-        if (captchaId) return;
-        captchaId = ts.render(captchaBox, {
-          sitekey: siteKey,
-          language: "de",
-          theme: "auto",
-          appearance: "interaction-only",
-          callback: (token: string) => (captchaToken = token),
-          "expired-callback": () => (captchaToken = undefined),
-          "error-callback": (code: string) => {
-            captchaToken = undefined;
-            fieldErr(mail, loginErr, `Die Prüfung gegen Bots hat nicht geklappt (Code ${code}). Lad die Seite neu und versuch es nochmal.`);
-            return true;
-          },
-        });
-      })
-      .catch(() => fieldErr(mail, loginErr, "Die Prüfung gegen Bots lädt nicht. Prüf deine Verbindung."));
-  }
+  // A magic link is always a new sign-in, so it needs a token whenever a site key is set (docs/tasks/057-claude-magiclink-captcha.md).
+  const captcha = turnstileWidget(captchaBox, siteKey, (text) => fieldErr(mail, loginErr, text));
+  // The script loads when Dima is about to log in, not when the page opens.
+  mail.addEventListener("focus", () => captcha.mount());
 
   loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -144,18 +125,20 @@ export function startSettings(root: HTMLElement): void {
       mail.focus();
       return;
     }
-    if (captchaId && !captchaToken) {
-      fieldErr(mail, loginErr, "Bestätig kurz unten, dass du kein Bot bist.");
+    const hint = captchaHint({ siteKey, signedIn: false, widget: captcha.mounted(), token: captcha.token() });
+    if (hint) {
+      fieldErr(mail, loginErr, hint);
+      // Covers a script that failed to load: the next tap tries again.
+      captcha.mount();
       return;
     }
     busy = true;
     fieldErr(mail, loginErr, "");
     loginHint.hidden = true;
-    const r = await sendMagicLink(db, email.email, loginRedirect(location), captchaToken);
+    const r = await sendMagicLink(db, email.email, loginRedirect(location), captcha.token());
     busy = false;
     // A token is good for one sign-in only.
-    if (captchaId && window.turnstile) window.turnstile.reset(captchaId);
-    captchaToken = undefined;
+    captcha.reset();
     if (r.error) {
       fieldErr(mail, loginErr, r.error);
       mail.focus();
@@ -177,7 +160,6 @@ export function startSettings(root: HTMLElement): void {
       role = null;
       signedIn.hidden = true;
       loginForm.hidden = false;
-      if (!root.hidden) mountCaptcha();
       return;
     }
     show(fromLink);
@@ -204,10 +186,7 @@ export function startSettings(root: HTMLElement): void {
     if (location.hash !== HASH) return;
     // The section was hidden when the browser looked for the anchor, so scroll here.
     show(true);
-    if (!loginForm.hidden) {
-      mountCaptcha();
-      mail.focus();
-    }
+    if (!loginForm.hidden) mail.focus();
   }
   window.addEventListener("hashchange", openFromHash);
 
