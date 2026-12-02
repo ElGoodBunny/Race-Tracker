@@ -302,6 +302,15 @@ const RAIL_W = 0.2;
 const RAIL_MIN_PX = 2;
 
 /**
+ * Distance from the centre line of the band to the outer edge of the sea rails in metres, for this frame. Things that
+ * stand beside the band (water stations, Paket 064) stand outside it, also where there are no rails.
+ */
+export function railsOuter(f: Frame): number {
+  const w = ribbonWidth(f);
+  return w / 2 + Math.max(RAIL_GAP * w, metresForPixels(RAIL_GAP_MIN_PX, f.pose.dist, f.height)) + Math.max(RAIL_W * w, metresForPixels(RAIL_MIN_PX, f.pose.dist, f.height));
+}
+
+/**
  * The stretches at the sea (seaKm of the race) as two thin rails in --sea on both sides of the band, with ground between.
  * They mark the place by form, so the band keeps its two colours for run and still to run. Like the band they keep a
  * least width on screen and go over the houses from far away. Without seaKm the layer has no geometry.

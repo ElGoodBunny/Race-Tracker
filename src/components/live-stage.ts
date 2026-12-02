@@ -21,7 +21,7 @@ import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
 
-type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
+type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
 const el = (id: string) => document.getElementById(id)!;
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 /** Like json, but null when the file is missing or broken: optional data must not stop the view. */
