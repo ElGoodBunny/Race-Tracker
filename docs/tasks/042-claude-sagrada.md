@@ -1,6 +1,6 @@
 # 042 Sagrada Família als Wahrzeichen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/042-sagrada (von `phase-2`)
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 
