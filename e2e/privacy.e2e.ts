@@ -1,11 +1,33 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = ["/", "/hamburg-2026", "/barcelona-2027"];
+
+try {
+  process.loadEnvFile();
+} catch {}
 
 // Add the CAPTCHA host here when CAPTCHA support is introduced.
 const ALLOWED_EXTRA_HOSTS = process.env.PUBLIC_SUPABASE_URL
   ? [new URL(process.env.PUBLIC_SUPABASE_URL).host]
   : [];
+
+async function scrollUntilHeightIsStable(page: Page) {
+  let previousHeight = -1;
+  let stableChecks = 0;
+
+  for (let step = 0; step < 80 && stableChecks < 3; step++) {
+    await page.evaluate(() => window.scrollBy(0, window.innerHeight));
+    await page.waitForTimeout(300);
+    const { height, atBottom } = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      atBottom: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+    }));
+    stableChecks = atBottom && height === previousHeight ? stableChecks + 1 : 0;
+    previousHeight = height;
+  }
+
+  expect(stableChecks, "Seitenhöhe wurde nach 80 Scroll-Schritten am Seitenende nicht stabil").toBeGreaterThanOrEqual(3);
+}
 
 for (const path of PAGES) {
   test(`Kein Login beim Aufruf: ${path}`, async ({ page }) => {
@@ -15,6 +37,7 @@ for (const path of PAGES) {
     });
 
     await page.goto(path);
+    await scrollUntilHeightIsStable(page);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(2000);
 
@@ -37,6 +60,7 @@ for (const path of PAGES) {
     page.on("request", (request) => requestedUrls.push(request.url()));
 
     await page.goto(path);
+    await scrollUntilHeightIsStable(page);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(2000);
 
