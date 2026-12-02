@@ -62,10 +62,11 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
 
 <script>
   import {
-    Box3, CanvasTexture, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera,
-    SRGBColorSpace, Scene, Shape, ShapeGeometry, WebGLRenderer, type Material, type Object3D,
+    Box3, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera,
+    Scene, Shape, ShapeGeometry, WebGLRenderer, type Material, type Object3D,
   } from "three";
   import { createConfetti, createPin, createRunner, createSpectator, figurePalette, type Confetti, type Runner, type Spectator } from "../../lib/figures";
+  import { BIB_FONT, bibTexture, raceBib } from "../../lib/view3d/bib";
 
   const stage = document.getElementById("stage")!;
   const canvas = document.getElementById("figures") as HTMLCanvasElement;
@@ -80,26 +81,6 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
     return Object.fromEntries(TOKENS.map((t) => [t, cs.getPropertyValue(`--${t}`).trim()]));
   }
   const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-
-  function bibTexture(text: string, bg: string, ink: string): CanvasTexture {
-    const c = document.createElement("canvas");
-    c.width = 270;
-    c.height = 200;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = ink;
-    ctx.font = '600 100px "Geist Mono Variable", ui-monospace, monospace';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const scale = Math.min(1, (c.width - 36) / ctx.measureText(text).width);
-    ctx.translate(c.width / 2, c.height / 2 + 6);
-    ctx.scale(scale, scale);
-    ctx.fillText(text, 0, 0);
-    const tex = new CanvasTexture(c);
-    tex.colorSpace = SRGBColorSpace;
-    return tex;
-  }
 
   const DISC = 95;
   const ROUTE_HALF = 12;
@@ -159,7 +140,8 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
       band.position.y = 0.1;
       table.add(disc, band);
 
-      runner = createRunner(p, bibTexture(stage.dataset.bib ?? "", p.bib, p.bibInk));
+      const bib = raceBib(stage.dataset.bib);
+      runner = createRunner(p, bib ? bibTexture(bib, p.bib, p.bibInk) : undefined);
       runnerHeight = new Box3().setFromObject(runner.group).max.y;
       table.add(runner.group);
 
@@ -260,5 +242,5 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
   }
 
   // The bib is drawn on a canvas, so the font has to be there first.
-  document.fonts.load('600 100px "Geist Mono Variable"').then(start, start);
+  document.fonts.load(BIB_FONT).then(start, start);
 </script>

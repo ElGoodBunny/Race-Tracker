@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Box3, Color, Mesh, type Material, type Object3D } from "three";
+import { Box3, Color, Mesh, MeshLambertMaterial, Texture, type Material, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { createConfetti, createPin, createRunner, createSpectator, figurePalette, pinProfile, runPose, type FigurePalette } from "../src/lib/figures";
 
@@ -87,6 +87,21 @@ describe("figures", () => {
     const box = new Box3().setFromObject(createSpectator(p, { shirt: p.flags[0], skin: p.skin[0], hair: p.hair[0], style: 1 }).group);
     expect(box.max.y).toBeCloseTo(33.5, 0);
     expect(box.max.y).toBeLessThan(new Box3().setFromObject(createRunner(p).group).max.y);
+  });
+
+  it("puts the bib texture on chest and back, and no bib without a number (package 054)", () => {
+    const bibs = (o: Object3D) => {
+      const out: Mesh[] = [];
+      o.traverse((m) => {
+        if (m instanceof Mesh && m.name === "bib") out.push(m);
+      });
+      return out;
+    };
+    expect(bibs(createRunner(p).group)).toHaveLength(0);
+    const tex = new Texture();
+    const both = bibs(createRunner(p, tex).group);
+    expect(both).toHaveLength(2);
+    for (const m of both) expect((m.material as MeshLambertMaterial).map).toBe(tex);
   });
 
   it("stands the runner on the ground, about 36 units tall like the legacy figure", () => {
