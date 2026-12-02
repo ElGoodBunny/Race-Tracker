@@ -5,7 +5,7 @@
 // Data © OpenStreetMap contributors, ODbL. Be nice to the public Overpass servers: one run, not a loop.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dedupeElements, osmToScene, overpassTimedOut, packScene, routeBounds, type OverpassElement } from "../src/lib/osm.ts";
+import { dedupeElements, landmarkOsm, osmToScene, overpassTimedOut, packScene, routeBounds, type OverpassElement } from "../src/lib/osm.ts";
 import { OverpassError, loadOsmParts, withRetry } from "./lib/osm-fetch.ts";
 
 const [slug, corridorArg] = process.argv.slice(2);
@@ -62,7 +62,7 @@ const elements = dedupeElements(result.elements);
 console.log(`${result.elements.length} elements, ${result.elements.length - elements.length} duplicates removed`);
 
 const warnings: string[] = [];
-const scene = osmToScene(elements, race.course.route, corridor, (msg) => warnings.push(msg));
+const scene = osmToScene(elements, race.course.route, corridor, (msg) => warnings.push(msg), landmarkOsm(race.course.features?.landmark3d));
 for (const w of warnings) console.warn(`  ${w}`);
 mkdirSync(`public/data/${slug}`, { recursive: true });
 const packed = packScene(scene);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { LatLng } from "../src/lib/course";
 import { makeLocal } from "../src/lib/view3d/world";
-import { buildingHeight, dedupeElements, joinRings, osmToScene, ringsCross, simplifyRing, overpassQueries, overpassTimedOut, routeBounds, splitBounds, type OverpassElement } from "../src/lib/osm";
+import { buildingHeight, dedupeElements, joinRings, landmarkOsm, osmToScene, ringsCross, simplifyRing, overpassQueries, overpassTimedOut, routeBounds, splitBounds, type OverpassElement } from "../src/lib/osm";
 
 const route: LatLng[] = [[53.55, 9.96], [53.55, 9.97]]; // ~660 m west to east
 const square = (lat: number, lon: number, d = 0.0001) => [
@@ -368,5 +368,49 @@ describe("ringsCross", () => {
 
   it("finds a ring that crosses itself", () => {
     expect(ringsCross([[0, 0, 10, 10, 10, 0, 0, 10, 0, 0]])).toBe(true);
+  });
+});
+
+describe("osmToScene landmarks with a model of their own (package 042)", () => {
+  const big = square(53.5502, 9.965, 0.0008);
+  const rel = {
+    type: "relation",
+    id: 9194723,
+    tags: { building: "church" },
+    members: [
+      { type: "way", role: "outer", geometry: big },
+      { type: "way", role: "outer", geometry: square(53.5501, 9.9649, 0.00003) },
+      { type: "way", role: "outer", geometry: square(53.5511, 9.966, 0.00003) },
+    ],
+  } as OverpassElement;
+  const other = { type: "way", id: 1, tags: { building: "yes" }, geometry: square(53.5502, 9.963) } as OverpassElement;
+
+  it("leaves every ring of the landmark out of the buildings and keeps its largest outline as the footprint", () => {
+    const scene = osmToScene([rel, other], route, 300, () => {}, { "sagrada-familia": "relation/9194723" });
+    expect(scene.buildings).toHaveLength(1);
+    expect(scene.landmarks).toHaveLength(1);
+    expect(scene.landmarks![0].key).toBe("sagrada-familia");
+    const plain = osmToScene([rel], route, 300);
+    const area = (r: number[]) => {
+      let a = 0;
+      for (let i = 0; i + 3 < r.length; i += 2) a += r[i] * r[i + 3] - r[i + 2] * r[i + 1];
+      return Math.abs(a / 2);
+    };
+    const largest = plain.buildings.reduce((a, b) => (area(b.ring) > area(a.ring) ? b : a));
+    expect(scene.landmarks![0].ring).toEqual(largest.ring);
+  });
+
+  it("changes nothing without landmarks", () => {
+    const scene = osmToScene([rel, other], route, 300);
+    expect(scene.buildings).toHaveLength(4);
+    expect(scene.landmarks).toBeUndefined();
+  });
+});
+
+describe("landmarkOsm (package 042)", () => {
+  it("only names landmarks that have a model, so Hamburg keeps the Elbphilharmonie block", () => {
+    expect(landmarkOsm({ "sagrada-familia": [41.4036, 2.1744] })).toEqual({ "sagrada-familia": "relation/9194723" });
+    expect(landmarkOsm({ elbphilharmonie: [53.5413, 9.9841] })).toEqual({});
+    expect(landmarkOsm(undefined)).toEqual({});
   });
 });

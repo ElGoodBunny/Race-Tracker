@@ -202,7 +202,7 @@ describe("barcelona-2027 scene (step 5b budget)", () => {
     // 928,910 before step 5b; outlines simplified with 2 m (towers from 50 m kept) leave 358,756 for the buildings.
     const buildings = groupTiles(bcn.buildings).reduce((n, t) => n + tris(buildingMesh(t.buildings)), 0);
     const areas = tris(areaMesh(bcn.water)) + tris(areaMesh(bcn.parks.map((ring) => ({ ring }))));
-    expect(bcn.buildings).toHaveLength(22_489);
+    expect(bcn.buildings).toHaveLength(22_489 - 9); // Sagrada Família is a model of its own (package 042)
     expect(buildings + areas).toBeLessThan(380_000);
   });
 

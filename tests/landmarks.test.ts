@@ -34,3 +34,22 @@ describe("hamburg-2026 buildings from OSM", () => {
     expect(heightAt(53.55304, 9.99125)).toEqual([14]);
   });
 });
+
+describe("Sagrada Família in the Barcelona scene (package 042)", () => {
+  const bcn = unpackScene(JSON.parse(readFileSync("public/data/barcelona-2027/scene.json", "utf8")));
+  const [x, y] = makeLocal(bcn.origin).toXY(41.40363, 2.17436);
+
+  it("is no OSM block any more: no building stands on the church, its 9 rings are gone", () => {
+    expect(bcn.buildings.filter((b) => inside(b.ring, x, y))).toEqual([]);
+    expect(bcn.buildings).toHaveLength(22489 - 9);
+  });
+
+  it("keeps the OSM outline as the footprint of the model", () => {
+    expect(bcn.landmarks?.map((l) => l.key)).toEqual(["sagrada-familia"]);
+    expect(inside(bcn.landmarks![0].ring, x, y)).toBe(true);
+  });
+
+  it("leaves Hamburg alone", () => {
+    expect(scene.landmarks).toBeUndefined();
+  });
+});

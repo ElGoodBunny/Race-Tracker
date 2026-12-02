@@ -24,6 +24,19 @@ export interface SceneData {
   /** holes: islands, left out when there are none. */
   water: { ring: number[]; holes?: number[][] }[];
   trees: number[];
+  /** Landmarks with a model of their own (package 042): the OSM outline as footprint. Left out when there are none. */
+  landmarks?: { key: string; ring: number[] }[];
+}
+
+/**
+ * OSM element of each landmark that has a model in src/lib/view3d/landmarks.ts, as "type/id". Its block is left out
+ * of the buildings and its outline becomes the footprint of the model (docs/tasks/042-claude-sagrada.md).
+ */
+const LANDMARK_OSM: Record<string, string> = { "sagrada-familia": "relation/9194723" };
+
+/** The landmarks of a race (course.features.landmark3d) that have a model, with their OSM element. */
+export function landmarkOsm(landmark3d: Record<string, unknown> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.keys(landmark3d ?? {}).filter((k) => k in LANDMARK_OSM).map((k) => [k, LANDMARK_OSM[k]]));
 }
 
 type GeoPoint = { lat: number; lon: number };
@@ -222,7 +235,14 @@ export function buildingHeight(tags: Record<string, string> = {}): number {
 }
 
 /** warn receives one line per dropped open ring or orphaned hole, so a broken outline never vanishes silently. */
-export function osmToScene(elements: OverpassElement[], route: LatLng[], corridorM: number, warn: (msg: string) => void = () => {}): SceneData {
+export function osmToScene(
+  elements: OverpassElement[],
+  route: LatLng[],
+  corridorM: number,
+  warn: (msg: string) => void = () => {},
+  landmarks: Record<string, string> = {},
+): SceneData {
+  const landmarkOf = new Map(Object.entries(landmarks).map(([key, el]) => [el, key]));
   const origin = route[0];
   const local = makeLocal(origin);
   const q = (v: number) => Math.round(v * 2) / 2;
@@ -308,6 +328,13 @@ export function osmToScene(elements: OverpassElement[], route: LatLng[], corrido
         const [x, y] = toXY(el.lat, el.lon);
         if (distToRoute(x, y) <= corridorM) scene.trees.push(x, y);
       }
+      continue;
+    }
+    const landmark = landmarkOf.get(`${el.type}/${el.id}`);
+    if (landmark) {
+      // The whole element goes, also its small outer rings (pillars). The largest outline is the footprint.
+      const rings = polygons(el).map((p) => ring(p.outer));
+      if (rings.length) (scene.landmarks ??= []).push({ key: landmark, ring: rings.reduce((a, b) => (area(b) > area(a) ? b : a)) });
       continue;
     }
     for (const { outer: g, holes } of polygons(el)) {
@@ -501,6 +528,7 @@ export interface PackedScene {
   buildings: { ring: number[]; h: number; holes?: number[][] }[];
   parks: number[][];
   water: { ring: number[]; holes?: number[][] }[];
+  landmarks?: { key: string; ring: number[] }[];
 }
 
 function packRing(r: number[]): number[] {
@@ -543,6 +571,7 @@ export function packScene(s: SceneData): { scene: PackedScene; trees: number[] }
       buildings: s.buildings.map((b) => ({ ring: packRing(b.ring), h: b.h, ...mapHoles(b, packRing) })),
       parks: s.parks.map(packRing),
       water: s.water.map((w) => ({ ring: packRing(w.ring), ...mapHoles(w, packRing) })),
+      ...(s.landmarks ? { landmarks: s.landmarks.map((l) => ({ key: l.key, ring: packRing(l.ring) })) } : {}),
     },
     trees: s.trees,
   };
@@ -555,5 +584,6 @@ export function unpackScene(p: PackedScene, trees: number[] = []): SceneData {
     parks: p.parks.map(unpackRing),
     water: p.water.map((w) => ({ ring: unpackRing(w.ring), ...mapHoles(w, unpackRing) })),
     trees,
+    ...(p.landmarks ? { landmarks: p.landmarks.map((l) => ({ key: l.key, ring: unpackRing(l.ring) })) } : {}),
   };
 }
