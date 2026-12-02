@@ -37,7 +37,7 @@ Startnummer als Textur (nur Hamburg hat eine), Pins in der Übersicht (bleiben b
 ## Ergebnis
 Umgesetzt:
 - `figureScale(dist, viewportH, tilt)` teilt bis zur Neigung der Übersicht durch cos(Neigung). Von 50° bis zur Draufsicht (88°) geht der Teiler stetig zurück auf 1. Im Folgemodus bleibt es bei 0,55
-- Tipp auf einen Pin in der Draufsicht der Rennseite setzt den Spot auf den km des Pins, nicht mehr auf den nächsten Punkt der Strecke unter dem Finger. `labels.tap` gibt dafür die id des Spots zurück. Grund: Der Pin steht neben der Strecke, mit dem größeren Läufer etwas weiter (`pinOffset`). Ein Tipp auf die äußere Seite des Pins lag damit über den 24 px von `tapSpotKm`, und der Spot wurde nicht gesetzt
+- Tipp auf einen Pin in der Draufsicht der Rennseite setzt den Spot auf den km des Pins, nicht mehr auf den nächsten Punkt der Strecke unter dem Finger. `labels.tap` gibt dafür die id des Spots zurück. Grund: Der Pin steht neben der Strecke. Über die Strecke gerechnet hing der km davon ab, welche Strecke dem Finger am nächsten liegt. In Barcelona laufen an km 21 mehrere Abschnitte dicht nebeneinander (km 17, 20, 23), ein Tipp auf den Pin konnte so einen fremden km setzen. Die Sorge, der Pin stehe mit dem größeren Läufer mehr als 24 px neben der Strecke, hat sich nicht bestätigt, siehe unten
 - `ordered` in `actors.ts` setzt die Reihenfolge 6 auf jede Gruppe in Läufer, Pins und Zuschauern
 
 Geprüft:
@@ -47,7 +47,7 @@ Geprüft:
 - Renderliste in three.js nachgesehen: vorher Läufer mit Gruppenreihenfolge 0 vor dem Band, jetzt 6 danach
 - Sichtprüfung in `docs/decisions/2026-12-02-laeufer/`: km 12 Folgemodus und Übersicht, hell und dunkel, Desktop und Handy. Band liegt unter dem Läufer, der Läufer fällt in der Übersicht als Erstes auf. Folgemodus wie vorher
 - Nachprüfung `km21-pins-*`: km 20,96 mit Spots bei 21,05 bis 21,3, Übersicht und Draufsicht, hell und dunkel, Desktop und Handy. Erste Fassung (Draufsicht so groß wie die Übersicht) zeigte den Läufer von oben als Kopf mit rund 30 px, der die Pins daneben verdeckte. Danach der Ausgleich oben, jetzt in der Draufsicht so groß wie vor dem Paket, Pins daneben zu sehen
-- Tipp auf einen Pin in der Draufsicht der Rennseite nicht im Browser geprüft, die Seite braucht Supabase. Abgesichert nur über Typecheck und die bestehenden Tests
+- Tipp auf einen Pin per Playwright auf `/dev/live` (`.cache/039/pintap.mjs`, Rennseite simuliert über `data-live`, ohne Supabase): Draufsicht km 20,96, 441 Tipps im Raster um den Pin von Deniz. Desktop 73, Handy 97 Tipps über den Pin, alle mit dem km des Pins (21,3 für Deniz, 21,1 für Anna, Ben, Carla), keiner über die Strecke gerechnet. Diese Tipps liegen höchstens 17,2 px (Desktop) und 19,7 px (Handy) neben der Strecke, also auch vorher unter 24 px. Das Speichern in Supabase nicht geprüft
 
 Offen:
 - Startnummer als Textur auf dem Shirt (Hamburg)
