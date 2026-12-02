@@ -94,10 +94,22 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const liveOn = () =>
     showsLive({ started: !!live, finished: live?.finishedMs != null, hasRows: newestT != null, rowsLoaded, anchors: !!card?.checkpoints.length });
   const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
+  /** Points of the live telemetry, as last handed to the live source. */
+  let livePts: ReturnType<typeof rowsToPoints> = [];
+  /**
+   * Live or recording decides the controls and which points the statistics take. Rows, start and finish, and since the
+   * revision also checkpoints (showsLive) change it, so everything that changes them calls this.
+   */
+  function refreshMode() {
+    el("controls").hidden = liveOn();
+    stats = createStats(liveOn() ? livePts : known());
+    splitCount = -1;
+  }
   /** Rows or start changed: new points for the live source and the statistics, the shown km goes on without a step. */
   function applyTelemetry() {
     if (!live) return;
     const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
+    livePts = pts;
     const first = newestT == null && pts.length > 0;
     newestT = pts.length ? pts[pts.length - 1].t : null;
     const t = timeAt(performance.now());
@@ -108,9 +120,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     shownEmpty = rowsLoaded && !pts.length;
     // After a jump spots in between count as passed without confetti, when fading in they get their confetti on the way.
     if (first && !fadeIn) tracker.reset(liveSource.sampleAt(t).km);
-    el("controls").hidden = liveOn();
-    stats = createStats(liveOn() ? pts : known());
-    splitCount = -1;
+    refreshMode();
   }
   /** Start, finish or reset from the race row. Without a start the demo runs as before. */
   function setLive(startIso: string | null, finishedIso: string | null) {
@@ -465,6 +475,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     // Last official split, shown by showHud (065).
     const split = lastOfficialSplit(checkpoints);
     splitLine = split ? splitText(split) : "";
+    if (changed) refreshMode();
   }
   void supabase?.then((db) => {
     if (!db) return;

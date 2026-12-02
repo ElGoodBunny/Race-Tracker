@@ -237,9 +237,19 @@ describe("spot limit", () => {
     expect(await as("authenticated", GUEST, `update public.spots set race_slug = 'berlin-2027' ${own}`)).toMatch(/denied/);
     expect(await as("authenticated", GUEST, `update public.spots set created_at = '2000-01-01' ${own}`)).toMatch(/denied/);
     expect(await as("authenticated", GUEST, `update public.spots set created_by = '${OTHER}' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_by = null ${own}`)).toMatch(/denied/);
     expect(await as("authenticated", GUEST, `update public.spots set name = 'Spot fünf', km = 5.5 ${own}`)).toBe("ok");
     const r = await db.query<{ s: string; km: string }>("select race_slug s, km::text km from public.spots where name = 'Spot fünf'");
     expect(r.rows).toEqual([{ s: "hamburg-2026", km: expect.stringMatching(/^5\.5/) }]);
+  });
+
+  it("still lets an account with spots be deleted, the spot stays without owner", async () => {
+    const gone = "77777777-7777-7777-7777-777777777777";
+    await db.exec(`insert into auth.users values ('${gone}'); insert into public.profiles (id, display_name) values ('${gone}', 'Weg')`);
+    expect(await as("authenticated", gone, "insert into public.spots(race_slug, name, km) values ('hamburg-2026', 'Bleibt stehen', 3)")).toBe("ok");
+    await db.exec(`delete from auth.users where id = '${gone}'`);
+    const r = await db.query<{ c: string | null }>("select created_by c from public.spots where name = 'Bleibt stehen'");
+    expect(r.rows).toEqual([{ c: null }]);
   });
 });
 
