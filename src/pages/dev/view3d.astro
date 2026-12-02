@@ -5,12 +5,14 @@ import Base from "../../layouts/Base.astro";
 
 // Races with a scene, the first one opens by default (?race=<slug> picks another).
 // Views close to the follow mode: a landmark of the course or a km where no landmark is.
-const setup: { slug: string; spots: { label: string; landmark?: string; km?: number }[] }[] = [
+// low: flat from 600 m, to see tall landmarks whole (package 042).
+const setup: { slug: string; spots: { label: string; landmark?: string; km?: number; low?: boolean }[] }[] = [
   {
     slug: "barcelona-2027",
     spots: [
       { label: "Start Passeig de Gràcia", landmark: "Start Passeig de Gràcia" },
       { label: "Sagrada Família", landmark: "Sagrada Família" },
+      { label: "Sagrada Família flach", landmark: "Sagrada Família", low: true },
       { label: "Port Vell", km: 23.74 }, // at the Colom column, the route point closest to the harbour
       { label: "Fòrum", landmark: "Fòrum am Meer" },
     ],
@@ -21,7 +23,7 @@ const races = await Promise.all(
   setup.map(async ({ slug, spots }) => {
     const { city, course: c } = (await getEntry("races", slug))!.data;
     const km = (s: { landmark?: string; km?: number }) => s.km ?? c.km[c.landmarks.find((l) => l.name === s.landmark)!.idx];
-    return { slug, city, course: { route: c.route, km: c.km }, spots: spots.map((s) => ({ label: s.label, km: km(s) })) };
+    return { slug, city, course: { route: c.route, km: c.km }, spots: spots.map((s) => ({ label: s.label, km: km(s), low: s.low })) };
   }),
 );
 ---
@@ -84,13 +86,14 @@ const races = await Promise.all(
   import { MapControls } from "three/examples/jsm/controls/MapControls.js";
   import type { CourseData } from "../../lib/course";
   import { unpackScene, type PackedScene } from "../../lib/osm";
+  import { createLandmarks } from "../../lib/view3d/landmarks";
   import { CITY_TOKENS, createCity, type CityColors } from "../../lib/view3d/scene";
   import { makeLocal, makeTrack, toThree } from "../../lib/view3d/world";
 
   const stage = document.getElementById("stage")!;
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const root = document.documentElement;
-  type RaceView = { slug: string; course: Pick<CourseData, "route" | "km">; spots: { label: string; km: number }[] };
+  type RaceView = { slug: string; course: Pick<CourseData, "route" | "km">; spots: { label: string; km: number; low?: boolean }[] };
   const races = JSON.parse(stage.dataset.races!) as RaceView[];
   const race = races.find((r) => r.slug === new URLSearchParams(location.search).get("race")) ?? races[0];
   const course = race.course;
@@ -125,6 +128,9 @@ const races = await Promise.all(
     const buildMs = performance.now() - t0;
     scene.add(city.group);
     city.setColors(readColors(), scene);
+    const landmarks = createLandmarks(data.landmarks ?? []);
+    scene.add(landmarks.object!);
+    landmarks.setColors!(readColors(), isDark());
 
     const controls = new MapControls(camera, canvas);
     controls.enableDamping = true;
@@ -172,11 +178,13 @@ const races = await Promise.all(
       },
     };
     // Follow mode look: 140 m away, 30° above the ground, looking at a point 25 m ahead.
-    for (const { label, km } of race.spots) {
+    // low: 600 m away and 10° above the ground, aimed 70 m up, so a tall landmark next to the course shows whole.
+    for (const { label, km, low } of race.spots) {
       views[label] = () => {
         const p = track.at(km + 0.025);
         const d = track.at(km);
-        place(new Vector3(...toThree(p.x, p.y)), 140, (30 * Math.PI) / 180, [d.dx, d.dy]);
+        if (low) place(new Vector3(...toThree(p.x, p.y, 70)), 600, (10 * Math.PI) / 180, [d.dx, d.dy]);
+        else place(new Vector3(...toThree(p.x, p.y)), 140, (30 * Math.PI) / 180, [d.dx, d.dy]);
       };
     }
     let current = "overview";
@@ -208,6 +216,7 @@ const races = await Promise.all(
         root.dataset.theme = btn.dataset.themeBtn;
         for (const b of document.querySelectorAll("[data-theme-btn]")) b.setAttribute("aria-pressed", String(b === btn));
         city.setColors(readColors(), scene);
+        landmarks.setColors!(readColors(), isDark());
       });
     }
 

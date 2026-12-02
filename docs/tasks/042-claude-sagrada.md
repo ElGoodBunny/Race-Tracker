@@ -1,6 +1,6 @@
 # 042 Sagrada Família als Wahrzeichen
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/042-sagrada (von `phase-2`)
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 
@@ -30,6 +30,7 @@ Die Sagrada Família steht in der Szene als OSM-Klotz von 30 m (Pauschale für K
 - `tests/` (neue Fälle)
 - diese Datei, `docs/ROADMAP.md`, `docs/decisions/2026-11-13-3d-konzept.md` (Nachtrag), `docs/decisions/2026-12-02-sagrada/`
 - `.cache/osm/` in diesem Ordner (Kopie des Caches, nicht im Repo)
+- nachträglich: `tests/geometry.test.ts` (festgeschriebene Zahl der Gebäude), `src/pages/dev/view3d.astro` (Wahrzeichen und flache Ansicht, nur Entwicklung)
 
 ## Prüfpunkt
 - `npm run check`, `npm test`, `npm run build`, `npm run e2e` grün
@@ -42,5 +43,21 @@ Elbphilharmonie (Hamburg, später), Details wie Fassadenfiguren, Kreuze, Farben 
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- `osmToScene` lässt Wahrzeichen mit Modell aus (`LANDMARK_OSM`, `landmarkOsm` in `osm.ts`) und legt den größten Umriss unter `landmarks` in die Szene. `packScene` und `unpackScene` tragen das Feld mit. `fetch-osm.ts` nimmt die Wahrzeichen aus `course.features.landmark3d`
+- `barcelona-2027.json` hat `landmark3d.sagrada-familia`. `scene.json` aus dem Cache neu gebaut: 22.480 statt 22.489 Gebäude
+- Modell in `src/lib/view3d/landmarks.ts` (`sagradaParts`, `sagradaGeometry`, `createLandmarks`), als Ebene in `view.ts`. Auch in `/dev/view3d`, dort mit der Ansicht "Sagrada Família flach"
+- Zahlen, Quelle und Näherungen im Nachtrag 02.12. in `docs/decisions/2026-11-13-3d-konzept.md`
+
+Geprüft:
+- Tests zuerst rot (Ausschluss, Daten Barcelona, Modell), dann grün. `npm run check` 0 Fehler, `npm test` 462 grün, `npm run build` grün, `npm run e2e` 9 grün
+- Neubau ohne Netz: alle 5 Teile aus dem Cache, ohne Änderung byte-gleich, mit Änderung 9 Gebäude weniger. Hamburg unverändert (Test)
+- Budget Folgemodus km 13,8: Desktop 78.607 Dreiecke, 58 Aufrufe (vorher 77.251, 57). Handy 64.437, 41 (vorher 62.956, 40)
+- Sichtprüfung in `docs/decisions/2026-12-02-sagrada/`: von der Seite und von Süden ein Gebäude, kein doppeltes, hell und dunkel, die Farben folgen dem Thema
+
+Offen:
+- Im Folgemodus auf der Rennseite sieht man die Türme nicht: Die Kamera schaut 30° nach unten, die Türme ragen oben aus dem Bild. Bei km 13,85 liegt die Kirche am Desktop unter dem Panel. In der Übersicht ist der Jesusturm ein feiner Strich, in der Draufsicht steht der Läufer davor. Ob die Kamera an Wahrzeichen anders schauen soll, ist eine Entscheidung für Dima
+- Höhen von Apostel-, Evangelisten- und Marienturm sind geschätzt, Wikipedia nennt sie nicht
+- Elbphilharmonie (Hamburg) hat weiter kein Modell
 
 ## Review
