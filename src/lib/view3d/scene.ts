@@ -296,10 +296,10 @@ export function createRibbon(track: Track, km: readonly number[]): Layer {
 /* ---------- stretches at the sea (Paket 053) ---------- */
 
 /** Gap between band and rail and width of a rail, as a share of the band width and as a least size on screen. */
-const RAIL_GAP = 0.3;
+const RAIL_GAP = 0.2;
 const RAIL_GAP_MIN_PX = 2;
-const RAIL_W = 0.35;
-const RAIL_MIN_PX = 2.5;
+const RAIL_W = 0.2;
+const RAIL_MIN_PX = 2;
 
 /**
  * The stretches at the sea (seaKm of the race) as two thin rails in --sea on both sides of the band, with ground between.
