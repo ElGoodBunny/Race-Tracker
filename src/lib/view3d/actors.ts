@@ -72,6 +72,20 @@ export function spectatorLook(id: string, p: FigurePalette): { shirt: string; sk
   return { shirt: pick(p.flags, 0), skin: pick(p.skin, 8), hair: pick(p.hair, 16), style: pick([0, 1, 2] as const, 24) };
 }
 
+/** Order of the figures layer: after the course band, which is drawn over the buildings from far away (4.5 and 4.6). */
+const ORDER = 6;
+
+/**
+ * three.js sorts by the order of the innermost group, so every group inside a figure needs the layer's order.
+ * Otherwise the runner (order 0) is drawn before the band and the band lies over him (package 039).
+ */
+function ordered<T extends Object3D>(o: T): T {
+  o.traverse((c) => {
+    if (c instanceof Group) c.renderOrder = ORDER;
+  });
+  return o;
+}
+
 function disposeTree(o: Object3D) {
   o.traverse((c) => {
     if (!(c instanceof Mesh)) return;
@@ -82,8 +96,7 @@ function disposeTree(o: Object3D) {
 
 export function createActors(track: Track): Layer {
   const group = new Group();
-  // After the flat layers and the course band, which is drawn over the buildings from far away.
-  group.renderOrder = 6;
+  group.renderOrder = ORDER;
   let flags: string[] = [];
   let palette: FigurePalette | null = null;
   let runner: Runner | null = null;
@@ -126,6 +139,7 @@ export function createActors(track: Track): Layer {
       let fan = fans.get(id);
       if (!fan) {
         const s = createSpectator(palette, spectatorLook(id, palette));
+        ordered(s.group);
         s.group.name = "spectator";
         group.add(s.group);
         fan = { s, ...w };
@@ -156,7 +170,7 @@ export function createActors(track: Track): Layer {
     spots.forEach((s, i) => {
       let p = pins.get(s.id);
       if (!p) {
-        p = { group: createPin(flags[i % flags.length]), passed: s.passed, km: s.km };
+        p = { group: ordered(createPin(flags[i % flags.length])), passed: s.passed, km: s.km };
         group.add(p.group);
         pins.set(s.id, p);
       }
@@ -212,6 +226,7 @@ export function createActors(track: Track): Layer {
         disposeTree(runner.group);
       }
       runner = createRunner(palette);
+      ordered(runner.group);
       runner.group.visible = false;
       group.add(runner.group);
       for (const b of confetti) {

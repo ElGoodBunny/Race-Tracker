@@ -101,6 +101,15 @@ describe("figure size", () => {
     expect((38 * far) / metresForPixels(1, 9000, 600)).toBeCloseTo(40, 6);
   });
 
+  it("keeps the runner 40 px tall on screen also when the camera looks down at the overview tilt (package 039)", () => {
+    // A standing figure seen from above at tilt is foreshortened by cos(tilt).
+    const onScreen = (tilt: number) => (38 * figureScale(9000, 600, tilt) * Math.cos(tilt)) / metresForPixels(1, 9000, 600);
+    expect(onScreen(OVERVIEW_TILT)).toBeCloseTo(40, 6);
+    // Looking straight down the height says nothing: the runner stays as large as in the overview, not endless.
+    expect(figureScale(9000, 600, FLAT_TILT)).toBeCloseTo(figureScale(9000, 600, OVERVIEW_TILT), 9);
+    expect(figureScale(FOLLOW_DIST_M, 600, FOLLOW_TILT)).toBe(FIGURE_SCALE);
+  });
+
   it("keeps pins at 0.55 while following and 24 px tall from far away, smaller than the runner", () => {
     expect(pinScale(FOLLOW_DIST_M, 600)).toBe(FIGURE_SCALE);
     const px = (units: number, scale: number) => (units * scale) / metresForPixels(1, 9000, 600);

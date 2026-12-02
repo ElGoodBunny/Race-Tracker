@@ -163,9 +163,14 @@ export function metresForPixels(px: number, dist: number, viewportH: number, fov
   return (px * 2 * dist * Math.tan((fovDeg * DEG) / 2)) / viewportH;
 }
 
-/** Scale of the runner: 0.55 in the follow mode, growing with the distance so the runner stays at least 40 px tall. */
-export function figureScale(dist: number, viewportH: number, fovDeg = FOV_DEG): number {
-  return Math.max(FIGURE_SCALE, metresForPixels(FIGURE_MIN_PX, dist, viewportH, fovDeg) / FIGURE_UNITS);
+/**
+ * Scale of the runner: 0.55 in the follow mode, growing with the distance so the runner stays at least 40 px tall on
+ * screen. Seen from above at tilt a standing figure is foreshortened by cos(tilt) (package 039: 26 instead of 40 px in
+ * the overview). Steeper than the overview it stays at the overview size, looking straight down would make it endless.
+ */
+export function figureScale(dist: number, viewportH: number, tilt = 0, fovDeg = FOV_DEG): number {
+  const foreshortened = Math.cos(Math.min(tilt, OVERVIEW_TILT));
+  return Math.max(FIGURE_SCALE, metresForPixels(FIGURE_MIN_PX, dist, viewportH, fovDeg) / foreshortened / FIGURE_UNITS);
 }
 
 /** Scale of the pins: like figureScale, but from far away they only keep PIN_MIN_PX, so the runner is the bigger figure. */

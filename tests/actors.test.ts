@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { InstancedMesh } from "three";
+import { Group, InstancedMesh } from "three";
 import { describe, expect, it } from "vitest";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
@@ -121,5 +121,20 @@ describe("createActors, spectators and confetti (package 038)", () => {
     });
     expect(bursts.map((b) => b.position.toArray())).toEqual(want);
     expect(actors.busy!()).toBe(true);
+  });
+});
+
+describe("createActors, drawing order (package 039)", () => {
+  it("gives every group of figures the order of the layer, so the course band seen from far away is not drawn over them", () => {
+    // three.js sorts by the order of the innermost group. A runner group with 0 came before the band (4.5).
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    actors.frame!({ ...frame([at("a", 12.3), at("b", 12.31)], 0.55), mode: "follow", sample: { km: 12 }, runner: { x: 0, y: 0, heading: 0 } } as unknown as Frame);
+    const groups: Group[] = [];
+    actors.object!.traverse((o) => {
+      if (o instanceof Group) groups.push(o);
+    });
+    expect(groups.length).toBeGreaterThan(3);
+    for (const g of groups) expect(g.renderOrder).toBe(actors.object!.renderOrder);
   });
 });
