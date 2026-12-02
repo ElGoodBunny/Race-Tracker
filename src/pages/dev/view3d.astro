@@ -103,7 +103,9 @@ const races = await Promise.all(
   const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
   const readColors = (): CityColors => {
     const cs = getComputedStyle(root);
-    return Object.fromEntries(CITY_TOKENS.map((t) => [t, cs.getPropertyValue(`--${t}`).trim()])) as CityColors;
+    // City and landmarks: stone, mosaic tips, cross and star (package 043).
+    const names = [...CITY_TOKENS, "landmark", "flag-1", "flag-2", "flag-3", "flag-4"];
+    return Object.fromEntries(names.map((t) => [t, cs.getPropertyValue(`--${t}`).trim()])) as CityColors;
   };
 
   async function start() {

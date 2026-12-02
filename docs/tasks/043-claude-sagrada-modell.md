@@ -1,6 +1,6 @@
 # 043 Sagrada Família, Modell mit Gaudís Formen
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/043-sagrada-modell (von `phase-2`)
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 
@@ -37,5 +37,18 @@ Kamera beim Vorbeilaufen (nächstes Paket), Fassadenfiguren, Licht in der Nacht,
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- `sagradaModel` und `paintModel` in `landmarks.ts`: Türme als Drehkörper mit 16 Seiten, Apostel mit bunter Knospe (Fahnenfarben 1 bis 4 reihum), Jesusturm mit Kreuz nach vier Seiten (oben 172,5 m), Marienturm mit Stern aus 12 Spitzen. Hauptschiff und Querschiff mit steilem Satteldach, Vierung und Apsis rund, Giebel an Passions- und Geburtsfassade. Die mittleren Apostel jeder Fassade 8 m höher als die äußeren
+- Ein Mesh mit Farben pro Ecke, ein Material, beim Themenwechsel aus den Tokens neu gemalt. 6.224 Dreiecke
+- Token `--landmark` in `tokens.css` (hell `#D9C29B`, dunkel `#6E6252`), in `VIEW_TOKENS` und in `/dev/view3d`. Regel in `docs/DESIGN.md`, Nachtrag im 3D-Konzept
+
+Geprüft:
+- Test zuerst rot (Commit 7c74a86), dann grün. `npm run check` 0 Fehler, `npm test` 465 grün, `npm run build` grün, `npm run e2e` 9 grün
+- Budget `/dev/live` Folgemodus km 13,8: Desktop 1280 × 900 83.263 Dreiecke, 58 Aufrufe (042: 78.607, 58). Handy 390 × 844 68.911, 41 (042: 64.437, 41). Zeichenaufrufe gleich, unter 120.000
+- Sichtprüfung in `docs/decisions/2026-12-02-sagrada-modell/`: flach aus 600 m und von Süden aus 420 m, hell und dunkel. Erkennbar als Sagrada Família: spitze runde Türme, bunte Spitzen, Kreuz über allem. Erster Wurf hatte ein flaches Dach (12 m), wirkte wie ein Haus, jetzt 20 m
+
+Offen:
+- Im Folgemodus sieht man die Türme weiter nicht ganz, das löst das nächste Paket (Kamera beim Vorbeilaufen)
+- Am Handy nicht eigens fotografiert, das Modell ist dasselbe, das Budget ist gemessen
 
 ## Review

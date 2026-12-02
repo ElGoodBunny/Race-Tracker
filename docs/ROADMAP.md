@@ -107,6 +107,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Replay-Steuerung auf der Rennseite (Paket 017)
 - [x] 14. **Wahrzeichen:** Sagrada Família modellieren, OSM-Klotz an der Stelle entfernen. Prüfpunkt: Sichtprüfung: ein Gebäude, kein doppeltes
   - [x] Modell mit 14 Türmen, Jesusturm 172,5 m, OSM-Relation beim Bauen der Szene ausgelassen (Paket 042)
+  - [x] Gaudís Formen: runde Türme, bunte Apostel-Spitzen, Kreuz und Stern, Stein in `--landmark` (Paket 043)
   - [ ] Im Folgemodus sind die Türme nicht zu sehen, sie ragen oben aus dem Bild
 - [ ] 15. **Einbau in die Rennseite.** Nachladen beim Sichtbarwerden, 2D-Karte als Platzhalter, Rückfall ohne WebGL und bei reduzierter Bewegung. Prüfpunkt: Bundle unter 250 kB gzip aus dem Build. Layout-Verschiebung 0 per Playwright. 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy. Roadmap-Punkte von Phase 2 abhaken
   - [x] Einbau mit Nachladen, 2D-Karte als Platzhalter, Rückfall ohne WebGL. 3D-Bundle 165 kB gzip, Skript der Rennseite 1,2 kB. Layout-Verschiebung 0 per Playwright (Paket 017)
