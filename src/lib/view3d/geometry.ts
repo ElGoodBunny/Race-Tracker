@@ -309,6 +309,79 @@ export function ribbonIndices(sectionCount: number): Uint32Array {
   return out;
 }
 
+/* ---------- stretches at the sea (Paket 053) ---------- */
+
+/** Section between a and b at km, on the straight between them, with that straight's side and no mitre. */
+function sectionAt(a: RibbonSection, b: RibbonSection, km: number): RibbonSection {
+  const f = (km - a.km) / (b.km - a.km || 1);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  const [nx, ny] = len < 1e-6 ? [a.nx, a.ny] : [-dy / len, dx / len];
+  return { x: a.x + f * dx, y: a.y + f * dy, nx, ny, miter: 1, km, m: a.m + f * (b.m - a.m) };
+}
+
+/**
+ * The ribbon sections from km `from` to `to` for every range of `seaKm`, cut exactly at the bounds. Ranges are clamped
+ * to the course, empty ones dropped.
+ */
+export function seaStretches(sections: readonly RibbonSection[], seaKm: readonly (readonly [number, number])[]): RibbonSection[][] {
+  if (sections.length < 2) return [];
+  const first = sections[0].km;
+  const last = sections[sections.length - 1].km;
+  const out: RibbonSection[][] = [];
+  for (const [a, b] of seaKm) {
+    const from = Math.max(first, a);
+    const to = Math.min(last, b);
+    if (!(to > from)) continue;
+    let i = 0;
+    while (i + 2 < sections.length && sections[i + 1].km <= from) i++;
+    const s: RibbonSection[] = [sections[i].km === from ? sections[i] : sectionAt(sections[i], sections[i + 1], from)];
+    for (i++; i < sections.length && sections[i].km < to; i++) s.push(sections[i]);
+    // to is at most the last km, so sections[i] exists and is the first section at or after it.
+    s.push(sections[i].km === to ? sections[i] : sectionAt(sections[i - 1], sections[i], to));
+    out.push(s);
+  }
+  return out;
+}
+
+/**
+ * Two rails along every stretch, one on each side of the band, from `inner` to `outer` metres off its middle.
+ * Per section the left rail gets (outer, inner), the right one (-inner, -outer), so railIndices faces up like the ribbon.
+ */
+export function railPositions(stretches: readonly (readonly RibbonSection[])[], inner: number, outer: number, out?: Float32Array): Float32Array {
+  const n = stretches.reduce((a, s) => a + s.length, 0);
+  const p = out ?? new Float32Array(n * 12);
+  let o = 0;
+  for (const st of stretches) {
+    for (const [a, b] of [[outer, inner], [-inner, -outer]]) {
+      for (const s of st) {
+        p.set(toThree(s.x + s.nx * s.miter * a, s.y + s.ny * s.miter * a), o);
+        p.set(toThree(s.x + s.nx * s.miter * b, s.y + s.ny * s.miter * b), o + 3);
+        o += 6;
+      }
+    }
+  }
+  return p;
+}
+
+/** Indices for railPositions: every rail is a strip like the ribbon. */
+export function railIndices(stretches: readonly (readonly RibbonSection[])[]): Uint32Array {
+  const parts: Uint32Array[] = [];
+  let base = 0;
+  for (const st of stretches) {
+    for (let r = 0; r < 2; r++) {
+      const idx = ribbonIndices(st.length);
+      parts.push(idx.map((i) => i + base));
+      base += st.length * 2;
+    }
+  }
+  const out = new Uint32Array(parts.reduce((a, p) => a + p.length, 0));
+  let o = 0;
+  for (const p of parts) (out.set(p, o), (o += p.length));
+  return out;
+}
+
 /**
  * Where the run part ends: `whole` stretches lie completely behind the runner (draw 6 × whole indices in the strong colour),
  * the tip is the piece from the last section behind him to his position, as 4 vertices and their uv like the rest.

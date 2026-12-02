@@ -60,3 +60,27 @@ describe("ribbon colours", () => {
     }
   });
 });
+
+/** Every token of the light theme, of the dark theme by media query and of the forced dark theme. */
+function themes(): Record<string, string>[] {
+  const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+  const read = (s: string) => Object.fromEntries([...s.matchAll(/--([\w-]+):(#[0-9A-Fa-f]{6})/g)].map(([, k, v]) => [k, v]));
+  const light = read(css.split("@media (prefers-color-scheme: dark)")[0]);
+  const media = { ...light, ...read(css.split("@media (prefers-color-scheme: dark)")[1].split("color-scheme:dark}}")[0]) };
+  const forced = { ...light, ...read(css.split(':root[data-theme="dark"]{')[1].split("color-scheme:dark}")[0]) };
+  return [light, media, forced];
+}
+
+describe("sea rails (Paket 053)", () => {
+  it("are the same in both dark blocks and differ from light", () => {
+    const [light, media, forced] = themes();
+    expect(media.sea).toBe(forced.sea);
+    expect(light.sea).not.toBe(media.sea);
+  });
+
+  it("stand out 3:1 from the 3D ground and from land and water of the 2D map, in both themes", () => {
+    for (const t of themes()) {
+      for (const bg of ["ground", "land", "water"]) expect(contrast(t.sea, t[bg]), bg).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

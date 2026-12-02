@@ -4,6 +4,7 @@
 // already run and the spots (docs/tasks/034-claude-karte.md). Tapping to set a spot happens in the 3D view.
 import type { CollectionEntry } from "astro:content";
 import { makeProjection, latLngAt, type LatLng } from "../lib/course";
+import { routeBetween } from "../lib/live/map";
 
 interface Props {
   race: CollectionEntry<"races">["data"];
@@ -20,6 +21,8 @@ const path = (pts: LatLng[], close = false) =>
   pts.map((p, i) => `${i ? "L" : "M"}${project(p).map((v) => v.toFixed(1)).join(",")}`).join("") + (close ? "Z" : "");
 
 const routeD = path(c.route as LatLng[]);
+// Stretches at the sea as two rails beside the route with land between, like the 3D view (Paket 053).
+const seaD = c.seaKm.map(([a, b]) => path(routeBetween(c as never, a, b))).filter(Boolean);
 const kmMarks = Array.from({ length: Math.floor(race.distanceKm) }, (_, i) => i + 1)
   .filter((k) => k % 5 === 0)
   .map((k) => ({ k, xy: project(latLngAt(c as never, k)) }));
@@ -36,6 +39,8 @@ const finish = project(c.route[c.route.length - 1] as LatLng);
     {c.features.parks.map((p) => <path d={path(p as LatLng[], true)} fill="var(--park)" />)}
     {c.features.water.map((p) => <path d={path(p as LatLng[], true)} fill="var(--water)" stroke="var(--water-line)" stroke-width="1" />)}
     {c.features.canals.map((p) => <path d={path(p as LatLng[])} fill="none" stroke="var(--water)" stroke-width="6" stroke-linecap="round" />)}
+    {seaD.map((d) => <path class="sea" d={d} fill="none" stroke="var(--sea)" stroke-width="16" stroke-linejoin="round" />)}
+    {seaD.map((d) => <path d={d} fill="none" stroke="var(--land)" stroke-width="11" stroke-linejoin="round" />)}
     <path d={routeD} fill="none" stroke="var(--route-todo)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" />
     <path d={routeD} fill="none" stroke="var(--route)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
     {live && <path class="done" d="" fill="none" stroke="var(--route)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" />}

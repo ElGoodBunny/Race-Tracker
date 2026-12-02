@@ -5,7 +5,7 @@
 import type { CourseData } from "../lib/course";
 import type { Spot } from "../lib/live/events";
 
-export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks">; spots: Spot[] };
+export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][] }; spots: Spot[] };
 interface Props {
   races: LiveRace[];
   /** Slug of the race whose replay.json all races run on. */
