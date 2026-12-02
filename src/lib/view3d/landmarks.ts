@@ -134,7 +134,7 @@ const CROSS_H = 15;
 /** Star on the Mary tower, 7 m across, its top is the top of the tower. */
 const STAR_R = 3.5;
 /** Pitched roofs of nave and transept, height of the ridge above the vault. */
-const ROOF_M = 20;
+const ROOF_M = 28;
 
 function lathe(profile: [number, number][], r: number, h: number): BufferGeometry {
   return new LatheGeometry(profile.map(([f, k]) => new Vector2(Math.max(k * r, 0.01), f * h)), SIDES);

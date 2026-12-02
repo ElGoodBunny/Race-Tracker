@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
 import { Color } from "three";
 import { paintModel, sagradaGeometry, sagradaModel, sagradaParts } from "../src/lib/view3d/landmarks";
+import { VIEW_TOKENS } from "../src/lib/view3d/view";
 
 // Package 042. Heights from the English Wikipedia article "Sagrada Família" (wikitext read 02.12.2026): Jesus tower
 // 172.5 m, finished 2026; nave vault 45 m, central vault 60 m, apse vault 75 m; fourteen spires stand, the Glory
@@ -103,5 +104,12 @@ describe("Sagrada Família colours (package 043)", () => {
     };
     check(tokens);
     check({ ...tokens, landmark: "#6E6252", building: "#434343" });
+  });
+});
+
+describe("Sagrada Família tokens on the race page (package 043)", () => {
+  it("are read by the race page, so the model is painted there and on a theme change", () => {
+    const { ranges } = sagradaModel(ring);
+    for (const key of new Set(ranges.map((r) => r.key))) expect(VIEW_TOKENS as readonly string[]).toContain(key);
   });
 });

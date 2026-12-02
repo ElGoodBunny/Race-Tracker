@@ -44,11 +44,13 @@ Umgesetzt:
 
 Geprüft:
 - Test zuerst rot (Commit 7c74a86), dann grün. `npm run check` 0 Fehler, `npm test` 465 grün, `npm run build` grün, `npm run e2e` 9 grün
-- Budget `/dev/live` Folgemodus km 13,8: Desktop 1280 × 900 83.263 Dreiecke, 58 Aufrufe (042: 78.607, 58). Handy 390 × 844 68.911, 41 (042: 64.437, 41). Zeichenaufrufe gleich, unter 120.000
-- Sichtprüfung in `docs/decisions/2026-12-02-sagrada-modell/`: flach aus 600 m und von Süden aus 420 m, hell und dunkel. Erkennbar als Sagrada Família: spitze runde Türme, bunte Spitzen, Kreuz über allem. Erster Wurf hatte ein flaches Dach (12 m), wirkte wie ein Haus, jetzt 20 m
+- Budget `/dev/live` Folgemodus km 13,8: Desktop 1200 × 900 83.263 Dreiecke, 58 Aufrufe (042: 78.607, 58). Handy 390 × 844 68.911, 41 (042: 64.437, 41). Zeichenaufrufe gleich, unter 120.000
+- Sichtprüfung in `docs/decisions/2026-12-02-sagrada-modell/`: flach aus 600 m und von Süden aus 420 m, hell und dunkel. Erkennbar als Sagrada Família: spitze runde Türme, bunte Spitzen, Kreuz über allem. Erster Wurf hatte ein flaches Dach (12 m) und wirkte wie ein Haus. Jetzt 28 m über dem Gewölbe, steil wie ein gotisches Dach
 
 Offen:
 - Im Folgemodus sieht man die Türme weiter nicht ganz, das löst das nächste Paket (Kamera beim Vorbeilaufen)
-- Am Handy nicht eigens fotografiert, das Modell ist dasselbe, das Budget ist gemessen
+- Rennseite `/dev/live` am Handy (390 × 844) bei km 13,6 im Folgemodus, hell und dunkel, Themenwechsel auf der Seite (`live-handy-*.jpg`): Die Seite läuft mit dem neuen Token. Die Kirche selbst ist dort nicht im Bild (Kamera schaut nach unten, siehe unten). Dass die Rennseite das Modell malt, sichert ein Test: Alle Farben des Modells stehen in `VIEW_TOKENS` (Gegenprobe: ohne `landmark` rot)
+- Kreuz und Stern sind im dunklen Thema nicht hell: `--building` ist dort `#434343`, dunkler als der Stein. Vor dem schwarzen Himmel bleiben sie sichtbar. Ein eigener Token wäre möglich, wenn Dima das will
+- Budget-Messung 1200 × 900 und 1280 × 900 ergeben dieselben Werte (83.263, 58)
 
 ## Review
