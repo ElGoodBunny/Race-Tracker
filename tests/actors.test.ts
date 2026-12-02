@@ -3,7 +3,8 @@ import { Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, type Object3D
 import { describe, expect, it } from "vitest";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
-import { createActors, crowds, pinPosition, spectatorLook } from "../src/lib/view3d/actors";
+import { createActors, crowds, pinPosition, spectatorLook, stride, type Stride, type StrideInput } from "../src/lib/view3d/actors";
+import { ease } from "../src/lib/view3d/camera";
 import { figurePalette } from "../src/lib/figures";
 import type { Frame, SpotState } from "../src/lib/view3d/layer";
 import { makeLocal, makeTrack, toThree } from "../src/lib/view3d/world";
@@ -208,5 +209,115 @@ describe("createActors, bib (package 054)", () => {
     expect(made).toHaveLength(1);
     actors.dispose();
     expect(made[0].freed).toBe(true);
+  });
+});
+
+describe("stride (package 059)", () => {
+  const still: Stride = { phase: 0, run: 0, amp: 0, swing: 0 };
+  const input = (o: Partial<StrideInput> = {}): StrideInput => ({ dt: 1 / 60, moving: true, animate: true, pace: 300, cad: 168, ...o });
+  /** Runs `seconds` of frames and returns the state and the number of full leg cycles (two steps each). */
+  function run(seconds: number, o: Partial<StrideInput> = {}, from: Stride = still) {
+    let s = from;
+    let turned = 0;
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      const next = stride(s, input(o));
+      turned += (next.phase - s.phase + 2 * Math.PI) % (2 * Math.PI);
+      s = next;
+    }
+    return { s, cycles: turned / (2 * Math.PI) };
+  }
+
+  it("takes as many steps per minute of wall time as the cadence says", () => {
+    expect(run(60).cycles * 2).toBeCloseTo(168, 0);
+    expect(run(60, { cad: 180 }).cycles * 2).toBeCloseTo(180, 0);
+  });
+
+  it("takes 170 steps per minute without a cadence, also when the watch sends 0 while the runner moves", () => {
+    expect(run(60, { cad: null }).cycles * 2).toBeCloseTo(170, 0);
+    expect(run(60, { cad: 0 }).cycles * 2).toBeCloseTo(170, 0);
+  });
+
+  it("swings fully at 5:30 per km and faster, less when slower", () => {
+    expect(run(2, { pace: 300 }).s.swing).toBe(1);
+    expect(run(2, { pace: 330 }).s.swing).toBe(1);
+    expect(run(2, { pace: 400 }).s.swing).toBeCloseTo(330 / 400, 5);
+  });
+
+  it("stands without a pace, even when the km still creeps on", () => {
+    const { s } = run(2, { pace: null });
+    expect(s.swing).toBe(0);
+  });
+
+  it("comes to a stand over half a second along the easing curve when the runner stops, and stops the legs", () => {
+    const running = run(2).s;
+    const a = run(0.25, { moving: false }, running).s;
+    expect(a.swing).toBeCloseTo(ease(0.5), 2);
+    const b = run(0.5, { moving: false }, running).s;
+    expect(b.swing).toBe(0);
+    expect(run(1, { moving: false }, b).cycles).toBe(0);
+  });
+
+  it("starts running along the same curve, without a jump between two frames", () => {
+    let s = still;
+    let jump = 0;
+    for (let i = 0; i < 60; i++) {
+      const next = stride(s, input());
+      jump = Math.max(jump, next.swing - s.swing);
+      s = next;
+    }
+    expect(s.swing).toBe(1);
+    // The curve starts steep (ease-out): about a seventh of the full swing in the first frame at 60 fps, never more.
+    expect(jump).toBeLessThan(0.15);
+  });
+
+  it("holds one stride pose with reduced motion: no leg movement, also not when the runner stops", () => {
+    // Standing before the first run.
+    expect(stride(still, input({ animate: false, moving: false })).swing).toBe(0);
+    const a = stride(still, input({ animate: false }));
+    const b = stride(a, input({ animate: false, dt: 0.1 }));
+    expect(a.phase).toBe(b.phase);
+    expect(a.swing).toBe(1);
+    // view.ts draws no frame once the runner stops with reduced motion, so stopping must not change the pose.
+    const c = stride(b, input({ animate: false, moving: false }));
+    expect([c.phase, c.swing]).toEqual([b.phase, b.swing]);
+  });
+});
+
+describe("createActors, running pose (package 059)", () => {
+  const legs = (actors: ReturnType<typeof createActors>) => {
+    const out: number[] = [];
+    actors.object!.traverse((o) => {
+      if (o instanceof Group && o.parent?.parent?.name !== "spectator" && o.children.some((c) => c instanceof Mesh && (c.geometry as { parameters?: { radius?: number } }).parameters?.radius === 1.9)) out.push(o.rotation.z);
+    });
+    return out;
+  };
+  const runnerFrame = (now: number, animate: boolean): Frame =>
+    ({
+      ...frame([], 0.55),
+      now,
+      animate,
+      moving: true,
+      runner: { x: 0, y: 0, heading: 0 },
+      sample: { t: now / 1000, km: 5, lat: 0, lng: 0, hr: null, cad: 168, alt: null, pace: 300, quality: "measured" },
+    }) as Frame;
+
+  it("moves the legs while running", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    actors.frame!(runnerFrame(0, true));
+    const a = legs(actors);
+    actors.frame!(runnerFrame(16, true));
+    expect(a).toHaveLength(2);
+    expect(legs(actors)).not.toEqual(a);
+  });
+
+  it("keeps the legs still with reduced motion", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    actors.frame!(runnerFrame(0, false));
+    const a = legs(actors);
+    for (let i = 1; i < 10; i++) actors.frame!(runnerFrame(i * 16, false));
+    expect(a).toHaveLength(2);
+    expect(legs(actors)).toEqual(a);
   });
 });
