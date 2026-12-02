@@ -13,7 +13,7 @@ import type { Mode } from "../lib/view3d/camera";
 import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
 import { raceInputs } from "../lib/live/spots";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
@@ -446,7 +446,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   el("next-block").hidden = !spots.length;
   // Race page: spots from the connection the spots section shares (docs/tasks/025-claude-spots.md). New ones get a pin,
   // deleted ones lose it, a new spot behind the runner counts as passed without confetti (events.ts).
-  const db = stage.dataset.live === "spots" ? getSupabase() : null;
+  const supabase = stage.dataset.live === "spots" ? loadSupabase() : null;
   /** Values of the race file where the database has none, as the status card takes them (status.ts). */
   const plan = { plannedStart: race.plannedStart ?? "", targetSec: race.targetSec, distanceKm: total };
   /** Race row and checkpoints from watchRace: start and finish, the anchors of the view, bib and block. */
@@ -465,7 +465,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const split = lastOfficialSplit(checkpoints);
     splitLine = split ? splitText(split) : "";
   }
-  if (db) {
+  void supabase?.then((db) => {
+    if (!db) return;
     watchRace(db, race.slug, (s) => {
       spots = s.spots.map(({ id, name, km }) => ({ id, name, km }));
       el("next-block").hidden = !spots.length;
@@ -486,7 +487,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       void loadWeather();
       setInterval(loadWeather, 5 * 60_000);
     }
-  }
+  });
 
   const play = el("play");
   function setPlaying(on: boolean, now = performance.now()) {

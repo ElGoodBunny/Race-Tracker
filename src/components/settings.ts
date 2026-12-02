@@ -23,7 +23,7 @@ import {
 import { captchaHint, loadGuest } from "../lib/live/guest";
 import { guestStore, watchRace } from "../lib/live/page";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 import { fieldErr } from "./guest-prompt";
 import { turnstileWidget } from "./turnstile";
 
@@ -41,8 +41,10 @@ interface Defaults {
   block: string;
 }
 
-export function startSettings(root: HTMLElement): void {
-  const client = getSupabase();
+export async function startSettings(root: HTMLElement): Promise<void> {
+  // Coming back from the mail link: the token is in the hash until supabase-js has read it, so read it before loading.
+  const fromLink = /access_token=|type=magiclink/.test(location.hash);
+  const client = await loadSupabase();
   // Without a backend there is nothing to sign in to. The footer link then leads nowhere visible, which is fine.
   if (!client) return;
   const db = client;
@@ -89,8 +91,6 @@ export function startSettings(root: HTMLElement): void {
   let role: Role | null = null;
   let busy = false;
   let cfgDirty = false;
-  // Coming back from the mail link: the token is in the hash until supabase-js has read it.
-  const fromLink = /access_token=|type=magiclink/.test(location.hash);
 
   let scrolled = false;
   function show(focus = false) {

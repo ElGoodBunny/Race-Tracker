@@ -4,7 +4,7 @@ import { watchRace } from "../lib/live/page";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { statusView } from "../lib/live/status";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 
 /** The legacy card ticked every second, the countdown needs it. */
 const TICK_MS = 1000;
@@ -57,12 +57,12 @@ export function startStatus(root: HTMLElement): void {
   }
 
   render();
-  const client = getSupabase();
-  if (client) {
+  void loadSupabase().then((client) => {
+    if (!client) return;
     watchRace(client, slug, (s) => {
       state = s;
       render();
     });
-  }
+  });
   window.setInterval(render, TICK_MS);
 }

@@ -3,7 +3,7 @@ import { watchRace } from "../lib/live/page";
 import { splitRows, type SplitPoint } from "../lib/live/splits";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 
 /** The legacy table refreshed every 15 s. */
 const REFRESH_MS = 15_000;
@@ -42,12 +42,12 @@ export function startSplits(root: HTMLElement): void {
   }
 
   render();
-  const client = getSupabase();
-  if (client) {
+  void loadSupabase().then((client) => {
+    if (!client) return;
     watchRace(client, slug, (s) => {
       state = s;
       render();
     });
-  }
+  });
   window.setInterval(render, REFRESH_MS);
 }

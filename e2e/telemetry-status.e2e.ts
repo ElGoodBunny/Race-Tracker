@@ -1,5 +1,5 @@
 // Telemetry status in the settings (docs/tasks/060-claude-telemetrie-status.md), with rows from the dev hook,
-// since the e2e build has no Supabase project.
+// so it runs with or without a Supabase project in the build.
 import { expect, test } from "@playwright/test";
 
 // Sun 14.03.2027, 09:30:00 in Barcelona.
@@ -8,6 +8,9 @@ const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
 
 test("Telemetrie-Status zeigt die Zustände", async ({ page }) => {
   await page.goto("/barcelona-2027");
+  // supabase-js loads after the load event (063). Its session check hides the signed-in block, so let it run before
+  // the hook opens the block.
+  await page.waitForLoadState("networkidle");
   // Polling instead of requestAnimationFrame: the 3D view on the same page can hold up frames (full run, 02.12.).
   await page.waitForFunction(() => (window as any).__telemetryStatus, null, { polling: 200 });
   const set = (rows: { recorded_at: string; source: string }[] | null) =>

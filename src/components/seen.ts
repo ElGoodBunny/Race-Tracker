@@ -4,14 +4,14 @@ import { guestStore, watchRace } from "../lib/live/page";
 import { reportSeen, sightingKm } from "../lib/live/seen";
 import { isMine, raceEstimate, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 import { guestPrompt } from "./guest-prompt";
 
 /** The legacy page checked every 15 s whether the button shows. */
 const REFRESH_MS = 15_000;
 
-export function startSeen(root: HTMLElement): void {
-  const client = getSupabase();
+export async function startSeen(root: HTMLElement): Promise<void> {
+  const client = await loadSupabase();
   if (!client) return;
   const db = client;
   const slug = root.dataset.slug!;

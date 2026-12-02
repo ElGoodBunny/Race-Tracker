@@ -5,7 +5,7 @@ import { fmtClock, fmtIn, fmtKm } from "../lib/format";
 import { guestStore, watchRace } from "../lib/live/page";
 import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, raceEstimate, spotEta, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
@@ -14,7 +14,7 @@ const spotColor = (i: number) => `var(--flag-${(i % 6) + 1})`;
 /** The legacy list refreshed its times every 15 s. */
 const REFRESH_MS = 15_000;
 
-export function startSpots(root: HTMLElement): void {
+export async function startSpots(root: HTMLElement): Promise<void> {
   const slug = root.dataset.slug!;
   const tz = root.dataset.tz || "Europe/Berlin";
   const plan = JSON.parse(root.dataset.plan!) as RacePlan;
@@ -41,7 +41,7 @@ export function startSpots(root: HTMLElement): void {
     return `km ${fmtKm(km)}${lm ? ` · ${lm}` : ""}`;
   };
 
-  const client = getSupabase();
+  const client = await loadSupabase();
   if (!client) {
     mineView.replaceChildren(text("p", "hint body-6", "Die Spots sind gerade nicht erreichbar."));
     return;

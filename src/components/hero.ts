@@ -3,7 +3,7 @@ import { watchRace } from "../lib/live/page";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { finalText, heroAction, statusView } from "../lib/live/status";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { getSupabase } from "../lib/supabase";
+import { loadSupabase } from "../lib/supabase";
 import { fmtDur } from "../lib/format";
 
 /** The countdown in the pill changes every second, like the status card. */
@@ -49,12 +49,12 @@ export function startHero(root: HTMLElement): void {
   }
 
   render();
-  const client = getSupabase();
-  if (client) {
+  void loadSupabase().then((client) => {
+    if (!client) return;
     watchRace(client, slug, (s) => {
       state = s;
       render();
     });
-  }
+  });
   window.setInterval(render, TICK_MS);
 }
