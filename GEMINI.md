@@ -3,7 +3,7 @@
 Lies zuerst `AGENTS.md`, dann `CLAUDE.md`. Dort steht, wer was macht, in welchem Ordner du arbeitest und welche Regeln für alle gelten. Deine Pakete erkennst du in `docs/tasks/` an `Besitzer: gemini`.
 
 ## Modell
-Gearbeitet wird mit Gemini 3.8 Flash. Andere Modelle in Antigravity werden für dieses Repo nicht genutzt, damit Claudes Review ein Blick von außen bleibt.
+Gearbeitet wird mit Gemini 4 Hydrogen. Andere Modelle in Antigravity werden für dieses Repo nicht genutzt, damit Claudes Review ein Blick von außen bleibt.
 
 ## Sichtprüfung
 - In deinem Ordner `npm run dev` starten und die Adresse nehmen, die ausgegeben wird.

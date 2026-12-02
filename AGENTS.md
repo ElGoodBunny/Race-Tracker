@@ -4,7 +4,7 @@ An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pake
 
 ## Wer was macht
 - **Claude** (Claude Code): Lead. Plant, schreibt die Pakete in `docs/tasks/`, entscheidet Architektur und Design. Besitzt die Kernmodule in `src/lib/`, Supabase, RLS und Security sowie die schwierigen 3D-Teile. Reviewt jedes Paket, bevor es gemerged wird.
-- **Gemini** (Gemini 3.8 Flash in Antigravity): Sichtprüfungen im Browser, Messungen, Skripte am Mac laufen lassen (OSM, Garmin LiveTrack). Ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich. Zusätzliche Regeln in `GEMINI.md`.
+- **Gemini** (Gemini 4 Hydrogen in Antigravity): Sichtprüfungen im Browser, Messungen, Skripte am Mac laufen lassen (OSM, Garmin LiveTrack). Ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich. Zusätzliche Regeln in `GEMINI.md`.
 - Gemini trifft keine Architektur- oder Designentscheidungen und hat höchstens ein Paket gleichzeitig.
 - **Dima**: einziger, der Keys, Logins, das Supabase-Dashboard, GitLab, GitHub und Zahlungen anfasst.
 
