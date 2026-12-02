@@ -15,6 +15,7 @@ import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, crea
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, CITY_TOKENS, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
+import { lookAt, marksOf } from "./moment";
 import { createTrees } from "./trees";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
@@ -25,6 +26,8 @@ export const VIEW_TOKENS = [
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
+/** Distance for depth and fog while the camera shows a landmark (package 047). */
+const MOMENT_DEPTH_M = 180;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -97,6 +100,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const animate = !o.reducedMotion;
 
   const track = makeTrack(o.course, makeLocal(o.scene.origin));
+  /** Landmarks with a model, the follow camera shows them when the runner comes (package 047). */
+  const marks = marksOf(o.scene.landmarks ?? [], track);
   const lastKm = o.course.km[o.course.km.length - 1];
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV_DEG, 1, 1, 10_000);
@@ -135,13 +140,14 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     const t = controls.target;
     const off = camera.position.clone().sub(t);
     const dist = off.length() || 1;
-    return { x: t.x, y: -t.z, dist, tilt: Math.asin(Math.max(-1, Math.min(1, off.y / dist))), heading: Math.atan2(off.z, -off.x) };
+    const pose: Pose = { x: t.x, y: -t.z, dist, tilt: Math.asin(Math.max(-1, Math.min(1, off.y / dist))), heading: Math.atan2(off.z, -off.x) };
+    return t.y ? { ...pose, lift: t.y } : pose;
   }
 
   function applyPose(p: Pose) {
     const [x, y, up] = cameraPosition(p);
     camera.position.set(...toThree(x, y, up));
-    controls.target.set(...toThree(p.x, p.y));
+    controls.target.set(...toThree(p.x, p.y, p.lift ?? 0));
     camera.lookAt(controls.target);
   }
 
@@ -233,6 +239,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     if (free.offsetX || free.offsetY) camera.setViewOffset(w, h, free.offsetX, free.offsetY, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    rig.setFov(free.fovDeg);
     rig.setOverview(fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg), fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT));
     dirty = true;
   }
@@ -275,10 +282,12 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       pose = poseOfCamera();
     } else {
       // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
-      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading });
+      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look: sample ? lookAt(marks, km) : undefined });
       applyPose(pose);
     }
-    city.setDistance(camera, scene, pose.dist);
+    // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
+    // distance, or the view reaches 3 km over the roofs: fog from 1.2 km, the landmark stands well before it.
+    city.setDistance(camera, scene, pose.lift ? Math.min(pose.dist, MOMENT_DEPTH_M) : pose.dist);
     camera.updateMatrixWorld();
 
     const f: Frame = {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import { unpackScene } from "../src/lib/osm";
-import { LOOK_AHEAD_M, cameraPosition, createRig, fitOverview, projector, type Anchor, type Pose } from "../src/lib/view3d/camera";
+import { LOOK_AHEAD_M, cameraPosition, createRig, fitOverview, projector, viewFrame, type Anchor, type Pose } from "../src/lib/view3d/camera";
 import { sagradaParts } from "../src/lib/view3d/landmarks";
 import { landmarkKm, momentWeight } from "../src/lib/view3d/moment";
 import { headingOf, makeLocal, makeTrack } from "../src/lib/view3d/world";
@@ -31,20 +31,20 @@ describe("landmark km", () => {
 });
 
 describe("momentWeight", () => {
-  it("is 0 until 350 m before, 1 from 250 m before to the landmark, 0 again 100 m after", () => {
+  it("is 0 until 450 m before, 1 from 300 to 150 m before, 0 again at the landmark", () => {
     expect(momentWeight(markKm - 1, markKm)).toBe(0);
-    expect(momentWeight(markKm - 0.35, markKm)).toBe(0);
-    expect(momentWeight(markKm - 0.25, markKm)).toBe(1);
-    expect(momentWeight(markKm - 0.1, markKm)).toBe(1);
-    expect(momentWeight(markKm, markKm)).toBe(1);
-    expect(momentWeight(markKm + 0.05, markKm)).toBeGreaterThan(0);
-    expect(momentWeight(markKm + 0.05, markKm)).toBeLessThan(1);
+    expect(momentWeight(markKm - 0.45, markKm)).toBe(0);
+    expect(momentWeight(markKm - 0.3, markKm)).toBe(1);
+    expect(momentWeight(markKm - 0.15, markKm)).toBe(1);
+    expect(momentWeight(markKm - 0.05, markKm)).toBeGreaterThan(0);
+    expect(momentWeight(markKm - 0.05, markKm)).toBeLessThan(1);
+    expect(momentWeight(markKm, markKm)).toBe(0);
     expect(momentWeight(markKm + 0.1, markKm)).toBe(0);
     expect(momentWeight(markKm + 2, markKm)).toBe(0);
   });
 
   it("changes smoothly, at most 2 % per metre", () => {
-    for (let k = markKm - 0.5; k < markKm + 0.3; k += 0.001) {
+    for (let k = markKm - 0.6; k < markKm + 0.3; k += 0.001) {
       expect(Math.abs(momentWeight(k + 0.001, markKm) - momentWeight(k, markKm))).toBeLessThanOrEqual(0.02);
     }
   });
@@ -89,11 +89,18 @@ describe("rig near a landmark", () => {
     expect(settle(r, anchorAt(km)).dist).toBe(400);
   });
 
-  for (const [name, aspect] of [["landscape 4:3", 4 / 3], ["portrait 390 × 844", 390 / 844]] as const) {
-    it(`shows the runner and the top of the Jesus tower from 300 to 150 m before, ${name}`, () => {
+  // Canvas and the edges HUD, panel and sheet cover, measured on /dev/live on 02.12. (coveredEdges in live-stage.ts).
+  const frames = {
+    "desktop 1200 × 900": viewFrame(1134, 708, { top: 118, right: 386, bottom: 0, left: 0 }),
+    "phone 390 × 844": viewFrame(340, 606, { top: 102, right: 0, bottom: 218, left: 0 }),
+  };
+  for (const [name, f] of Object.entries(frames)) {
+    it(`shows the runner and the top of the Jesus tower in the free area from 300 to 150 m before, ${name}`, () => {
       for (let k = markKm - 0.3; k <= markKm - 0.15; k += 0.01) {
-        const pose = settle(createRig(overview, { mode: "follow" }), anchorAt(k));
-        const project = projector(pose, aspect);
+        const rig = createRig(overview, { mode: "follow" });
+        rig.setFov(f.fovDeg);
+        const pose = settle(rig, anchorAt(k));
+        const project = projector(pose, f.aspect, f.fovDeg);
         const runner = track.at(k);
         for (const [x, y, up, what] of [[runner.x, runner.y, 0, "runner feet"], [runner.x, runner.y, 2, "runner head"], [jesus.x, jesus.y, 172.5, "cross"]] as const) {
           const s = project(x, y, up);
@@ -107,11 +114,11 @@ describe("rig near a landmark", () => {
 
   it("moves the camera without jumps when the runner comes, passes and leaves", () => {
     const r = createRig(overview, { mode: "follow" });
-    let last = cameraPosition(r.step(0, anchorAt(markKm - 0.5)));
-    // 10 m per frame is 600 m/s, a replay at 60× and more.
-    for (let k = markKm - 0.5; k < markKm + 0.3; k += 0.01) {
+    let last = cameraPosition(r.step(0, anchorAt(markKm - 0.6)));
+    // 4 m per frame: the fastest replay (60×) at 4:10 min/km. Without the landmark the camera moves 4 m per frame.
+    for (let k = markKm - 0.6; k < markKm + 0.3; k += 0.004) {
       const p = cameraPosition(r.step(FRAME, anchorAt(k)));
-      expect(Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2])).toBeLessThan(25);
+      expect(Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2])).toBeLessThan(20);
       last = p;
     }
   });

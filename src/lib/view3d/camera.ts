@@ -14,6 +14,8 @@ export interface Pose {
   tilt: number;
   /** Direction the camera looks along the ground, as atan2(north, east): 0 looks east, π/2 looks north. */
   heading: number;
+  /** Height of the point the camera looks at, in m above the ground (package 047). Default 0. */
+  lift?: number;
 }
 
 const DEG = Math.PI / 180;
@@ -83,7 +85,7 @@ export function turnToward(current: number, target: number, dt: number, maxRate 
 /** Camera position for a pose as [x east, y north, up]. */
 export function cameraPosition(p: Pose): [number, number, number] {
   const flat = Math.cos(p.tilt) * p.dist;
-  return [p.x - Math.cos(p.heading) * flat, p.y - Math.sin(p.heading) * flat, Math.sin(p.tilt) * p.dist];
+  return [p.x - Math.cos(p.heading) * flat, p.y - Math.sin(p.heading) * flat, (p.lift ?? 0) + Math.sin(p.tilt) * p.dist];
 }
 
 /**
@@ -193,6 +195,7 @@ export function mixPose(a: Pose, b: Pose, k: number): Pose {
     dist: Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k),
     tilt: a.tilt + (b.tilt - a.tilt) * k,
     heading: a.heading + angleDelta(a.heading, b.heading) * k,
+    ...(a.lift || b.lift ? { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * k } : {}),
   };
 }
 
@@ -201,7 +204,17 @@ export interface Anchor {
   x: number;
   y: number;
   heading: number;
+  /** A landmark to show (package 047): where it stands and how much to look at it (moment.ts, 0 to 1). */
+  look?: { x: number; y: number; weight: number };
 }
+
+/** The follow camera at full weight of a landmark: this flat, looking at a point this high, and at least
+ * MOMENT_REACH_M / tan(half the vertical field of view of the free area) away: 380 m on the desktop, 670 m on the phone,
+ * where HUD and sheet leave only a strip. Chosen so runner and the top of the Sagrada Família (172.5 m) fit into the free
+ * area from 300 to 150 m before it (tests/moment.test.ts). */
+export const MOMENT_TILT = 2 * DEG;
+export const MOMENT_LIFT_M = 70;
+export const MOMENT_REACH_M = 100;
 
 export interface Rig {
   readonly mode: Mode;
@@ -220,6 +233,8 @@ export interface Rig {
   setOverview(pose: Pose, flat?: Pose): void;
   /** Follow distance (clamped to 100 to 400 m) and tilt, at once. */
   setFollow(dist: number, tilt?: number): void;
+  /** Vertical field of view of the free area (viewFrame), for the distance at a landmark. Default FOV_DEG. */
+  setFov(fovDeg: number): void;
   /** Follow mode: change the distance by this factor (clamped to 100 to 400 m), smoothly. Does nothing in the overview or when the camera is free. */
   zoom(factor: number): void;
   /** 2D (looking down) or 3D. Flies there, unless the camera is free: then it only applies when the camera is taken back. */
@@ -240,13 +255,30 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
   let flat = false;
   let flatOverview: Pose = { ...overview, tilt: FLAT_TILT };
   let camHeading: number | null = null;
+  let momentDist = MOMENT_REACH_M / Math.tan((FOV_DEG * DEG) / 2);
   let last: Pose | null = null;
   let flight: { from: Pose; elapsed: number } | null = null;
 
-  const goal = (a: Anchor): Pose =>
-    mode === "overview"
-      ? flat ? flatOverview : overview
-      : { x: a.x, y: a.y, dist: followDist, tilt: flat ? FLAT_TILT : followTilt, heading: camHeading ?? a.heading };
+  /** Weight of the landmark now: only while following in 3D with motion. */
+  const weightOf = (a: Anchor) => (cut || flat || mode !== "follow" || !a.look ? 0 : a.look.weight);
+  /** Direction the follow camera turns to: the runner's, swung towards the landmark by its weight. */
+  const headingFor = (a: Anchor) => {
+    const w = weightOf(a);
+    if (w <= 0) return a.heading;
+    return a.heading + angleDelta(a.heading, Math.atan2(a.look!.y - a.y, a.look!.x - a.x)) * w;
+  };
+  const goal = (a: Anchor): Pose => {
+    if (mode === "overview") return flat ? flatOverview : overview;
+    const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt: flat ? FLAT_TILT : followTilt, heading: camHeading ?? a.heading };
+    const w = weightOf(a);
+    if (w <= 0) return pose;
+    return {
+      ...pose,
+      dist: followDist + (Math.max(followDist, momentDist) - followDist) * w,
+      tilt: followTilt + (MOMENT_TILT - followTilt) * w,
+      lift: MOMENT_LIFT_M * w,
+    };
+  };
   const clampFollow = (d: number) => Math.max(FOLLOW_MIN_M, Math.min(FOLLOW_MAX_M, d));
 
   return {
@@ -283,6 +315,9 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
       followDist = followTarget = clampFollow(dist);
       if (tilt !== undefined) followTilt = tilt;
     },
+    setFov(fovDeg) {
+      momentDist = MOMENT_REACH_M / Math.tan((fovDeg * DEG) / 2);
+    },
     zoom(factor) {
       if (mode === "follow" && !free) followTarget = clampFollow(followTarget * factor);
     },
@@ -295,7 +330,8 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
       if (free && last) return last;
       // First frame, reduced motion, or a long gap (tab was hidden): no catching up, be there.
       const snap = cut || camHeading === null || dt > 0.25;
-      camHeading = snap ? anchor.heading : turnToward(camHeading!, anchor.heading, dt);
+      const heading = headingFor(anchor);
+      camHeading = snap ? heading : turnToward(camHeading!, heading, dt);
       followDist = cut ? followTarget : followTarget * (followDist / followTarget) ** Math.exp(-ZOOM_STIFFNESS * dt);
       if (flight && dt > 0.25) flight = null;
       let pose = goal(anchor);
