@@ -5,7 +5,8 @@ An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pake
 ## Wer was macht
 - **Claude** (Claude Code): Lead. Plant, schreibt die Pakete in `docs/tasks/`, entscheidet Architektur und Design. Besitzt die Kernmodule in `src/lib/`, Supabase, RLS und Security sowie die schwierigen 3D-Teile. Reviewt jedes Paket, bevor es gemerged wird.
 - **Gemini** (Gemini 4 Hydrogen in Antigravity): Sichtprüfungen im Browser, Messungen, Skripte am Mac laufen lassen (OSM, Garmin LiveTrack). Ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich. Zusätzliche Regeln in `GEMINI.md`.
-- Gemini trifft keine Architektur- oder Designentscheidungen und hat höchstens ein Paket gleichzeitig.
+- **Codex** (OpenAI Codex): Tests und Prüfskripte, die Regeln aus der Roadmap festnageln (Datenschutz, Budget, Farben). Schreibt nur Testcode in `tests/` und `e2e/`, ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich.
+- Gemini und Codex treffen keine Architektur- oder Designentscheidungen und haben höchstens ein Paket gleichzeitig.
 - **Dima**: einziger, der Keys, Logins, das Supabase-Dashboard, GitLab, GitHub und Zahlungen anfasst.
 
 ## Wo du arbeitest
@@ -13,6 +14,7 @@ An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pake
 - Jeder Agent hat einen eigenen Ordner (Git-Worktree). Alle Ordner teilen dasselbe Repo, Commits in einem Ordner sind in den anderen sofort sichtbar.
   - Claude: `~/Desktop/Dev/Race Tracker` (Hauptordner)
   - Gemini: `~/Desktop/Dev/race-tracker-gemini`
+  - Codex: `~/Desktop/Dev/race-tracker-codex`
 - Dima legt deinen Ordner an. Den Branch für ein neues Paket legt Claude dort an, auf Basis von `phase-2` und nur, wenn der Ordner keine offenen Änderungen hat. Sonst arbeite nur in deinem Ordner, wechsle dort nicht den Branch und fass die anderen Ordner nicht an.
 - `Claude outputs/` und `brag-output/` im Hauptordner gehören nicht zum Projekt. Ignorieren.
 
@@ -97,4 +99,8 @@ Roadmap: <Phase und Schritt>
 - 033 Navigation, FAQ, Abschluss (Phase 1): claude, erledigt
 - 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, erledigt
 - 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, review
-- 036 Feinere Kacheln im Folgemodus (Phase 3, Budget): claude, review
+- 036 Feinere Kacheln im Folgemodus (Phase 3, Budget): claude, erledigt
+- 005 Datenschutz-Wächter (Phase 1 und 4): codex, offen, `docs/tasks/005-codex-datenschutz-waechter.md`
+- 044 Bundle-Wächter (Phase 2, Schritt 15): codex, offen, `docs/tasks/044-codex-bundle-waechter.md`
+- 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, offen, `docs/tasks/045-codex-szenen-budget.md`
+- 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, offen, `docs/tasks/046-codex-themenwechsel-3d.md`
