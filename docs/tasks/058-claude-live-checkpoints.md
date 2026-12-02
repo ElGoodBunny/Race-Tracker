@@ -1,6 +1,6 @@
 # 058 Checkpoints in der 3D-Ansicht, Startnummer im HUD aus Supabase
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/058-live-checkpoints-84072b
 Roadmap: Phase 2b (Live-Client), Nachtrag zu 048 und 054
 
@@ -45,5 +45,23 @@ Die Statuskarte bleibt, wie sie ist, und nimmt keine Telemetrie auf. Werte für 
 ## Rückfragen
 
 ## Ergebnis
+Umgesetzt:
+- `spots.ts`: Neu `raceInputs(race, checkpoints, plan, now)` gibt zurück, womit `raceEstimate` schätzt (Zustand, Checkpoints mit `seen_at ?? created_at`, Distanz). `raceEstimate` ruft es auf, Verhalten gleich
+- `source.ts`: `MixOptions.card` (optional, Typ `CardAnchors` = Eingaben der Karte plus `leadS`). Vor der ersten Messung ist der km in der Lücke `estimate()` der Karte zur Wandzeit `t0 + t + leadS`. In einer Lücke nach einer Messung zählt die Karte erst, sobald ihr letzter Anker neuer ist als die Messung, vorher läuft der km wie bisher aus der Messung weiter. Untergrenze bleibt der km am Lückenanfang. Ohne `card` ist alles wie vorher
+- `telemetry.ts`: `LiveSource.setCard(card, t)` baut die Quelle neu und blendet vom gezeigten km über (dieselbe Regel wie `setPoints`). Die ersten Telemetriepunkte springen nur noch, wenn keine Checkpoints da waren, sonst blenden sie über
+- `live-stage.ts`: `applyRace(row, checkpoints)` aus `watchRace`: berechnet `card` mit `LIVE_DELAY_S` als Vorlauf, ruft `setLive` (ein neuer Start baut die Quelle gleich mit der Karte), sonst bei Änderung `setCard`. Startnummer für Shirt und HUD-Zeile neu. `tracker.reset` nach den ersten Punkten nur noch beim Sprung, nach Checkpoints gibt es beim Überblenden Konfetti für Spots unterwegs. Neuer Hook `__live.race(row, checkpoints)` für dieselbe Funktion ohne Supabase
+- `bib.ts`: `hudWho(bib, block)` für die Zeile, Nummer und Block jeweils über `raceBib` (Datenbank gewinnt, sobald gesetzt). Ohne beide wird die Zeile ausgeblendet
+
+Geprüft:
+- Neu `tests/live-checkpoints.test.ts` (6 Fälle): Karte und 3D-Ansicht über den echten Weg der Seite (`raceEstimate(…, jetzt)` gegen `sampleAt(liveTime(jetzt))`) auf 50 m gleich, mit und ohne Checkpoints, `target_sec` aus der Datenbank (6600 s) statt Datei (12600 s). Neuer Checkpoint vor und hinter der Schätzung, Telemetrie nach Checkpoints, Ausfall mit späterem und ohne neueren Checkpoint: nie zurück, Grenze 10 m/s wie in `live-telemetry.test.ts`. `tests/bib.test.ts` um `hudWho` ergänzt
+- `npm run check`: 0 Fehler. `npm test`: 46 Dateien, 558 Tests grün. Bestehende Tests unverändert. `npm run e2e`: 20 bestanden
+- Sichtprüfung `/dev/live`, Barcelona, Start vor 60 min, Checkpoints (offiziell km 5 bei 25:00, Sichtung km 10,2), `target_sec` 4 h: HUD 12,1 km, Karte im selben Moment 12,12 km. Danach Telemetrie 400 m voraus: HUD 12,2 und blendet, kein Sprung. HUD-Zeile "Startnummer 2207, Block C" aus der Zeile. Screenshots in `docs/decisions/2026-12-02-live-checkpoints/`, hell und dunkel, Desktop und Handy
+
+Offen und Abweichungen:
+- Überblenden kann sich stapeln: Kommt ein Checkpoint, während `mixedSource` selbst noch vom geschätzten zum gemessenen km blendet, multiplizieren sich beide Regeln. Im Test (Telemetrie 400 m voraus, Sichtung kommt mitten in der Blende) lief der km für einige Sekunden mit 7,5 m/s, das 2,25-fache des Läufers. Nie zurück, aber über der 1,5-fach-Regel. Dasselbe kann es schon vor diesem Paket mit `setPoints` geben, deshalb gleiche Testgrenze wie dort (10 m/s). Strikt 1,5-fach bräuchte eine Blende, die die innere kennt
+- In `mixedSource` allein (ohne `createLiveSource`) springt der km, wenn ein Checkpoint mitten in einer echten Lücke aktiv wird. Auf der Seite kommt jeder Checkpoint über `setCard` und wird überblendet. Die Demo nutzt keine Checkpoints
+- Die Karte kennt keine Telemetrie. Nach einem Ausfall ohne neueren Checkpoint zeigen Karte und 3D-Ansicht also verschiedene km (siehe Annahmen)
+- Hook-Reihenfolge: `__live.race({actual_start, …}, checkpoints)` vor `__live.telemetry(start, rows)`. Andersherum startet die Quelle mit dem Plan und blendet danach zur Karte, wie bei einem neuen Checkpoint
+- Sichtprüfung im verborgenen Browser-Pane: Frames nur beim Screenshot, die 3D-Szene im hellen Screenshot ist der letzte dunkle Frame. Die HUD-Werte sind davon nicht betroffen
 
 ## Review
