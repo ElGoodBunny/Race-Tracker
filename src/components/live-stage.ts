@@ -15,6 +15,7 @@ import { watchRace } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { getSupabase } from "../lib/supabase";
 import { LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
+import { BIB_FONT, raceBib } from "../lib/view3d/bib";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
 
@@ -328,6 +329,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (detail.reply) say(detail.reply);
   }
 
+  /** Number on the shirt: race file, on the race page Supabase wins once set (054). Drawn only once Geist Mono is there. */
+  let bib = raceBib(race.bib);
+  let bibFont = false;
   const sceneData = unpackScene(packed, trees);
   const track = makeTrack(race.course, makeLocal(sceneData.origin));
   const mount = () => {
@@ -357,6 +361,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     });
     labels = createLabels(el("labels"), track, { name: "Dima", distanceKm: total });
     v?.add(labels);
+    if (bibFont) v?.setBib(bib);
     return v;
   };
   /**
@@ -386,6 +391,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     return false;
   }
   let view = first;
+  // The bib is drawn on a canvas, so the font has to be there first. Without it the system mono is better than nothing.
+  const showBib = () => {
+    bibFont = true;
+    view.setBib(bib);
+  };
+  document.fonts.load(BIB_FONT).then(showBib, showBib);
   // Dev server only, for checking taps and picking from the browser console (docs/tasks/034-claude-karte.md).
   if (import.meta.env.DEV) Object.assign(stage, { debug: { view: () => view, track } });
   el("hud").hidden = false;
@@ -408,6 +419,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       spots = s.spots.map(({ id, name, km }) => ({ id, name, km }));
       el("next-block").hidden = !spots.length;
       if (s.race) setLive(s.race.actual_start, s.race.finished_at);
+      bib = raceBib(race.bib, s.race?.bib);
+      if (bibFont) view.setBib(bib);
     });
     // Own channel for the rows of the watch, a row every few seconds (048).
     watchTelemetry(db, race.slug, (rows) => {

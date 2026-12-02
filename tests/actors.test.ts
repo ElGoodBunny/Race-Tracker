@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Group, InstancedMesh } from "three";
+import { Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
@@ -136,5 +136,77 @@ describe("createActors, drawing order (package 039)", () => {
     });
     expect(groups.length).toBeGreaterThan(3);
     for (const g of groups) expect(g.renderOrder).toBe(actors.object!.renderOrder);
+  });
+});
+
+describe("createActors, bib (package 054)", () => {
+  /** Textures drawn by the layer, with the text and colours it asked for. */
+  function maker() {
+    const made: { text: string; bg: string; ink: string; tex: Texture; freed: boolean }[] = [];
+    const make = (text: string, bg: string, ink: string) => {
+      const tex = new Texture();
+      const entry = { text, bg, ink, tex, freed: false };
+      tex.addEventListener("dispose", () => (entry.freed = true));
+      made.push(entry);
+      return tex;
+    };
+    return { made, make };
+  }
+  const bibMaps = (o: Object3D) => {
+    const out: (Texture | null)[] = [];
+    o.traverse((m) => {
+      if (m instanceof Mesh && m.name === "bib") out.push((m.material as MeshLambertMaterial).map);
+    });
+    return out;
+  };
+
+  it("has no bib on the shirt until the page sets a number", () => {
+    const { made, make } = maker();
+    const actors = createActors(track, make);
+    actors.setColors!(tokens, false);
+    expect(bibMaps(actors.object!)).toHaveLength(0);
+    actors.setBib(null);
+    expect(bibMaps(actors.object!)).toHaveLength(0);
+    expect(made).toHaveLength(0);
+  });
+
+  it("draws the number in the bib colours of the palette, on chest and back", () => {
+    const { made, make } = maker();
+    const actors = createActors(track, make);
+    actors.setColors!(tokens, false);
+    actors.setBib("14821");
+    const p = figurePalette(tokens, false);
+    expect(made.map(({ text, bg, ink }) => ({ text, bg, ink }))).toEqual([{ text: "14821", bg: p.bib, ink: p.bibInk }]);
+    expect(bibMaps(actors.object!)).toEqual([made[0].tex, made[0].tex]);
+  });
+
+  it("draws again when the number or the theme changes and frees the old texture", () => {
+    const { made, make } = maker();
+    const actors = createActors(track, make);
+    actors.setColors!(tokens, false);
+    actors.setBib("14821");
+    actors.setBib("14821");
+    expect(made).toHaveLength(1);
+    actors.setBib("2207");
+    expect(made.map((m) => [m.text, m.freed])).toEqual([["14821", true], ["2207", false]]);
+    actors.setColors!(tokens, true);
+    expect(made.map((m) => [m.text, m.freed])).toEqual([["14821", true], ["2207", true], ["2207", false]]);
+    expect(bibMaps(actors.object!)).toEqual([made[2].tex, made[2].tex]);
+    // Number removed in the settings: the bib goes away.
+    actors.setBib(null);
+    expect(made[2].freed).toBe(true);
+    expect(bibMaps(actors.object!)).toHaveLength(0);
+  });
+
+  it("frees the texture on dispose", () => {
+    const { made, make } = maker();
+    const actors = createActors(track, make);
+    actors.setBib("14821");
+    // Before setColors there is no palette yet: nothing is drawn, the number waits for the colours.
+    expect(made).toHaveLength(0);
+    actors.setColors!(tokens, false);
+    expect(made).toHaveLength(1);
+    actors.dispose();
+    expect(made[0].freed).toBe(true);
   });
 });

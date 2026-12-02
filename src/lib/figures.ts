@@ -115,7 +115,10 @@ export interface Runner {
   pulse(t: number, animate: boolean): void;
 }
 
-/** Comic runner as in the Munich video: big head, short dark hair, dark shirt with a light bib. bibTexture comes from the page (canvas), without it the bib stays blank. */
+/**
+ * Comic runner as in the Munich video: big head, short dark hair, dark shirt with a light bib. bibTexture is the number
+ * drawn on a canvas (view3d/bib.ts). Without it the shirt has no bib: a race without a number shows none (package 054).
+ */
 export function createRunner(p: FigurePalette, bibTexture?: Texture): Runner {
   const group = new Group();
   blobShadow(group, p.shadow, 8);
@@ -133,9 +136,11 @@ export function createRunner(p: FigurePalette, bibTexture?: Texture): Runner {
   part(body, new CylinderGeometry(4.2, 3.9, 3.6, 16), shirt, 0, 12, 0);
 
   // Bib on chest and back: a slice of a cylinder hugging the shirt.
-  const bibMat = new MeshLambertMaterial(bibTexture ? { map: bibTexture } : { color: p.bib });
-  for (const mid of [Math.PI / 2, (3 * Math.PI) / 2]) {
-    part(body, new CylinderGeometry(4.48, 4.48, 4, 10, 1, true, mid - 0.7, 1.4), bibMat, 0, 16.3, 0);
+  if (bibTexture) {
+    const bibMat = new MeshLambertMaterial({ map: bibTexture });
+    for (const mid of [Math.PI / 2, (3 * Math.PI) / 2]) {
+      part(body, new CylinderGeometry(4.48, 4.48, 4, 10, 1, true, mid - 0.7, 1.4), bibMat, 0, 16.3, 0).name = "bib";
+    }
   }
 
   const HEAD = 8;

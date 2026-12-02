@@ -2,8 +2,9 @@
 // A layer like the others: view.ts hands it the frame, it places the figures. It decides nothing about the race:
 // where the runner is and which spots are passed comes in with the frame.
 
-import { Group, Mesh, type Material, type Object3D } from "three";
+import { Group, Mesh, type Material, type Object3D, type Texture } from "three";
 import { createConfetti, createPin, createRunner, createSpectator, figurePalette, type Confetti, type FigurePalette, type Runner, type Spectator } from "../figures";
+import { bibTexture } from "./bib";
 import { pinOffset, type Mode } from "./camera";
 import type { Frame, Layer, SpotState } from "./layer";
 import { toThree, type Track } from "./world";
@@ -94,12 +95,21 @@ function disposeTree(o: Object3D) {
   });
 }
 
-export function createActors(track: Track): Layer {
+export interface Actors extends Layer {
+  /** Number on the runner's shirt, null for none. The page calls it once the font is loaded (package 054). */
+  setBib(text: string | null): void;
+}
+
+/** makeBib draws the number. The default needs a document, tests pass their own. */
+export function createActors(track: Track, makeBib: (text: string, bg: string, ink: string) => Texture = bibTexture): Actors {
   const group = new Group();
   group.renderOrder = ORDER;
   let flags: string[] = [];
   let palette: FigurePalette | null = null;
   let runner: Runner | null = null;
+  let bib: string | null = null;
+  /** Materials do not free their map, so the layer keeps the texture and frees it itself. */
+  let bibTex: Texture | null = null;
   /** Each burst keeps the km of the spot whose pin it came from. */
   let confetti: { c: Confetti; km: number | null; at: number }[] = [];
   let bursts = 0;
@@ -157,6 +167,21 @@ export function createActors(track: Track): Layer {
       fan.s.group.scale.setScalar(scale);
       if (f.animate) fan.s.cheer(f.now / 1000);
     }
+  }
+
+  /** Builds the runner from the palette and the bib, in place of the old one. Position and pose come with the next frame. */
+  function buildRunner() {
+    if (!palette) return;
+    if (runner) {
+      group.remove(runner.group);
+      disposeTree(runner.group);
+    }
+    bibTex?.dispose();
+    bibTex = bib ? makeBib(bib, palette.bib, palette.bibInk) : null;
+    runner = createRunner(palette, bibTex ?? undefined);
+    ordered(runner.group);
+    runner.group.visible = false;
+    group.add(runner.group);
   }
 
   function syncPins(spots: readonly SpotState[], figureScale: number, scale: number, animate: boolean, now: number) {
@@ -221,14 +246,7 @@ export function createActors(track: Track): Layer {
       // Figure colours sit in many small materials. Rebuilding the few figures is simpler than recolouring them.
       palette = figurePalette(tokens, dark);
       flags = palette.flags;
-      if (runner) {
-        group.remove(runner.group);
-        disposeTree(runner.group);
-      }
-      runner = createRunner(palette);
-      ordered(runner.group);
-      runner.group.visible = false;
-      group.add(runner.group);
+      buildRunner();
       for (const b of confetti) {
         group.remove(b.c.mesh);
         disposeTree(b.c.mesh);
@@ -238,9 +256,16 @@ export function createActors(track: Track): Layer {
       clearPins();
       clearFans();
     },
+    setBib(text) {
+      if (text === bib) return;
+      bib = text;
+      buildRunner();
+    },
     busy: () => confetti.some((b) => b.c.active() > 0),
     dispose() {
       disposeTree(group);
+      bibTex?.dispose();
+      bibTex = null;
     },
   };
 }

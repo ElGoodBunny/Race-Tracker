@@ -70,6 +70,8 @@ export interface View {
   readonly free: boolean;
   /** After a theme change. */
   setColors(): void;
+  /** Number on the runner's shirt, null for none. Call it once Geist Mono is loaded, the canvas draws with it (package 054). */
+  setBib(text: string | null): void;
   /** Closer (factor below 1) or further away. Following: the follow distance, smoothly. Otherwise the user gets the camera. */
   zoom(factor: number): void;
   /** 2D (looking down) or 3D. Takes the camera back when the user holds it. */
@@ -332,7 +334,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   add(createRibbon(track, o.course.km));
   add(createTrees(o.scene.trees));
   add(createLandmarks(o.scene.landmarks ?? []));
-  add(createActors(track));
+  const actors = createActors(track);
+  add(actors);
   setColors();
   ready = true;
 
@@ -402,6 +405,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       return rig.free;
     },
     setColors,
+    setBib(text) {
+      actors.setBib(text);
+      dirty = true;
+    },
     add,
     render: (now = performance.now()) => frame(now, true),
     stats: () => ({
