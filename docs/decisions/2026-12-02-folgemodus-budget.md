@@ -23,6 +23,7 @@ Neu ist ein Wächter: `e2e/follow-budget.e2e.ts` prüft auf `/barcelona-2027` be
 | Ganzes Replay alle 45 s, 286 Stellen | | 26.481 bis 89.642, keine über 120.000 |
 | Moment Sagrada Família, km 13,2 bis 14,03 alle 10 s, Desktop | | bis 92.661 (km 13,83), bis 84 Aufrufe |
 | Dasselbe, Handy 390 × 844 | | bis 65.021 (km 13,87), bis 62 Aufrufe |
+| Ganzes Replay alle 150 s, Handy 390 × 844, 86 Stellen | | bis 70.325 (km 33,37), bis 60 Aufrufe |
 | Übersicht | 382.055 | 387.387, 188 Aufrufe |
 
 Die Übersicht ist seit 035 um 5.332 Dreiecke gewachsen (Sagrada-Modell mit 6.224 Dreiecken statt 9 OSM-Gebäuden), bleibt unter 400.000.
