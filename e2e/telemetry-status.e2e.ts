@@ -1,5 +1,5 @@
 // Telemetry status in the settings (docs/tasks/060-claude-telemetrie-status.md), with rows from the dev hook,
-// since the e2e build has no Supabase project.
+// so it runs with or without a Supabase project in the build.
 import { expect, test } from "@playwright/test";
 
 // Sun 14.03.2027, 09:30:00 in Barcelona.

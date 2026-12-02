@@ -25,4 +25,6 @@ Paket 044 hatte 19,3 kB gemessen, weil ohne `.env` gebaut. Vite setzt `import.me
 ## Folgen
 - Neue Komponenten holen den Client nur über `loadSupabase()`, nie über einen eigenen `createClient`
 - Gast-Anmeldung, Pinnwand, Spots und Einstellungen sind etwa eine Leerlaufpause nach dem Laden bedienbar statt sofort. Die Formulare erscheinen erst dann, wie vorher nach der Sitzungsprüfung
+- `npm run e2e` braucht beim Build eine Supabase-URL. Ohne Schlüssel: `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 PUBLIC_SUPABASE_ANON_KEY=x npm run e2e`, die Größe ist dieselbe
+- Live-Daten warten auf das `load`-Event, also auf die langsamste Ressource der Seite. Im Moment blockiert nichts von Dritten (Turnstile lädt erst beim Bedarf). Kommt so etwas dazu, verschiebt es auch die Live-Daten
 - Der Magic-Link-Rücksprung liest den Token aus dem Hash, bevor supabase-js lädt (`settings.ts`)

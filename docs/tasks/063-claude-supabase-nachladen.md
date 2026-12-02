@@ -19,7 +19,6 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 - `src/lib/live/supabase.ts`, `src/lib/live/page.ts`
 - `src/components/*.ts`, Skripte in `src/pages/[race].astro`
 - `e2e/bundle.e2e.ts`, neue Tests
-- `e2e/telemetry-status.e2e.ts` (eine Zeile, siehe Abweichungen)
 - `docs/decisions/2026-12-02-bundle-supabase.md`, diese Datei
 
 ## Prüfpunkt
@@ -35,6 +34,8 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 ## Rückfragen
 - `src/lib/supabase.ts` stand nicht im Auftrag (dort `src/lib/live/supabase.ts`). Der statische Import sitzt aber in `src/lib/supabase.ts`, deshalb dort umgebaut. Bitte im Review bestätigen
 - Der Symlink auf `.env` wurde in dieser Session nicht erlaubt. Gemessen wurde mit Platzhaltern (`PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 PUBLIC_SUPABASE_ANON_KEY=x`). Für die Bundle-Größe ist das gleichwertig, die Baseline damit traf die 75,9 kB des Leads (75,8). Lauf mit echter `.env` und Sichtprüfung mit echten Daten stehen noch aus
+- `e2e/telemetry-status.e2e.ts` stand nicht im Auftrag. Eine Zeile geändert (siehe Abweichungen), bitte bestätigen
+- `npm run e2e` braucht jetzt eine Supabase-URL beim Build. Ohne Schlüssel reichen die Platzhalter oben. Alternative für den Lead: Platzhalter als Vorgabe in `playwright.config.ts` (nicht meine Datei). `.gitlab-ci.yml` führt kein e2e aus, dort bricht nichts
 
 ## Ergebnis
 **Umbau**
@@ -54,7 +55,7 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 |---|---|---|
 | Laden | 75,8 kB (rot) | 22,4 kB |
 | Supabase | im Laden enthalten | 55,4 kB, Abruf etwa 100 ms nach `load` |
-| nach 3D | 248,6 kB laut Lead, alles zusammen | 195,1 kB ohne Supabase |
+| nach 3D | 248,6 kB laut Lead (nicht selbst gemessen, der Test brach vorher ab), alles zusammen | 195,1 kB ohne Supabase, mit Supabase 250,5 kB |
 
 **Gegenproben**
 - Statischer Import (`import * as supabaseJs from "@supabase/supabase-js"` in `src/lib/supabase.ts`): rot, "barcelona-2027: Supabase wurde vor dem load-Event geladen, also statisch importiert", Liste `[".../_astro/supabase.DyIhpal8.js"]`, ebenso hamburg-2026. Danach zurückgesetzt
@@ -64,7 +65,7 @@ Roadmap: Phase 2, Schritt 15 (Bundle unter 250 kB gzip)
 - Sichtprüfung `/barcelona-2027` per Playwright, Handy und Desktop, hell und dunkel: Pinnwand, Spots, Status rendern wie vorher. Layout-Verschiebung Desktop 0,0004. Handy 0,037, aber identisch auf phase-2 (0,037): eine Verschiebung im Hero bei etwa 90 ms, vor Supabase, nicht aus diesem Paket
 
 **Abweichungen**
-- `e2e/telemetry-status.e2e.ts`: wartet vor dem Hook auf `networkidle`. Vorher lief die Sitzungsprüfung der Einstellungen vor dem Hook, jetzt danach und versteckte `#signed-in` wieder. 3 Läufe mit, 1 ohne env grün
+- `e2e/telemetry-status.e2e.ts`: wartet vor dem Hook auf `networkidle`. Vorher lief die Sitzungsprüfung der Einstellungen vor dem Hook, jetzt danach und versteckte `#signed-in` wieder. 3 Läufe mit, 1 ohne env grün. Restrisiko: `networkidle` ist nur ein Stellvertreter für "Sitzungsprüfung gelaufen". Eine sichere DOM-Spur gibt es nur mit Backend (`#login-form` verliert `hidden`), der Test läuft aber auch ohne
 - Gast, Pinnwand, Spots und Einstellungen sind eine Leerlaufpause nach `load` bedienbar statt sofort
 
 **Offen**
