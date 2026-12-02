@@ -1,6 +1,6 @@
 # 044 Bundle-Wächter für die Rennseite
 Besitzer: codex
-Status: offen
+Status: in Arbeit
 Branch: codex/044-bundle-waechter (von `phase-2`)
 Roadmap: Phase 2, Schritt 15 ("Bundle unter 250 kB gzip aus dem Build")
 
