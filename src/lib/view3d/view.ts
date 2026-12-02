@@ -13,7 +13,7 @@ import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
 import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
-import { createCity, createRibbon, CITY_TOKENS, type CityColors } from "./scene";
+import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
 import { lookAt, marksOf } from "./moment";
 import { createTrees } from "./trees";
@@ -21,7 +21,7 @@ import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
 export const VIEW_TOKENS = [
-  ...CITY_TOKENS, "landmark", "tree", "trunk", "route", "route-ink", "route-todo", "ink", "pressed-ink", "muted", "toast", "signal",
+  ...CITY_TOKENS, "landmark", "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
   ...[1, 2, 3, 4, 5, 6].map((i) => `flag-${i}`),
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
@@ -36,7 +36,8 @@ const DOLLY_S = 0.5;
 
 export interface ViewOptions {
   scene: SceneData;
-  course: Pick<CourseData, "route" | "km">;
+  /** seaKm: stretches at the sea, drawn as rails beside the band (Paket 053). */
+  course: Pick<CourseData, "route" | "km"> & { seaKm?: readonly (readonly [number, number])[] };
   /** Current design tokens and theme. Called at the start and on setColors(). */
   tokens(): Tokens;
   dark(): boolean;
@@ -330,6 +331,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
 
   let ready = false;
   add(createRibbon(track, o.course.km));
+  add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createTrees(o.scene.trees));
   add(createLandmarks(o.scene.landmarks ?? []));
   add(createActors(track));

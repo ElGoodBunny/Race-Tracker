@@ -12,6 +12,8 @@
   --head-from:#000000; --head-to:#666666;
   --water:#C6DCE8; --water-line:#9FBFD1; --park:#D3E5D4; --land:#FAFAF9;
   --route:#0A5CA8; --route-ink:#FFFFFF; --route-todo:#B4C8D6; --signal:#E2501B; --signal-ink:#FFFFFF;
+  /* stretches at the sea: rails beside the route band, 3D and 2D (Paket 053) */
+  --sea:#14708F;
   --good:#1D7F55; --warn:#A86A12; --bad:#C22F2F;
   --shadow:0 1px 2px rgba(17,17,17,.04),0 12px 32px rgba(17,17,17,.06);
   --flag-1:#E2501B; --flag-2:#E9B517; --flag-3:#1F6FC0; --flag-4:#1D7F55; --flag-5:#8A3FB8; --flag-6:#C2185B;
@@ -33,6 +35,7 @@
   --head-from:#FFFFFF; --head-to:#9B9B9B;
   --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1F1F1F;
   --route:#4DA3EE; --route-ink:#131209; --route-todo:#2E3E4A; --signal:#FF6A33; --signal-ink:#131209;
+  --sea:#4FC1D6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
   --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
@@ -48,6 +51,7 @@
   --head-from:#FFFFFF; --head-to:#9B9B9B;
   --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1F1F1F;
   --route:#4DA3EE; --route-ink:#131209; --route-todo:#2E3E4A; --signal:#FF6A33; --signal-ink:#131209;
+  --sea:#4FC1D6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
   --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;

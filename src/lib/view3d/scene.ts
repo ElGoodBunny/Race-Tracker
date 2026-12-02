@@ -7,8 +7,11 @@ import {
 } from "three";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
-import { areaMesh, cellMesh, groupTiles, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, type Mesh as MeshData } from "./geometry";
-import type { Layer } from "./layer";
+import {
+  areaMesh, cellMesh, groupTiles, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches,
+  type Mesh as MeshData,
+} from "./geometry";
+import type { Frame, Layer } from "./layer";
 import type { Track } from "./world";
 
 export const CITY_TOKENS = ["bg", "ground", "park", "water", "building"] as const;
@@ -146,6 +149,11 @@ const FLOW_M_PER_S = 14;
 /** From this camera distance on the band is drawn over the buildings. Close up it lies on the ground between them. */
 const RIBBON_ON_TOP_M = 1500;
 
+/** Band width in metres for this frame: 10 m on the ground, at least RIBBON_MIN_PX on screen. */
+function ribbonWidth(f: Frame): number {
+  return Math.max(RIBBON_M, metresForPixels(RIBBON_MIN_PX, f.pose.dist, f.height));
+}
+
 /** How far the arrows on the part still to run lean from the band colour towards the arrow colour. */
 const TODO_ARROW_MIX = 0.35;
 
@@ -237,7 +245,7 @@ export function createRibbon(track: Track, km: readonly number[]): Layer {
     object: group,
     frame(f) {
       // Far away a 10 m band would be a hairline, so it keeps a least width on screen.
-      const w = Math.max(RIBBON_M, metresForPixels(RIBBON_MIN_PX, f.pose.dist, f.height));
+      const w = ribbonWidth(f);
       if (Math.abs(w - width) > 0.04 * width) {
         width = w;
         ribbonPositions(sections, width, position.array as Float32Array);
@@ -281,6 +289,60 @@ export function createRibbon(track: Track, km: readonly number[]): Layer {
         m.map?.dispose();
         m.dispose();
       }
+    },
+  };
+}
+
+/* ---------- stretches at the sea (Paket 053) ---------- */
+
+/** Gap between band and rail and width of a rail, as a share of the band width and as a least size on screen. */
+const RAIL_GAP = 0.3;
+const RAIL_GAP_MIN_PX = 2;
+const RAIL_W = 0.35;
+const RAIL_MIN_PX = 2.5;
+
+/**
+ * The stretches at the sea (seaKm of the race) as two thin rails in --sea on both sides of the band, with ground between.
+ * They mark the place by form, so the band keeps its two colours for run and still to run. Like the band they keep a
+ * least width on screen and go over the houses from far away. Without seaKm the layer has no geometry.
+ */
+export function createSeaRails(track: Track, km: readonly number[], seaKm: readonly (readonly [number, number])[]): Layer {
+  const stretches = seaStretches(ribbonSections(track.xy, km), seaKm);
+  const geometry = new BufferGeometry();
+  const position = new BufferAttribute(new Float32Array(stretches.reduce((a, s) => a + s.length, 0) * 12), 3).setUsage(DynamicDrawUsage);
+  geometry.setAttribute("position", position);
+  geometry.setIndex(new BufferAttribute(railIndices(stretches), 1));
+  const material = new MeshBasicMaterial({ depthWrite: false });
+  const mesh = new Mesh(geometry, material);
+  mesh.renderOrder = 2.4;
+  mesh.visible = stretches.length > 0;
+  let width = -1;
+  let onTop = false;
+
+  return {
+    object: mesh,
+    frame(f) {
+      if (!mesh.visible) return;
+      const w = ribbonWidth(f);
+      if (Math.abs(w - width) > 0.04 * width) {
+        width = w;
+        const inner = w / 2 + Math.max(RAIL_GAP * w, metresForPixels(RAIL_GAP_MIN_PX, f.pose.dist, f.height));
+        railPositions(stretches, inner, inner + Math.max(RAIL_W * w, metresForPixels(RAIL_MIN_PX, f.pose.dist, f.height)), position.array as Float32Array);
+        position.needsUpdate = true;
+        geometry.computeBoundingSphere();
+      }
+      if (f.pose.dist > RIBBON_ON_TOP_M !== onTop) {
+        onTop = !onTop;
+        material.depthTest = !onTop;
+        mesh.renderOrder = onTop ? 4.4 : 2.4;
+      }
+    },
+    setColors(t) {
+      material.color.set(t["sea"]);
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
     },
   };
 }
