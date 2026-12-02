@@ -1,6 +1,6 @@
 # 039 Läufer in der Übersicht: 40 px und vor dem Streckenband
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/039-laeufer (auf `claude/038-spots`)
 Roadmap: Phase 2, Schritt 9 (Läufer)
 

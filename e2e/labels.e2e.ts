@@ -9,6 +9,8 @@ import { expect, test, type Page } from "@playwright/test";
 /** Runner height in figure units (FIGURE_UNITS in src/lib/view3d/camera.ts) and the gap above it (LABEL_GAP_PX). */
 const RUNNER_UNITS = 38;
 const GAP_PX = 8;
+/** Least space to the left and right edge (EDGE_PX, package 041): there the label slides sideways into the view. */
+const EDGE_PX = 8;
 /**
  * Pins stand to the right of the course, as far out as the runner body (8.4 units at the runner scale) plus the pin
  * radius (11 units at the pin scale), see pinOffset in camera.ts. They are 41 units tall (pinProfile in figures.ts).
@@ -29,14 +31,20 @@ interface Probe {
 
 async function installProbe(page: Page) {
   await page.evaluate(
-    ([units, gap, runnerSide, pinRadius, pinUnits]) => {
+    ([units, gap, runnerSide, pinRadius, pinUnits, edge]) => {
       const w = window as any;
       const canvas = document.getElementById("view")!;
       const p = { on: false, frames: 0, runnerFrames: 0, spotFrames: 0, maxDev: 0, overlaps: 0, multi: 0, maxShown: 0 };
-      /** Distance between the bottom centre of a label (plus the gap) and its anchor, relative to the canvas. */
+      /**
+       * Distance between the bottom centre of a label (plus the gap) and its anchor, relative to the canvas. Near the
+       * left or right edge the expected centre is pushed inside, like keepInside in labels.ts.
+       */
       const dev = (e: HTMLElement, at: [number, number], c: DOMRect) => {
         const r = e.getBoundingClientRect();
-        return Math.hypot(r.left + r.width / 2 - c.left - at[0], r.bottom + gap - c.top - at[1]);
+        const lo = r.width / 2 + edge;
+        const hi = c.width - r.width / 2 - edge;
+        const x = at[0] < 0 || at[0] > c.width ? at[0] : lo > hi ? c.width / 2 : Math.min(hi, Math.max(lo, at[0]));
+        return Math.hypot(r.left + r.width / 2 - c.left - x, r.bottom + gap - c.top - at[1]);
       };
       w.__probe = p;
       w.__live.view.add({
@@ -77,7 +85,7 @@ async function installProbe(page: Page) {
         dispose() {},
       });
     },
-    [RUNNER_UNITS, GAP_PX, RUNNER_SIDE_UNITS, PIN_RADIUS_UNITS, PIN_UNITS],
+    [RUNNER_UNITS, GAP_PX, RUNNER_SIDE_UNITS, PIN_RADIUS_UNITS, PIN_UNITS, EDGE_PX],
   );
 }
 

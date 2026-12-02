@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_GAP_PX, kmMarks, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
+import { EDGE_PX, LABEL_GAP_PX, keepInside, kmMarks, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
 
 // A label of 100 × 20 px whose anchor (bottom centre, LABEL_GAP_PX below the box) is at x, y.
 const box = (id: string, x: number, y: number, priority: number, w = 100, h = 20): LabelBox => ({ id, x, y, w, h, priority });
@@ -69,6 +69,26 @@ describe("kmMarks (package 040)", () => {
     expect(kmMarks(20.9, 21.0975)).toEqual([21]);
     expect(kmMarks(21.0975, 21.0975)).toEqual([21]);
     expect(kmMarks(9.8, 10)).toEqual([]);
+  });
+});
+
+describe("keepInside (package 041)", () => {
+  it("leaves a label in the middle where it is", () => {
+    expect(keepInside(200, 100, 400)).toBe(200);
+  });
+
+  it("pushes a label that would stick out at the left or right edge back into the view", () => {
+    expect(keepInside(20, 100, 400)).toBe(50 + EDGE_PX);
+    expect(keepInside(390, 100, 400)).toBe(400 - 50 - EDGE_PX);
+  });
+
+  it("leaves labels whose anchor is outside the view alone, placeLabels hides them", () => {
+    expect(keepInside(-5, 100, 400)).toBe(-5);
+    expect(keepInside(405, 100, 400)).toBe(405);
+  });
+
+  it("centres a label wider than the view", () => {
+    expect(keepInside(30, 500, 400)).toBe(200);
   });
 });
 

@@ -1,6 +1,6 @@
 # 040 km-Marken im Folgemodus
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/040-km-marken (von `phase-2`)
 Roadmap: Phase 2, Schritt 10 (Labels), offener Punkt "km-Marken (gehört zu Schritt 7)"
 

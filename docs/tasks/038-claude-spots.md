@@ -1,6 +1,6 @@
 # 038 Spots fertig: Zuschauer, mehrere Konfetti, Name beim Antippen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/038-spots (von `phase-2`)
 Roadmap: Phase 2, Schritt 11 (Spots) und der offene Punkt "Spot-Namen in der Übersicht beim Antippen" unter Schritt 10
 

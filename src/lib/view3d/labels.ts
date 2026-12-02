@@ -46,6 +46,21 @@ export function placeLabels(boxes: readonly LabelBox[], width: number, height: n
   return shown;
 }
 
+/** Least space between a label and the left or right edge of the view, in CSS pixels (docs/tasks/041-claude-label-rand.md). */
+export const EDGE_PX = 8;
+
+/**
+ * Centre x of a label of width w over an anchor at x, pushed sideways so the label stays inside a view of the given
+ * width. Anchors outside the view stay as they are, placeLabels leaves those labels out. A label wider than the view
+ * is centred.
+ */
+export function keepInside(x: number, w: number, width: number): number {
+  if (x < 0 || x > width) return x;
+  const lo = w / 2 + EDGE_PX;
+  const hi = width - w / 2 - EDGE_PX;
+  return lo > hi ? width / 2 : Math.min(hi, Math.max(lo, x));
+}
+
 /** A tap at most this many CSS pixels from a pin's balloon hits the pin (docs/tasks/038-claude-spots.md). */
 export const PIN_TAP_PX = 24;
 /** How long a tapped spot name stays in the overview. */
@@ -205,6 +220,15 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         if (!at) continue;
         anchors.set(id, at);
         boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: -2e6 - Math.abs(k - km) });
+      }
+
+      // Near the left or right edge the label slides into the view instead of being cut off. It stays over its anchor
+      // in height, so it still moves with the figure in the same frame.
+      for (const b of boxes) {
+        const x = keepInside(b.x, b.w, f.width);
+        if (x === b.x) continue;
+        b.x = x;
+        anchors.set(b.id, [x, b.y]);
       }
 
       const shown = placeLabels(boxes, f.width, f.height, MAX_LABELS[f.mode]);
