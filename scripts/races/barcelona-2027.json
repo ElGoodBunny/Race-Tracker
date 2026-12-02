@@ -14,6 +14,7 @@
   "targetSec": 13500
  },
  "source": "Strava-Route von RPM SPORTS auf OpenStreetMap-Daten (ODbL), deckungsgleich mit der Strecke 2025, vor dem Rennen mit der offiziellen Strecke 2027 abgleichen",
+ "waterKm": [5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30.8, 32.5, 35, 37.5, 40],
  "seaKm": [[23.38, 24.75], [26.93, 30.1], [38.57, 39.12]],
  "features": { "landmark3d": { "sagrada-familia": [41.40363, 2.17436] } },
  "landmarks": [
