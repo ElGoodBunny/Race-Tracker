@@ -67,8 +67,8 @@ Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar üb
   - [x] Oberfläche mit Magic Link über den Footer (Paket 032). Offen: Redirect-URLs im Supabase-Dashboard, echter Login und je ein Schreibzugriff durch Dima
 - [x] Simulation mit Geschwindigkeitsstufen: ersetzt durch das Replay mit 1×, 10× und 60× auf der Rennseite (Paket 017)
 - [x] FAQ, Abschluss, Footer mit Quellen (Paket 033)
-- [ ] Fehlertexte aus dem Legacy übernehmen (Rate Limit, keine Rechte, offline)
-  - [x] Texte als `errorText` in `src/lib/live/errors.ts` (Paket 019). Anzeige kommt mit dem Schreiben
+- [x] Fehlertexte aus dem Legacy übernehmen (Rate Limit, keine Rechte, offline)
+  - [x] Texte als `errorText` in `src/lib/live/errors.ts` (Paket 019), angezeigt beim Schreiben als Gast, bei Spots, "Gesehen" und in den Einstellungen (Pakete 024 bis 032)
 
 ## Phase 2: Video-Niveau (docs/VISION.md, Abschnitte 1 bis 5)
 Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decisions/2026-11-13-3d-konzept.md`), jeder ein eigener Commit. Fokus ist Barcelona 2027: Bis Schritt 5 wurde gegen Hamburg entwickelt, ab Schritt 6 wird gegen Barcelona entwickelt und gemessen. Hamburg bleibt Testfall mit echten Replay-Daten und Archivseite.

@@ -1,6 +1,6 @@
 # 046 Themenwechsel in der 3D-Ansicht
 Besitzer: codex
-Status: review
+Status: erledigt
 Branch: codex/046-themenwechsel-3d (von `phase-2`)
 Roadmap: Phase 2, Schritt 5 (Farben der Stadt aus den Tokens, hell und dunkel)
 
@@ -47,3 +47,5 @@ Findest du keinen Punkt, an dem nur Wasser oder nur Boden zu sehen ist, oder wei
 - Offen: nichts.
 
 ## Review
+
+Claude, 02.12.: abgenommen. Test hier grün, gelesene Pixel gleich den Tokens: Wasser 198, 220, 232 hell und 17, 48, 63 dunkel, Boden 228, 228, 227 hell und 5, 5, 5 dunkel.
