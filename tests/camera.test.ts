@@ -105,8 +105,13 @@ describe("figure size", () => {
     // A standing figure seen from above at tilt is foreshortened by cos(tilt).
     const onScreen = (tilt: number) => (38 * figureScale(9000, 600, tilt) * Math.cos(tilt)) / metresForPixels(1, 9000, 600);
     expect(onScreen(OVERVIEW_TILT)).toBeCloseTo(40, 6);
-    // Looking straight down the height says nothing: the runner stays as large as in the overview, not endless.
-    expect(figureScale(9000, 600, FLAT_TILT)).toBeCloseTo(figureScale(9000, 600, OVERVIEW_TILT), 9);
+    // Looking down in the 2D view only the head shows, the height says nothing. The runner is back at its plain size
+    // there, so it does not cover the pins next to it, and shrinks steadily on the way from the overview.
+    const plain = figureScale(9000, 600);
+    expect(figureScale(9000, 600, FLAT_TILT)).toBeCloseTo(plain, 9);
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((f) => figureScale(9000, 600, OVERVIEW_TILT + f * (FLAT_TILT - OVERVIEW_TILT)));
+    expect(steps[0]).toBeCloseTo(figureScale(9000, 600, OVERVIEW_TILT), 9);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]);
     expect(figureScale(FOLLOW_DIST_M, 600, FOLLOW_TILT)).toBe(FIGURE_SCALE);
   });
 

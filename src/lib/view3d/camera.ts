@@ -166,10 +166,12 @@ export function metresForPixels(px: number, dist: number, viewportH: number, fov
 /**
  * Scale of the runner: 0.55 in the follow mode, growing with the distance so the runner stays at least 40 px tall on
  * screen. Seen from above at tilt a standing figure is foreshortened by cos(tilt) (package 039: 26 instead of 40 px in
- * the overview). Steeper than the overview it stays at the overview size, looking straight down would make it endless.
+ * the overview). Steeper than the overview the factor fades back to 1 at FLAT_TILT: looking down in the 2D view only
+ * the head shows, and a larger runner would cover the pins next to it.
  */
 export function figureScale(dist: number, viewportH: number, tilt = 0, fovDeg = FOV_DEG): number {
-  const foreshortened = Math.cos(Math.min(tilt, OVERVIEW_TILT));
+  const toFlat = Math.min(1, Math.max(0, (tilt - OVERVIEW_TILT) / (FLAT_TILT - OVERVIEW_TILT)));
+  const foreshortened = Math.cos(Math.min(tilt, OVERVIEW_TILT)) * (1 - toFlat) + toFlat;
   return Math.max(FIGURE_SCALE, metresForPixels(FIGURE_MIN_PX, dist, viewportH, fovDeg) / foreshortened / FIGURE_UNITS);
 }
 

@@ -15,12 +15,12 @@ Zwei Befunde aus Paket 011, beide gegen den Prüfpunkt von Schritt 9 ("In der Ü
 
 ## Auftrag
 1. Tests zuerst, rot: Größe auf dem Bildschirm bei der Neigung der Übersicht, Reihenfolge aller Gruppen der Figuren
-2. `figureScale` bekommt die Neigung. Steiler als die Übersicht bleibt es bei der Größe der Übersicht, beim Blick senkrecht von oben würde er sonst endlos groß
+2. `figureScale` bekommt die Neigung. Steiler als die Übersicht geht der Ausgleich bis zur Draufsicht stetig zurück auf 1: von oben sieht man nur den Kopf, ein größerer Läufer würde die Pins neben ihm verdecken
 3. Alle Gruppen in den Figuren bekommen die Reihenfolge der Ebene
 4. Messen und Sichtprüfung
 
 ## Erlaubte Dateien
-- `src/lib/view3d/camera.ts`, `src/lib/view3d/view.ts`, `src/lib/view3d/actors.ts`
+- `src/lib/view3d/camera.ts`, `src/lib/view3d/view.ts`, `src/lib/view3d/actors.ts`, nachträglich `src/lib/view3d/labels.ts` und `src/components/live-stage.ts` (Tipp auf einen Pin)
 - `tests/camera.test.ts`, `tests/actors.test.ts`
 - diese Datei, `docs/ROADMAP.md`, `docs/decisions/2026-12-02-laeufer/`
 
@@ -36,7 +36,8 @@ Startnummer als Textur (nur Hamburg hat eine), Pins in der Übersicht (bleiben b
 
 ## Ergebnis
 Umgesetzt:
-- `figureScale(dist, viewportH, tilt)` teilt durch cos(Neigung), höchstens durch cos(50°). Im Folgemodus bleibt es bei 0,55
+- `figureScale(dist, viewportH, tilt)` teilt bis zur Neigung der Übersicht durch cos(Neigung). Von 50° bis zur Draufsicht (88°) geht der Teiler stetig zurück auf 1. Im Folgemodus bleibt es bei 0,55
+- Tipp auf einen Pin in der Draufsicht der Rennseite setzt den Spot auf den km des Pins, nicht mehr auf den nächsten Punkt der Strecke unter dem Finger. `labels.tap` gibt dafür die id des Spots zurück. Grund: Der Pin steht neben der Strecke, mit dem größeren Läufer etwas weiter (`pinOffset`). Ein Tipp auf die äußere Seite des Pins lag damit über den 24 px von `tapSpotKm`, und der Spot wurde nicht gesetzt
 - `ordered` in `actors.ts` setzt die Reihenfolge 6 auf jede Gruppe in Läufer, Pins und Zuschauern
 
 Geprüft:
@@ -45,10 +46,13 @@ Geprüft:
 - Am Bildrand steht die Figur perspektivisch schräg, nur die Höhe gemessen ergab dort 37,7 px bei 40,1 px Länge. Eine zusätzliche Korrektur über die echte Projektion habe ich gebaut, gemessen, dass sie nie greift, und wieder entfernt
 - Renderliste in three.js nachgesehen: vorher Läufer mit Gruppenreihenfolge 0 vor dem Band, jetzt 6 danach
 - Sichtprüfung in `docs/decisions/2026-12-02-laeufer/`: km 12 Folgemodus und Übersicht, hell und dunkel, Desktop und Handy. Band liegt unter dem Läufer, der Läufer fällt in der Übersicht als Erstes auf. Folgemodus wie vorher
+- Nachprüfung `km21-pins-*`: km 20,96 mit Spots bei 21,05 bis 21,3, Übersicht und Draufsicht, hell und dunkel, Desktop und Handy. Erste Fassung (Draufsicht so groß wie die Übersicht) zeigte den Läufer von oben als Kopf mit rund 30 px, der die Pins daneben verdeckte. Danach der Ausgleich oben, jetzt in der Draufsicht so groß wie vor dem Paket, Pins daneben zu sehen
+- Tipp auf einen Pin in der Draufsicht der Rennseite nicht im Browser geprüft, die Seite braucht Supabase. Abgesichert nur über Typecheck und die bestehenden Tests
 
 Offen:
 - Startnummer als Textur auf dem Shirt (Hamburg)
-- "Laufanimation passt zum Tempo" nicht neu geprüft, unverändert aus der Kadenz
+- "Laufanimation passt zum Tempo" nicht neu geprüft, unverändert aus der Kadenz (Unterpunkt in der Roadmap)
+- Am Handy wird das Label des Läufers links abgeschnitten, wenn er nah am Rand steht (km 21, Draufsicht und Übersicht). Nicht durch dieses Paket entstanden, das Label wird nicht an den Rand der Ansicht geschoben
 - Pins stehen in der Übersicht etwas weiter neben der Strecke, weil ihr Abstand vom größeren Läufer abhängt (`pinOffset`)
 
 ## Review

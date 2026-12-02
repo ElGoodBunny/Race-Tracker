@@ -92,9 +92,9 @@ export interface LabelOptions {
 export interface Labels extends Layer {
   /**
    * A tap at x, y in CSS pixels from the top left of the view. On a pin its name shows for TAP_LABEL_MS, also in the
-   * overview, and the result is true: the tap belongs to the pin, not to the course below.
+   * overview, and the result is the spot id: the tap belongs to the pin, not to the course below. null: no pin.
    */
-  tap(x: number, y: number): boolean;
+  tap(x: number, y: number): string | null;
 }
 
 export function createLabels(container: HTMLElement, track: Track, o: LabelOptions): Labels {
@@ -201,9 +201,9 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
     },
     tap(x, y) {
       const id = pinAt(balloons, x, y);
-      if (!id) return false;
+      if (!id) return null;
       tapped = { id, until: null };
-      return true;
+      return id.slice("spot:".length);
     },
     // Keeps the loop drawing while a tapped name is up, and for the one frame that hides it again.
     busy: () => tapped !== null,

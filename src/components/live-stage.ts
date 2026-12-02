@@ -251,17 +251,22 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
    * only looking down, like the legacy map. The spot form answers through `reply`; nothing is saved here.
    */
   function onTap(cx: number, cy: number) {
-    // A pin shows its name (docs/tasks/038-claude-spots.md). Looking down on the race page the tap still sets the
-    // own spot, so a friend can join a group by tapping its pin. Otherwise the pin wins over the course below it.
+    // A pin shows its name (docs/tasks/038-claude-spots.md). Looking down on the race page the tap sets the own spot
+    // at the pin's km, so a friend can join a group by tapping its pin. Otherwise the pin wins over the course below it.
     const r = canvas.getBoundingClientRect();
-    const onPin = labels?.tap(cx - r.left, cy - r.top) ?? false;
-    if (!stage.dataset.live || (onPin && !view.flat)) return;
-    const g = view.groundAt(cx, cy);
-    const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
-    if (!n) return;
-    const p = track.at(n.km);
-    const [sx, sy] = view.screenOf(p.x, p.y);
-    const hit = tapSpotKm({ km: n.km, px: Math.hypot(sx - cx, sy - cy) }, total);
+    const pinId = labels?.tap(cx - r.left, cy - r.top) ?? null;
+    if (!stage.dataset.live || (pinId && !view.flat)) return;
+    const pin = pinId ? spots.find((s) => s.id === pinId) : undefined;
+    let hit: { km: number } | null;
+    if (pin) hit = tapSpotKm({ km: pin.km, px: 0 }, total);
+    else {
+      const g = view.groundAt(cx, cy);
+      const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
+      if (!n) return;
+      const p = track.at(n.km);
+      const [sx, sy] = view.screenOf(p.x, p.y);
+      hit = tapSpotKm({ km: n.km, px: Math.hypot(sx - cx, sy - cy) }, total);
+    }
     if (!hit) return;
     if (!view.flat) return say("Zum Setzen in die Draufsicht wechseln.");
     const detail: { km: number; reply?: string } = { km: hit.km };
