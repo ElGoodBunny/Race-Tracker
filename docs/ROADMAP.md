@@ -138,6 +138,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 ## Phase 4: Live gehen
 - [x] Hosting festlegen und `site` in `astro.config.mjs` setzen: Cloudflare Worker `race-tracker` mit statischen Assets (`wrangler.jsonc`), Production aus `main`, andere Branches als Preview unter `<branch>-race-tracker.dmitrij-helmer.workers.dev`
 - [ ] Eigene Domain
+- [x] Revision vor der Beta: Sicherheit, Logik am Renntag, Texte. Spots nur noch Name und km änderbar, Live-Daten laden auch bei hängendem `load`-Event und nach Netzfehlern, kein Demo-Sprung im Ziel (`docs/decisions/2026-12-02-revision.md`)
 - [x] CI: check, test, build, Audit, Secret- und SAST-Scan in `.gitlab-ci.yml` (GitLab statt GitHub Actions)
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen

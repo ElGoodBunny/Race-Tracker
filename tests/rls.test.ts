@@ -231,6 +231,16 @@ describe("spot limit", () => {
     expect(await as("authenticated", GUEST, "insert into public.spots(race_slug, name, km) values ('berlin-2027', 'Anderes Rennen', 7)")).toBe("ok");
     for (const km of [1, 2, 3, 4]) expect(await as("authenticated", ADMIN, `insert into public.spots(race_slug, name, km) values ('hamburg-2026', 'Admin ${km}', ${km})`)).toBe("ok");
   });
+
+  it("lets the owner change name and km only, so moving or backdating cannot get around the limits", async () => {
+    const own = "where name = 'Spot 5' and race_slug = 'hamburg-2026'";
+    expect(await as("authenticated", GUEST, `update public.spots set race_slug = 'berlin-2027' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_at = '2000-01-01' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_by = '${OTHER}' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set name = 'Spot fünf', km = 5.5 ${own}`)).toBe("ok");
+    const r = await db.query<{ s: string; km: string }>("select race_slug s, km::text km from public.spots where name = 'Spot fünf'");
+    expect(r.rows).toEqual([{ s: "hamburg-2026", km: expect.stringMatching(/^5\.5/) }]);
+  });
 });
 
 describe("crew", () => {
