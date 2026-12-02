@@ -1,6 +1,6 @@
 # 048 Live-Client: Telemetrie auf der Rennseite
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/048-live-client (von `phase-2`)
 Roadmap: Phase 2b, dritter Punkt ("Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD")
 

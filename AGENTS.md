@@ -98,7 +98,7 @@ Roadmap: <Phase und Schritt>
 - 032 Einstellungen und Split-Eingabe (Phase 1): claude, erledigt
 - 033 Navigation, FAQ, Abschluss (Phase 1): claude, erledigt
 - 034 Spot per Tippen, 2D-Karte als Ersatz (Phase 1): claude, erledigt
-- 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, review
+- 035 Strecke am Meer, Wasserstellen per Konfig, Budget (Phase 3): claude, erledigt
 - 036 Feinere Kacheln im Folgemodus (Phase 3, Budget): claude, erledigt
 - 037 LiveTrack-Messung bei einem Trainingslauf (Phase 2b): gemini, offen, `docs/tasks/037-gemini-livetrack-messung.md`
 - 038 Spots: Zuschauer, mehrere Konfetti, Name beim Antippen (Phase 2, Schritt 11): claude, erledigt
@@ -112,4 +112,9 @@ Roadmap: <Phase und Schritt>
 - 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, erledigt, `docs/tasks/045-codex-szenen-budget.md`
 - 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, erledigt, `docs/tasks/046-codex-themenwechsel-3d.md`
 - 047 Kamera am Wahrzeichen (Phase 2, Schritt 14): claude, erledigt
-- 048 Live-Client: Telemetrie auf der Rennseite (Phase 2b): claude, review, `docs/tasks/048-claude-live-client.md`
+- 048 Live-Client: Telemetrie auf der Rennseite (Phase 2b): claude, erledigt, `docs/tasks/048-claude-live-client.md`
+- 051 Turnstile-CAPTCHA für Gäste (Phase 1): claude, erledigt, `docs/tasks/051-claude-turnstile.md`
+- 052 Replay-Schreiber nach `telemetry` (Phase 2b): claude, erledigt, `docs/tasks/052-claude-replay-schreiber.md`
+- 053 Strecke am Meer als Band in 3D und 2D (Phase 3): claude, erledigt, `docs/tasks/053-claude-meer-band.md`
+- 054 Startnummer als Textur (Phase 2, Schritt 9): claude, erledigt, `docs/tasks/054-claude-startnummer.md`
+- 055 OG-Bild pro Rennen (Phase 4): claude, erledigt, `docs/tasks/055-claude-og-bild.md`

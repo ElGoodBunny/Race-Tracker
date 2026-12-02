@@ -1,6 +1,6 @@
 # 052 Replay-Schreiber: Aufzeichnung in Echtzeit nach `telemetry`
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/052-replay-schreiber-e9eb86 (von `phase-2`)
 Roadmap: Phase 2b, Generalprobe mit Abbruch ("Ohne Lauf testen", `docs/decisions/2026-11-12-architektur.md`, Abschnitt 5)
 
@@ -77,3 +77,9 @@ Offen:
 - Nach dem letzten Punkt setzt das Skript kein Ziel. Die Ansicht schätzt danach weiter, bis jemand `finished_at` setzt oder `--cleanup` läuft
 
 ## Review
+
+Generalprobe 02.12. (Lead, Dima am Terminal mit eigenem Secret Key):
+- Befehl wie oben mit `--outage 300-480 --backfill --set-start`, Start 15:17:34 UTC, danach `--cleanup`. Supabase danach per REST geprüft: kein Start, 0 Zeilen
+- `/barcelona-2027` lokal, HUD alle 2 s aufgezeichnet, 293 Werte: km nie rückwärts. Bis 300 s "gemessen, vor 3 bis 6 s" mit echtem Puls. "geschätzt" ab 386 s, Puls "k. A.". Ab 482 s wieder "gemessen, vor 2 s", ohne Sprung
+- Wie vorhergesagt holt die Anzeige nach dem Ausfall bei 10× nur langsam auf (Schätzung mit Zieltempo): am Ende km 20,0 statt 21,1. Bei 1× entfällt das
+- Erster Versuch scheiterte mit `fetch failed`: Tippfehler in `SUPABASE_URL` und ein doppelt eingefügter Key. Der Key stand dabei im Chat und wurde von Dima gelöscht und ersetzt

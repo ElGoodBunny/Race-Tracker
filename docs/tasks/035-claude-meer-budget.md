@@ -1,6 +1,6 @@
 # 035 Strecke am Meer, Wasserstellen per Konfig, Budget
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/035-meer
 Roadmap: Phase 3, alle drei Punkte
 
