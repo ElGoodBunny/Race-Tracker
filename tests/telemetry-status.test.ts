@@ -79,10 +79,10 @@ describe("texts", () => {
 
   it("describes every state without exclamation marks", () => {
     const none = describeStatus(telemetryStatus({ newest: null, recent: 0 }, NOW), TZ, NOW);
-    expect(none).toEqual({ headline: "Noch keine Telemetrie angekommen.", tone: "idle", source: "·", at: "·", age: "·", recent: "0" });
+    expect(none).toEqual({ headline: "Noch nichts angekommen.", tone: "idle", source: "·", at: "·", age: "·", recent: "0" });
 
     const on = describeStatus(telemetryStatus({ newest: { recorded_at: ago(12), source: "livetrack" }, recent: 120 }, NOW), TZ, NOW);
-    expect(on).toEqual({ headline: "Telemetrie kommt an.", tone: "ok", source: "Garmin LiveTrack", at: "09:29:48", age: "12 s", recent: "120" });
+    expect(on).toEqual({ headline: "Kommt an.", tone: "ok", source: "Garmin LiveTrack", at: "09:29:48", age: "12 s", recent: "120" });
 
     const off = describeStatus(telemetryStatus({ newest: { recorded_at: ago(7 * 60), source: "livetrack" }, recent: 40 }, NOW), TZ, NOW);
     expect(off.headline).toBe("Seit 09:23 Uhr kommt nichts mehr.");
@@ -90,7 +90,7 @@ describe("texts", () => {
     expect(off.age).toBe("7 min");
 
     const err = describeStatus(telemetryStatus(null, NOW), TZ, NOW);
-    expect(err.headline).toBe("Der Status lässt sich gerade nicht abrufen.");
+    expect(err.headline).toBe("Lässt sich gerade nicht abrufen.");
     expect(err.tone).toBe("bad");
 
     for (const d of [none, on, off, err]) expect(d.headline).not.toMatch(/!/);

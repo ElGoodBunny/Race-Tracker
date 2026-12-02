@@ -88,12 +88,12 @@ export function describeStatus(s: TelemetryStatus, tz: string, nowMs: number): S
   const when = (seconds: boolean) => (s.atMs == null ? EMPTY : today ? time(s.atMs, tz, seconds) : `${fmtDay(s.atMs, tz)}, ${time(s.atMs, tz, seconds)}`);
   const headline =
     s.state === "arriving"
-      ? "Telemetrie kommt an."
+      ? "Kommt an."
       : s.state === "stale"
         ? `Seit ${when(false)} Uhr kommt nichts mehr.`
         : s.state === "none"
-          ? "Noch keine Telemetrie angekommen."
-          : "Der Status lässt sich gerade nicht abrufen.";
+          ? "Noch nichts angekommen."
+          : "Lässt sich gerade nicht abrufen.";
   const tone = s.state === "arriving" ? "ok" : s.state === "stale" ? "warn" : s.state === "error" ? "bad" : "idle";
   return {
     headline,

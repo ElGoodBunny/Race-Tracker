@@ -15,14 +15,14 @@ test("Telemetrie-Status zeigt die Zustände", async ({ page }) => {
 
   await set([]);
   await expect(block).toBeVisible();
-  await expect(block.locator(".pill")).toHaveText("Noch keine Telemetrie angekommen.");
+  await expect(block.locator(".pill")).toHaveText("Noch nichts angekommen.");
   await expect(page.locator("#tstat-recent")).toHaveText("0");
 
   await set([
     { recorded_at: ago(40), source: "replay" },
     { recorded_at: ago(8), source: "livetrack" },
   ]);
-  await expect(block.locator(".pill")).toHaveText("Telemetrie kommt an.");
+  await expect(block.locator(".pill")).toHaveText("Kommt an.");
   await expect(block.locator(".pill")).toHaveClass(/\bok\b/);
   await expect(page.locator("#tstat-source")).toHaveText("Garmin LiveTrack");
   await expect(page.locator("#tstat-at")).toHaveText("09:29:52");
@@ -34,5 +34,5 @@ test("Telemetrie-Status zeigt die Zustände", async ({ page }) => {
   await expect(page.locator("#tstat-recent")).toHaveText("0");
 
   await set(null);
-  await expect(block.locator(".pill")).toHaveText("Der Status lässt sich gerade nicht abrufen.");
+  await expect(block.locator(".pill")).toHaveText("Lässt sich gerade nicht abrufen.");
 });
