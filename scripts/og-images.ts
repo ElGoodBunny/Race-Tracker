@@ -26,8 +26,9 @@ async function waitForServer() {
   throw new Error(`astro preview antwortet nicht auf ${BASE}`);
 }
 
-const browser = await chromium.launch({ channel: "chrome" });
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 try {
+  browser = await chromium.launch({ channel: "chrome" });
   await waitForServer();
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: "light" });
   mkdirSync("public/og", { recursive: true });
@@ -39,7 +40,7 @@ try {
     console.log(file);
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   // detached: kill the whole group, npx starts astro as a child.
   process.kill(-server.pid!);
 }

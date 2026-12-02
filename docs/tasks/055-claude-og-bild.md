@@ -24,6 +24,7 @@ Wer den Link zu einer Rennseite in WhatsApp, Instagram oder Signal teilt, soll e
 ## Erlaubte Dateien
 - neu `src/pages/dev/og/[race].astro`, `scripts/og-images.ts`, `public/og/*.png`, `tests/og.test.ts`, `e2e/og.e2e.ts`
 - `src/pages/[race].astro`, `src/layouts/Base.astro` (nur Kommentar zum Bildpfad)
+- neu `docs/decisions/2026-12-02-og-bild.md`
 - diese Datei
 
 ## Prüfpunkt
@@ -56,6 +57,8 @@ Offen und Hinweise:
 - Die Bilder veralten, wenn sich Läufer, Titel, Datum, Distanz, Ergebnis oder Strecke eines Rennens ändern. Dann `node scripts/og-images.ts` und neu bauen. Ein neues Rennen aus `new-race.ts` braucht das auch, sonst wird `npm test` rot
 - `og:image` zeigt auf die Production-Domain. Auf einer Preview-URL lädt das Bild erst nach dem Merge nach `main`. Die Vorschau in WhatsApp auf einer echten URL ist nicht geprüft (DESIGN.md verlangt das), das geht erst nach dem Deploy. Mit eigener Domain (Phase 4) die Bilder nicht neu erzeugen, nur `site` ändern
 - Die Vorlage liegt wie die anderen Seiten unter `/dev/` mit im Build
+- Bewusst: Die Überschrift im Bild ist auch nach dem Rennen "<Läufer> läuft <Stadt>" wie in der Navigation, der `og:title` sagt dann schon "im Ziel". Das Bild zeigt im Ziel die Nettozeit. Bitte entscheiden, ob das so bleiben soll. Begründung in `docs/decisions/2026-12-02-og-bild.md`
+- Die Grenze von 300 kB im Test ist ein eigenes Budget, keine geprüfte Grenze von WhatsApp
 - Abweichung: Schriftgrößen der Vorlage (72, 30, 18 px) sind Werte der Tailwind-Skala, aber keine benannten Stile aus `tokens.css`, weil Chats das Bild stark verkleinern
 
 ## Review

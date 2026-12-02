@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// WhatsApp drops previews of large images, 300 kB is the commonly given limit.
+// Own budget so previews load quickly in chats. Not a verified limit of any messenger.
 const MAX_BYTES = 300 * 1024;
 const slugs = readdirSync("src/content/races")
   .filter((f) => f.endsWith(".json"))
