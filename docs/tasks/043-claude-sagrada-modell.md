@@ -1,6 +1,6 @@
 # 043 Sagrada Família, Modell mit Gaudís Formen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/043-sagrada-modell (von `phase-2`)
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 

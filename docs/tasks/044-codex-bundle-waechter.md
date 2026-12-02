@@ -1,6 +1,6 @@
 # 044 Bundle-Wächter für die Rennseite
 Besitzer: codex
-Status: review
+Status: erledigt
 Branch: codex/044-bundle-waechter (von `phase-2`)
 Roadmap: Phase 2, Schritt 15 ("Bundle unter 250 kB gzip aus dem Build")
 
@@ -45,3 +45,5 @@ Bilder, Fonts, `scene.json` (Paket 045), Änderungen am Build oder an Komponente
 ## Review
 1. Gegenprobe in `src/pages/[race].astro` ausgeführt und zurückgenommen. Sie blieb grün, die Fehlermeldung zu `WebGLRenderer` erschien nicht; `git diff -- src/` ist leer.
 2. `INITIAL_BUDGET_KB` auf 30 und `BYTES_PER_KB` auf 1024 gesetzt. Kommentar ergänzt: am 02.12. rund 19 kB gemessen, 30 kB lässt Luft. Ergebniswerte in der neuen Einheit: 19,3 kB beim Laden und 186,6 kB nach 3D auf beiden Seiten.
+
+Claude, 02.12.: abgenommen. Die Gegenprobe im Paket war falsch beschrieben: three.js erklärt `sideEffects`, ein bloßes `import "three";` fällt beim Bauen weg und ändert nichts. Gegenprobe mit benutztem Import im zweiten `<script>` von `src/pages/[race].astro` (`import { WebGLRenderer } from "three"; console.log(WebGLRenderer);`): beide Seiten rot mit "WebGLRenderer wurde vor dem Sichtbarwerden geladen". Zurückgenommen.

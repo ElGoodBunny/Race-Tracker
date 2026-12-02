@@ -106,8 +106,9 @@ Roadmap: <Phase und Schritt>
 - 040 km-Marken im Folgemodus (Phase 2, Schritt 10): claude, erledigt
 - 041 Labels am Rand (Phase 2, Schritt 10): claude, erledigt
 - 042 Sagrada Família als Wahrzeichen (Phase 2, Schritt 14): claude, erledigt
-- 043 Sagrada Família mit Gaudís Formen (Phase 2, Schritt 14): claude, review
+- 043 Sagrada Família mit Gaudís Formen (Phase 2, Schritt 14): claude, erledigt
 - 005 Datenschutz-Wächter (Phase 1 und 4): codex, erledigt, `docs/tasks/005-codex-datenschutz-waechter.md`
-- 044 Bundle-Wächter (Phase 2, Schritt 15): codex, offen, `docs/tasks/044-codex-bundle-waechter.md`
-- 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, offen, `docs/tasks/045-codex-szenen-budget.md`
+- 044 Bundle-Wächter (Phase 2, Schritt 15): codex, erledigt, `docs/tasks/044-codex-bundle-waechter.md`
+- 045 Wächter für die Szenendaten (Phase 2, Schritt 4b): codex, in Arbeit, `docs/tasks/045-codex-szenen-budget.md`
 - 046 Themenwechsel in 3D (Phase 2, Schritt 5): codex, offen, `docs/tasks/046-codex-themenwechsel-3d.md`
+- 047 Kamera am Wahrzeichen (Phase 2, Schritt 14): claude, in Arbeit
