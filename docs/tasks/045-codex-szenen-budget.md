@@ -1,6 +1,6 @@
 # 045 Wächter für die Szenendaten
 Besitzer: codex
-Status: offen
+Status: in Arbeit
 Branch: codex/045-szenen-budget (von `phase-2`)
 Roadmap: Phase 2, Schritt 4b ("Budget Szene pro Rennen")
 
