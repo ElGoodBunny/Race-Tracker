@@ -35,6 +35,10 @@ describe("errorText", () => {
     expect(errorText({ code: "anonymous_provider_disabled", message: "Anonymous sign-ins are disabled" })).toBe("Mitschreiben ist gerade abgeschaltet.");
   });
 
+  it("Limit für Anmeldungen pro IP aus Supabase Auth", () => {
+    expect(errorText({ code: "over_request_rate_limit", message: "Request rate limit reached" })).toBe("Zu viele Anmeldungen aus deinem Netz. Versuch es später nochmal.");
+  });
+
   it("alles andere: allgemeiner Text aus dem Legacy", () => {
     const text = "Speichern hat nicht geklappt. Bitte nochmal versuchen.";
     expect(errorText(pg("23514", 'new row for relation "spots" violates check constraint "spots_name_check"'))).toBe(text);

@@ -1,7 +1,7 @@
 // Guest onboarding and pinboard writes (docs/tasks/024-claude-pinnwand-gast.md), against a fake Supabase client.
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { becomeGuest, checkBody, checkName, deleteMessage, feed, loadGuest, postMessage } from "../src/lib/live/guest";
+import { becomeGuest, captchaHint, checkBody, checkName, deleteMessage, feed, loadGuest, postMessage } from "../src/lib/live/guest";
 import { emptyState, type CheckpointRow, type MessageRow } from "../src/lib/live/supabase";
 
 const SLUG = "barcelona-2027";
@@ -115,6 +115,26 @@ describe("becomeGuest", () => {
     const { client, calls } = fakeClient({ signInError: { code: "captcha_failed", message: "captcha protection: request disallowed" } });
     expect(await becomeGuest(client, "Anna")).toEqual({ error: "Die Prüfung gegen Bots hat nicht geklappt. Bitte nochmal versuchen." });
     expect(calls.some((c) => c.op === "upsert")).toBe(false);
+  });
+});
+
+describe("captchaHint", () => {
+  const base = { siteKey: "key", signedIn: false, widget: true, token: undefined as string | undefined };
+  it("ohne Site Key (lokal, Tests) geht die Anmeldung ohne Token los wie bisher", () => {
+    expect(captchaHint({ ...base, siteKey: undefined, widget: false })).toBeNull();
+    expect(captchaHint({ ...base, siteKey: "", widget: false })).toBeNull();
+  });
+  it("mit Sitzung braucht es kein Token, es entsteht kein zweites Konto", () => {
+    expect(captchaHint({ ...base, signedIn: true, widget: false })).toBeNull();
+  });
+  it("mit Token geht es los", () => {
+    expect(captchaHint({ ...base, token: "tok" })).toBeNull();
+  });
+  it("Widget noch nicht da: nicht ohne Token absenden, sonst lehnt Supabase ab", () => {
+    expect(captchaHint({ ...base, widget: false })).toBe("Die Prüfung gegen Bots lädt noch. Tipp gleich nochmal.");
+  });
+  it("Widget da, aber nicht bestätigt", () => {
+    expect(captchaHint(base)).toBe("Bestätig kurz unten, dass du kein Bot bist.");
   });
 });
 
