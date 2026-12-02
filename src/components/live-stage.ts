@@ -301,7 +301,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
         el("center").classList.toggle("on", free);
       },
     });
-    labels = createLabels(el("labels"), track, { name: "Dima" });
+    labels = createLabels(el("labels"), track, { name: "Dima", distanceKm: total });
     v?.add(labels);
     return v;
   };

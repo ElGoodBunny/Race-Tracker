@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_GAP_PX, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
+import { LABEL_GAP_PX, kmMarks, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
 
 // A label of 100 × 20 px whose anchor (bottom centre, LABEL_GAP_PX below the box) is at x, y.
 const box = (id: string, x: number, y: number, priority: number, w = 100, h = 20): LabelBox => ({ id, x, y, w, h, priority });
@@ -55,3 +55,20 @@ describe("pinAt (package 038)", () => {
     expect(pinAt([], 0, 0)).toBeNull();
   });
 });
+
+describe("kmMarks (package 040)", () => {
+  it("gives the whole km within 600 m of the runner", () => {
+    expect(kmMarks(21.5, 42.195)).toEqual([21, 22]);
+    expect(kmMarks(21.3, 42.195)).toEqual([21]);
+    expect(kmMarks(21.0, 42.195)).toEqual([21]);
+  });
+
+  it("leaves out the start and anything past the finish", () => {
+    expect(kmMarks(0.2, 42.195)).toEqual([]);
+    expect(kmMarks(42.0, 42.195)).toEqual([42]);
+    expect(kmMarks(20.9, 21.0975)).toEqual([21]);
+    expect(kmMarks(21.0975, 21.0975)).toEqual([21]);
+    expect(kmMarks(9.8, 10)).toEqual([]);
+  });
+});
+

@@ -64,6 +64,16 @@ export function pinAt(pins: readonly { id: string; x: number; y: number }[], x: 
   return best;
 }
 
+/** km marks at most this far ahead of or behind the runner (docs/tasks/040-claude-km-marken.md, like the spectators). */
+const KM_MARK_NEAR = 0.6;
+
+/** The whole km to mark while following: within KM_MARK_NEAR of the runner, not the start, not the finish or past it. */
+export function kmMarks(runnerKm: number, distanceKm: number): number[] {
+  const marks: number[] = [];
+  for (let k = Math.max(1, Math.ceil(runnerKm - KM_MARK_NEAR)); k <= runnerKm + KM_MARK_NEAR && k < distanceKm; k++) marks.push(k);
+  return marks;
+}
+
 /** A span in a label: "mono" for numbers, "label-name" for the runner's name. */
 interface Part {
   text: string;
@@ -82,6 +92,8 @@ interface Label {
 export interface LabelOptions {
   /** Name over the runner, for example "Dima". */
   name: string;
+  /** Length of the course, for the km marks. */
+  distanceKm: number;
 }
 
 /**
@@ -108,11 +120,11 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
     for (const l of labels.values()) l.text = "";
   });
 
-  function label(id: string, runner: boolean): Label {
+  function label(id: string, runner: boolean, cls = "label caption-5"): Label {
     let l = labels.get(id);
     if (!l) {
       const el = document.createElement("div");
-      el.className = runner ? "label label-runner caption-4" : "label caption-5";
+      el.className = runner ? "label label-runner caption-4" : cls;
       el.style.visibility = "hidden";
       container.append(el);
       l = { el, text: "", w: 0, h: 0, shown: false };
@@ -182,10 +194,23 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: isTapped ? Infinity : (s.passed ? -1e6 : 0) - Math.abs(s.km - km) });
       }
 
+      // km marks while following, on the course at ground level. Last in priority: a mark never hides a name.
+      const marks = new Set(f.mode === "follow" && f.sample ? kmMarks(km, o.distanceKm).map((k) => `km:${k}`) : []);
+      for (const id of marks) {
+        const k = Number(id.slice("km:".length));
+        const l = label(id, false, "label label-km caption-5");
+        setText(l, [mono(String(k)), " km"]);
+        const p = track.at(k);
+        const at = f.project(p.x, p.y, 0);
+        if (!at) continue;
+        anchors.set(id, at);
+        boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: -2e6 - Math.abs(k - km) });
+      }
+
       const shown = placeLabels(boxes, f.width, f.height, MAX_LABELS[f.mode]);
       for (const [id, l] of labels) {
-        if (id.startsWith("spot:") && !listed.has(id)) {
-          // The spot is gone from the list.
+        if ((id.startsWith("spot:") && !listed.has(id)) || (id.startsWith("km:") && !marks.has(id))) {
+          // The spot is gone from the list, or the km mark is out of reach.
           l.el.remove();
           labels.delete(id);
           continue;

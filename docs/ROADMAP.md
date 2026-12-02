@@ -93,7 +93,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [ ] Laufanimation passt zum Tempo: unverändert aus der Kadenz, seit Paket 039 nicht neu geprüft
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
-  - [ ] km-Marken (gehört zu Schritt 7)
+  - [x] km-Marken im Folgemodus, ganze km in der Nähe des Läufers (Paket 040)
 - [x] 11. **Spots:** Pins, Avatare als Grüppchen, Passieren, Konfetti, Meldung, Liste "Als Nächstes". Prüfpunkt: Check "Spots werden wirklich passiert" als Test: genau beim Überschreiten, nicht doppelt, auch beim Vorspulen über mehrere Spots
   - [x] Passieren mit Test, Meldung, Konfetti, "Als Nächstes" (Pakete 012, 015, 025). Zuschauer als eine Figur pro Spot, mehrere Konfetti gleichzeitig (Paket 038). Mit Spots bis 81 Zeichenaufrufe: Dima hat am 02.12. entschieden, die 60 gelten für die Stadt, Spots kommen dazu. Endgültig mit der Messung auf Dimas Handy (Schritt 15)
 - [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Zahlen in Geist Mono

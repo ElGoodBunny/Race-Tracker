@@ -110,6 +110,7 @@ const placeholder = Astro.slots.has("placeholder");
   /* The labels are built in labels.ts, so they need :global. Positioned only by transform, from the top left. */
   .labels :global(.label) { position: absolute; left: 0; top: 0; white-space: nowrap; padding: var(--s25) var(--s75); border-radius: 9999px; color: var(--ink); border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .labels :global(.label-runner) { display: flex; align-items: center; gap: var(--s50); padding-left: var(--s25); color: var(--route-ink); background: var(--route); border-color: var(--route); }
+  .labels :global(.label-km) { color: var(--muted); }
   .labels :global(.label-name) { padding: 0 var(--s75); border-radius: 9999px; font-weight: 600; text-transform: uppercase; color: var(--route); background: var(--route-ink); }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s300); text-align: center; }
   .fallback[hidden], .top[hidden], .stat[hidden], .panel[hidden], .bar[hidden], .controls[hidden], [hidden] { display: none; }
