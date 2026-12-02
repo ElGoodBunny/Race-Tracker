@@ -32,7 +32,7 @@ export interface SceneData {
  * OSM element of each landmark that has a model in src/lib/view3d/landmarks.ts, as "type/id". Its block is left out
  * of the buildings and its outline becomes the footprint of the model (docs/tasks/042-claude-sagrada.md).
  */
-const LANDMARK_OSM: Record<string, string> = { "sagrada-familia": "relation/9194723" };
+const LANDMARK_OSM: Record<string, string> = { "sagrada-familia": "relation/9194723", elbphilharmonie: "way/24981342" };
 
 /** The landmarks of a race (course.features.landmark3d) that have a model, with their OSM element. */
 export function landmarkOsm(landmark3d: Record<string, unknown> | undefined): Record<string, string> {

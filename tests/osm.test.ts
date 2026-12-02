@@ -408,9 +408,10 @@ describe("osmToScene landmarks with a model of their own (package 042)", () => {
 });
 
 describe("landmarkOsm (package 042)", () => {
-  it("only names landmarks that have a model, so Hamburg keeps the Elbphilharmonie block", () => {
+  it("only names landmarks that have a model, the Elbphilharmonie since package 067", () => {
     expect(landmarkOsm({ "sagrada-familia": [41.4036, 2.1744] })).toEqual({ "sagrada-familia": "relation/9194723" });
-    expect(landmarkOsm({ elbphilharmonie: [53.5413, 9.9841] })).toEqual({});
+    expect(landmarkOsm({ elbphilharmonie: [53.5413, 9.9841] })).toEqual({ elbphilharmonie: "way/24981342" });
+    expect(landmarkOsm({ michel: [53.5483, 9.9789] })).toEqual({});
     expect(landmarkOsm(undefined)).toEqual({});
   });
 });

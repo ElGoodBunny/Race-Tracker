@@ -23,6 +23,8 @@
   --ground:#E4E4E3; --building:#FFFFFF;
   /* 3D landmarks (src/lib/view3d/landmarks.ts): stone, sand like `building:colour=tan` in OSM */
   --landmark:#D9C29B;
+  /* Elbphilharmonie: brick and glass, mixed as in the legacy (signal with ink, water with surface) */
+  --landmark-brick:#6F2D16; --landmark-glass:#DAE8F0;
   /* 3D trees (src/lib/view3d/trees.ts): crown and trunk */
   --tree:#6FA77A; --trunk:#8C7A66;
 }
@@ -40,7 +42,7 @@
   --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
-  --ground:#050505; --building:#434343; --landmark:#6E6252;
+  --ground:#050505; --building:#434343; --landmark:#6E6252; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -56,7 +58,7 @@
   --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
-  --ground:#050505; --building:#434343; --landmark:#6E6252;
+  --ground:#050505; --building:#434343; --landmark:#6E6252; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}
 

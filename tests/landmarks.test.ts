@@ -22,10 +22,6 @@ const heightAt = (lat: number, lng: number) => {
 };
 
 describe("hamburg-2026 buildings from OSM", () => {
-  it("has the Elbphilharmonie with its 110 m (way 24981342)", () => {
-    expect(heightAt(53.54144, 9.98424)).toEqual([110]);
-  });
-
   it("has the Hauptbahnhof from its 3 levels (way 137538320)", () => {
     expect(heightAt(53.55312, 10.00673)).toEqual([11]);
   });
@@ -49,7 +45,7 @@ describe("Sagrada Família in the Barcelona scene (package 042)", () => {
     expect(inside(bcn.landmarks![0].ring, x, y)).toBe(true);
   });
 
-  it("leaves Hamburg alone", () => {
-    expect(scene.landmarks).toBeUndefined();
+  it("leaves Hamburg with its own landmark only (package 067)", () => {
+    expect(scene.landmarks?.map((l) => l.key)).toEqual(["elbphilharmonie"]);
   });
 });
