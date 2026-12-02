@@ -292,7 +292,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       free: rig.free,
       width,
       height,
-      figureScale: figureScale(pose.dist, height),
+      figureScale: figureScale(pose.dist, height, pose.tilt),
       pinScale: pinScale(pose.dist, height),
       animate,
       project,

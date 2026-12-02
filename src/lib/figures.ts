@@ -5,8 +5,9 @@
 import {
   CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3,
-  type BufferGeometry, type Material, type Texture,
+  BufferAttribute, type BufferGeometry, type Material, type Object3D, type Texture,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export interface FigurePalette {
   skin: string[]; // --figure-skin-1..3, the runner uses the first
@@ -191,6 +192,30 @@ export function createRunner(p: FigurePalette, bibTexture?: Texture): Runner {
 
 /* ---------- spectators ---------- */
 
+/**
+ * Merges every mesh below root into one mesh with vertex colours, so a figure costs one draw call instead of ten
+ * (docs/tasks/038-claude-spots.md).
+ */
+function bakeStatic(root: Group) {
+  root.updateMatrixWorld(true);
+  const inverse = root.matrixWorld.clone().invert();
+  const meshes: Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof Mesh) meshes.push(o);
+  });
+  const geos = meshes.map((m) => {
+    const g = m.geometry.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+    // Same linear values as the material colour, so the merged figure looks exactly like the parts.
+    const c = (m.material as MeshLambertMaterial).color;
+    const n = g.getAttribute("position").count;
+    g.setAttribute("color", new BufferAttribute(new Float32Array(n * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    return g;
+  });
+  // The parts and their pivots were never drawn, so there is nothing to free on the GPU.
+  root.clear();
+  root.add(new Mesh(mergeGeometries(geos), new MeshLambertMaterial({ vertexColors: true })));
+}
+
 export interface Spectator {
   group: Group;
   /** t in seconds, cheer 0..1 */
@@ -222,13 +247,15 @@ export function createSpectator(p: FigurePalette, opts: { shirt: string; skin: s
     part(arm, armGeo, skin);
     return arm;
   });
+  // Arms up for good: a waving arm is a few pixels at the course, a draw call each is too much (package 038).
+  arms[0].rotation.x = 0.7;
+  arms[1].rotation.x = -0.7;
+  bakeStatic(body);
   const offset = opts.style * 1.7 + opts.shirt.charCodeAt(2) * 0.3;
 
   function cheer(t: number) {
     const w = t * 7 + offset;
     body.position.y = 1.6 * Math.abs(Math.sin(w * 0.5));
-    arms[0].rotation.x = 0.7 + 0.25 * Math.sin(w);
-    arms[1].rotation.x = -0.7 - 0.25 * Math.sin(w + 1.2);
   }
   cheer(0);
   return { group, cheer };

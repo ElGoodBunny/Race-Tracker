@@ -46,6 +46,24 @@ export function placeLabels(boxes: readonly LabelBox[], width: number, height: n
   return shown;
 }
 
+/** A tap at most this many CSS pixels from a pin's balloon hits the pin (docs/tasks/038-claude-spots.md). */
+export const PIN_TAP_PX = 24;
+/** How long a tapped spot name stays in the overview. */
+export const TAP_LABEL_MS = 4000;
+/** Centre of the balloon in figure units (pinProfile: radius 11 around 30). */
+const BALLOON_UNITS = 30;
+
+/** The pin nearest to x, y within maxPx, as its id, or null. Points are balloon centres in CSS pixels. */
+export function pinAt(pins: readonly { id: string; x: number; y: number }[], x: number, y: number, maxPx = PIN_TAP_PX): string | null {
+  let best: string | null = null;
+  let bestD = maxPx;
+  for (const p of pins) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d <= bestD) [best, bestD] = [p.id, d];
+  }
+  return best;
+}
+
 /** A span in a label: "mono" for numbers, "label-name" for the runner's name. */
 interface Part {
   text: string;
@@ -71,8 +89,20 @@ export interface LabelOptions {
  * every label has the class "label" and a text style, the runner's also "label-runner". Numbers are in spans with the class "mono",
  * the runner's name in one with "label-name".
  */
-export function createLabels(container: HTMLElement, track: Track, o: LabelOptions): Layer {
+export interface Labels extends Layer {
+  /**
+   * A tap at x, y in CSS pixels from the top left of the view. On a pin its name shows for TAP_LABEL_MS, also in the
+   * overview, and the result is the spot id: the tap belongs to the pin, not to the course below. null: no pin.
+   */
+  tap(x: number, y: number): string | null;
+}
+
+export function createLabels(container: HTMLElement, track: Track, o: LabelOptions): Labels {
   const labels = new Map<string, Label>();
+  /** Balloon centres of the last frame, for tap. */
+  let balloons: { id: string; x: number; y: number }[] = [];
+  /** The tapped spot, shown until `until` (frame time). `until` is null until the next frame sets it. */
+  let tapped: { id: string; until: number | null } | null = null;
   // Sizes measured before Geist has loaded are too small and would let labels overlap. Measure again once it is there.
   document.fonts?.ready.then(() => {
     for (const l of labels.values()) l.text = "";
@@ -123,24 +153,33 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         const at = f.project(f.runner.x, f.runner.y, FIGURE_UNITS * f.figureScale);
         if (at) {
           anchors.set("runner", at);
-          boxes.push({ id: "runner", x: at[0], y: at[1], w: l.w, h: l.h, priority: Infinity });
+          // Above every spot, below a tapped one: the user asked for that name.
+          boxes.push({ id: "runner", x: at[0], y: at[1], w: l.w, h: l.h, priority: 1e12 });
         }
       }
 
-      // Spot names only while following. In the overview they would cover the whole city (step 11: on tap).
-      if (f.mode === "follow") {
-        const km = f.sample?.km ?? 0;
-        for (const s of f.spots) {
-          const id = `spot:${s.id}`;
-          const l = label(id, false);
-          setText(l, [s.name]);
-          const p = pinPosition(track, s.km, f.figureScale, f.pinScale);
-          const at = f.project(p.x, p.y, PIN_UNITS * f.pinScale);
-          if (!at) continue;
-          anchors.set(id, at);
-          // Spots still ahead before passed ones, nearer ones first.
-          boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: (s.passed ? -1e6 : 0) - Math.abs(s.km - km) });
-        }
+      if (tapped) {
+        tapped.until ??= f.now + TAP_LABEL_MS;
+        if (f.now >= tapped.until || !listed.has(tapped.id)) tapped = null;
+      }
+      // Spot names while following. In the overview they would cover the whole city, there only the tapped one.
+      const km = f.sample?.km ?? 0;
+      balloons = [];
+      for (const s of f.spots) {
+        const id = `spot:${s.id}`;
+        const p = pinPosition(track, s.km, f.figureScale, f.pinScale);
+        const ball = f.project(p.x, p.y, BALLOON_UNITS * f.pinScale);
+        if (ball) balloons.push({ id, x: ball[0], y: ball[1] });
+        const isTapped = tapped?.id === id;
+        if (f.mode !== "follow" && !isTapped) continue;
+        const l = label(id, false);
+        // Tapped: with the km, since the overview gives no other hint where the pin is.
+        setText(l, isTapped ? [s.name, " ", mono(fmtKm(s.km)), " km"] : [s.name]);
+        const at = f.project(p.x, p.y, PIN_UNITS * f.pinScale);
+        if (!at) continue;
+        anchors.set(id, at);
+        // The tapped one first, even before the runner, then spots still ahead before passed ones, nearer ones first.
+        boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: isTapped ? Infinity : (s.passed ? -1e6 : 0) - Math.abs(s.km - km) });
       }
 
       const shown = placeLabels(boxes, f.width, f.height, MAX_LABELS[f.mode]);
@@ -160,6 +199,14 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         }
       }
     },
+    tap(x, y) {
+      const id = pinAt(balloons, x, y);
+      if (!id) return null;
+      tapped = { id, until: null };
+      return id.slice("spot:".length);
+    },
+    // Keeps the loop drawing while a tapped name is up, and for the one frame that hides it again.
+    busy: () => tapped !== null,
     dispose() {
       for (const l of labels.values()) l.el.remove();
       labels.clear();

@@ -87,10 +87,15 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] 7. **Streckenband** mit fließender Textur, gelaufener Teil kräftiger. Prüfpunkt: Bei km 12 endet der kräftige Teil unter dem Läufer. Sichtprüfung gegen `frame-04.jpg`
 - [x] 8. **Kamera-Rig** (`camera.ts`) und Bedienleiste. Prüfpunkt: Tests: kein Sprung im Übergang, Schwenk an der Wende höchstens 60° pro Sekunde, Berührung bricht ab. Sichtprüfung beider Modi
   - [x] Zoom mit zwei Fingern beim Folgen, ohne die Kamera freizugeben (Abstand 100 bis 400 m, Paket 014)
-- [ ] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
+- [x] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
+  - [x] Übersicht 40 bis 44 px statt 26, Streckenband unter dem Läufer statt darüber (Paket 039)
+  - [ ] Startnummer als Textur (Hamburg)
+  - [ ] Laufanimation passt zum Tempo: unverändert aus der Kadenz, seit Paket 039 nicht neu geprüft
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
-  - [ ] Spot-Namen in der Übersicht beim Antippen (gehört zu Schritt 11), km-Marken (gehört zu Schritt 7)
-- [ ] 11. **Spots:** Pins, Avatare als Grüppchen, Passieren, Konfetti, Meldung, Liste "Als Nächstes". Prüfpunkt: Check "Spots werden wirklich passiert" als Test: genau beim Überschreiten, nicht doppelt, auch beim Vorspulen über mehrere Spots
+  - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
+  - [ ] km-Marken (gehört zu Schritt 7)
+- [x] 11. **Spots:** Pins, Avatare als Grüppchen, Passieren, Konfetti, Meldung, Liste "Als Nächstes". Prüfpunkt: Check "Spots werden wirklich passiert" als Test: genau beim Überschreiten, nicht doppelt, auch beim Vorspulen über mehrere Spots
+  - [x] Passieren mit Test, Meldung, Konfetti, "Als Nächstes" (Pakete 012, 015, 025). Zuschauer als eine Figur pro Spot, mehrere Konfetti gleichzeitig (Paket 038). Mit Spots bis 81 Zeichenaufrufe: Dima hat am 02.12. entschieden, die 60 gelten für die Stadt, Spots kommen dazu. Endgültig mit der Messung auf Dimas Handy (Schritt 15)
 - [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Zahlen in Geist Mono
   - [x] Obere Leiste, Panel und Bottom Sheet auf `/dev/live` mit Replay-Daten, Sichtprüfung hell und dunkel, Desktop und Handy (`docs/decisions/2026-11-13-3d-konzept.md`)
   - [ ] Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split (brauchen Supabase, Wetterquelle und offizielle Splits)

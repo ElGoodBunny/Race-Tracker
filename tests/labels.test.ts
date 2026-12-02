@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_GAP_PX, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
+import { LABEL_GAP_PX, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
 
 // A label of 100 × 20 px whose anchor (bottom centre, LABEL_GAP_PX below the box) is at x, y.
 const box = (id: string, x: number, y: number, priority: number, w = 100, h = 20): LabelBox => ({ id, x, y, w, h, priority });
@@ -36,5 +36,22 @@ describe("placeLabels", () => {
     const shown = placeLabels(many, 800, 600, 8);
     expect(shown.size).toBe(8);
     expect([...shown].sort()).toEqual(["s12", "s13", "s14", "s15", "s16", "s17", "s18", "s19"]);
+  });
+});
+
+describe("pinAt (package 038)", () => {
+  const pins = [
+    { id: "a", x: 100, y: 100 },
+    { id: "b", x: 130, y: 100 },
+  ];
+
+  it("takes the nearest pin within 24 px of the tap", () => {
+    expect(pinAt(pins, 112, 100)).toBe("a");
+    expect(pinAt(pins, 118, 104)).toBe("b");
+  });
+
+  it("finds nothing farther away than 24 px", () => {
+    expect(pinAt(pins, 100, 125)).toBeNull();
+    expect(pinAt([], 0, 0)).toBeNull();
   });
 });

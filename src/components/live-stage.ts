@@ -10,7 +10,7 @@ import { mixedSource, replaySource, rescaleSource, type ReplayFile, type Sample 
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
-import { createLabels } from "../lib/view3d/labels";
+import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { getSupabase } from "../lib/supabase";
@@ -245,18 +245,28 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (spots.length) say(`${spots.map((s) => s.name).join(", ")} passiert`);
   }
 
+  let labels: Labels | null = null;
   /**
    * A tap on the route chooses the km for the own spot (docs/tasks/034-claude-karte.md). Only on the race page and
    * only looking down, like the legacy map. The spot form answers through `reply`; nothing is saved here.
    */
   function onTap(cx: number, cy: number) {
-    if (!stage.dataset.live) return;
-    const g = view.groundAt(cx, cy);
-    const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
-    if (!n) return;
-    const p = track.at(n.km);
-    const [sx, sy] = view.screenOf(p.x, p.y);
-    const hit = tapSpotKm({ km: n.km, px: Math.hypot(sx - cx, sy - cy) }, total);
+    // A pin shows its name (docs/tasks/038-claude-spots.md). Looking down on the race page the tap sets the own spot
+    // at the pin's km, so a friend can join a group by tapping its pin. Otherwise the pin wins over the course below it.
+    const r = canvas.getBoundingClientRect();
+    const pinId = labels?.tap(cx - r.left, cy - r.top) ?? null;
+    if (!stage.dataset.live || (pinId && !view.flat)) return;
+    const pin = pinId ? spots.find((s) => s.id === pinId) : undefined;
+    let hit: { km: number } | null;
+    if (pin) hit = tapSpotKm({ km: pin.km, px: 0 }, total);
+    else {
+      const g = view.groundAt(cx, cy);
+      const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
+      if (!n) return;
+      const p = track.at(n.km);
+      const [sx, sy] = view.screenOf(p.x, p.y);
+      hit = tapSpotKm({ km: n.km, px: Math.hypot(sx - cx, sy - cy) }, total);
+    }
     if (!hit) return;
     if (!view.flat) return say("Zum Setzen in die Draufsicht wechseln.");
     const detail: { km: number; reply?: string } = { km: hit.km };
@@ -291,7 +301,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
         el("center").classList.toggle("on", free);
       },
     });
-    v?.add(createLabels(el("labels"), track, { name: "Dima" }));
+    labels = createLabels(el("labels"), track, { name: "Dima" });
+    v?.add(labels);
     return v;
   };
   /**
@@ -425,6 +436,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       remount() {
         view.dispose();
         view = mount()!;
+      },
+      /** Replace the spots, to measure the budget with many of them (038). */
+      setSpots(list: Spot[]) {
+        spots = list;
+        el("next-block").hidden = !spots.length;
       },
       /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
       weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),

@@ -16,7 +16,12 @@ const dark = tokens(css.slice(css.indexOf(':root[data-theme="dark"]{')));
 function meshColors(root: Object3D): string[] {
   const out: string[] = [];
   root.traverse((o) => {
-    if (o instanceof Mesh) out.push(`#${((o.material as Material & { color: Color }).color).getHexString().toUpperCase()}`);
+    if (!(o instanceof Mesh)) return;
+    const mat = o.material as Material & { color: Color; vertexColors: boolean };
+    // A merged figure carries its colours per vertex, the material stays white.
+    const attr = mat.vertexColors ? o.geometry.getAttribute("color") : null;
+    if (!attr) return out.push(`#${mat.color.getHexString().toUpperCase()}`);
+    for (let i = 0; i < attr.count; i++) out.push(`#${new Color(attr.getX(i), attr.getY(i), attr.getZ(i)).getHexString().toUpperCase()}`);
   });
   return out;
 }
@@ -66,6 +71,22 @@ describe("figures", () => {
       expect(colors.length).toBeGreaterThan(0);
       for (const c of colors) expect(allowed).toContain(c);
     }
+  });
+
+  it("draws a spectator with two meshes: shadow and body (package 038)", () => {
+    for (const style of [0, 1, 2] as const) {
+      let meshes = 0;
+      createSpectator(p, { shirt: p.flags[0], skin: p.skin[0], hair: p.hair[0], style }).group.traverse((o) => {
+        if (o instanceof Mesh) meshes++;
+      });
+      expect(meshes).toBe(2);
+    }
+  });
+
+  it("keeps the merged spectator as tall as before, below the runner", () => {
+    const box = new Box3().setFromObject(createSpectator(p, { shirt: p.flags[0], skin: p.skin[0], hair: p.hair[0], style: 1 }).group);
+    expect(box.max.y).toBeCloseTo(33.5, 0);
+    expect(box.max.y).toBeLessThan(new Box3().setFromObject(createRunner(p).group).max.y);
   });
 
   it("stands the runner on the ground, about 36 units tall like the legacy figure", () => {
