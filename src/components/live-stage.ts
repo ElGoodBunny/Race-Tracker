@@ -251,10 +251,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
    * only looking down, like the legacy map. The spot form answers through `reply`; nothing is saved here.
    */
   function onTap(cx: number, cy: number) {
-    // A pin shows its name (docs/tasks/038-claude-spots.md) and wins over the course below it.
+    // A pin shows its name (docs/tasks/038-claude-spots.md). Looking down on the race page the tap still sets the
+    // own spot, so a friend can join a group by tapping its pin. Otherwise the pin wins over the course below it.
     const r = canvas.getBoundingClientRect();
-    if (labels?.tap(cx - r.left, cy - r.top)) return;
-    if (!stage.dataset.live) return;
+    const onPin = labels?.tap(cx - r.left, cy - r.top) ?? false;
+    if (!stage.dataset.live || (onPin && !view.flat)) return;
     const g = view.groundAt(cx, cy);
     const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
     if (!n) return;

@@ -92,7 +92,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
   - [ ] km-Marken (gehört zu Schritt 7)
 - [x] 11. **Spots:** Pins, Avatare als Grüppchen, Passieren, Konfetti, Meldung, Liste "Als Nächstes". Prüfpunkt: Check "Spots werden wirklich passiert" als Test: genau beim Überschreiten, nicht doppelt, auch beim Vorspulen über mehrere Spots
-  - [x] Passieren mit Test, Meldung, Konfetti, "Als Nächstes" (Pakete 012, 015, 025). Zuschauer als eine Figur pro Spot, mehrere Konfetti gleichzeitig (Paket 038)
+  - [x] Passieren mit Test, Meldung, Konfetti, "Als Nächstes" (Pakete 012, 015, 025). Zuschauer als eine Figur pro Spot, mehrere Konfetti gleichzeitig (Paket 038). Offen: mit Spots bis 81 statt 60 Zeichenaufrufe, Entscheidung mit der Messung auf Dimas Handy (Schritt 15)
 - [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Zahlen in Geist Mono
   - [x] Obere Leiste, Panel und Bottom Sheet auf `/dev/live` mit Replay-Daten, Sichtprüfung hell und dunkel, Desktop und Handy (`docs/decisions/2026-11-13-3d-konzept.md`)
   - [ ] Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split (brauchen Supabase, Wetterquelle und offizielle Splits)

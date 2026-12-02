@@ -1,6 +1,6 @@
 # 038 Spots fertig: Zuschauer, mehrere Konfetti, Name beim Antippen
 Besitzer: claude
-Status: review
+Status: review (Prüfpunkt Budget verfehlt, Entscheidung bei Dima)
 Branch: claude/038-spots (von `phase-2`)
 Roadmap: Phase 2, Schritt 11 (Spots) und der offene Punkt "Spot-Namen in der Übersicht beim Antippen" unter Schritt 10
 
@@ -18,7 +18,7 @@ Von Schritt 11 steht das meiste schon: Passieren mit dem Check "Spots werden wir
 - **Kleiner als der Läufer**: Figur mit 0,8 × `figureScale`, rund 27 statt 38 Einheiten hoch
 - **Hüpfen nur mit Bewegung**: Bei reduzierter Bewegung stehen sie still. Sie halten die Schleife nicht wach (`busy` bleibt beim Konfetti)
 - **Konfetti**: bis zu 3 gleichzeitig, jedes am eigenen Pin
-- **Antippen**: Ein Tipp höchstens 24 px neben einem Pin zeigt dessen Namen und km als Label für 4 s, auch in der Übersicht. Der Pin gewinnt vor der Strecke, der Name vor dem Label des Läufers
+- **Antippen**: Ein Tipp höchstens 24 px neben einem Pin zeigt dessen Namen und km als Label für 4 s, auch in der Übersicht, vor dem Label des Läufers. In der Draufsicht der Rennseite setzt derselbe Tipp weiter den eigenen Spot (Paket 034), sonst geht der Pin vor der Strecke
 
 ## Auftrag
 1. Tests zuerst, rot: Grüppchen bilden (Abstand, Höchstzahl, Nähe zum Läufer, nur Folgemodus), Aussehen aus der id, drei Konfetti bei einem Sprung über drei Spots, Treffer auf einen Pin
@@ -49,13 +49,16 @@ Umgesetzt:
 - `crowds` und `spectatorLook` in `actors.ts`: eine Figur pro Spot, Gruppen bis 50 m, höchstens 4 pro Gruppe, nur im Folgemodus, höchstens 600 m vom Läufer, höchstens 8 in der Szene. Aufbau und Abbau mit den Pins und beim Farbwechsel
 - `createSpectator` in `figures.ts` fasst alle Teile zu einem Mesh mit Farben pro Ecke zusammen (`bakeStatic`): 2 Meshes statt 12. Arme fest oben, die Figur hüpft
 - Bis zu 3 Konfetti gleichzeitig, jedes am eigenen Pin. Ohne fliegende Stücke unsichtbar
-- `pinAt` und `tap` in `labels.ts`, in `live-stage.ts` vor dem Setzen eines Spots per Tipp. Name und km für 4 s, auch in der Übersicht
+- `pinAt` und `tap` in `labels.ts`, in `live-stage.ts` vor dem Setzen eines Spots per Tipp. Name und km für 4 s, auch in der Übersicht. In der Draufsicht der Rennseite setzt der Tipp auf einen Pin zusätzlich den eigenen Spot wie bisher
 - Dev-Hook `__live.setSpots` zum Messen mit vielen Spots
 
 Geprüft:
 - Tests zuerst rot (14 Fälle in `actors`, `figures`, `labels`), dann grün. `npm run check` 0 Fehler, `npm test` 443 grün, `npm run build` grün, `npm run e2e` 9 grün, 3D-Code weiter etwa 164 kB gzip
-- Budget mit 30 Spots: bis 102.158 Dreiecke, 66 bis 72 Zeichenaufrufe statt 54 bis 57. Tabelle und Entscheidung in `docs/decisions/2026-11-13-3d-konzept.md`, Nachtrag 02.12.
+- **Prüfpunkt 60 Zeichenaufrufe verfehlt.** Ungünstiger Fall, zwei volle Gruppen vor dem Läufer: bis 108.138 Dreiecke (unter 120.000), aber 69 bis 81 Zeichenaufrufe statt 54 bis 57. Vorschlag in `docs/decisions/2026-11-13-3d-konzept.md`, Nachtrag 02.12.: 60 für die Stadt, Spots dazu, Entscheidung über die Messung auf Dimas Handy. Dima kann das ablehnen
 - Sichtprüfung in `docs/decisions/2026-12-02-spots/`: km 21 im Folgemodus und Übersicht, hell und dunkel, Desktop 1280 × 900 und Handy 390 × 844. Figuren stehen hinter den Pins neben der Strecke, kleiner als der Läufer, in der Übersicht keine. Antippen per Playwright: vorher nur "Dima", nach dem Tipp "Deniz 21,3 km", nach 4,5 s wieder "Dima"
+- Mit Bewegung, 60× über vier Spots: Meldungen "Ben passiert", "Carla passiert", "Deniz passiert" jeweils beim Überschreiten, Konfetti am Pin, keine Konsolenfehler. Ein Bild mit Konfetti in der Mitte des Fluges geprüft. Figuren beim Auftauchen in 600 m Entfernung nicht gesehen, die Kamera dreht bei 60× in Kurven nach
+- `/dev/figures` nach dem Zusammenfassen (`dev-figures-hell.jpg`): Gesichter, Frisuren und Farben wie vorher, die Arme sind jetzt fest oben statt winkend
+- Tipp auf einen Pin in der Draufsicht der Rennseite nicht im Browser geprüft, die Seite braucht Supabase
 - Erster Versuch stellte die Figuren außen neben den Pin, dort standen sie im Häuserblock und waren nicht zu sehen
 
 Offen:
