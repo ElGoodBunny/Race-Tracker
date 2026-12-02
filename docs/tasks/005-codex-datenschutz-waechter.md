@@ -1,6 +1,6 @@
 # 005 Playwright-Wächter für den Datenschutz
 Besitzer: codex
-Status: offen
+Status: review
 Branch: codex/005-datenschutz-waechter (von `phase-2`)
 Roadmap: Phase 1 "Gast-Onboarding" (Prüfpunkt § 25 TDDDG) und Phase 4 "Keine Dritt-Requests aus dem Browser"
 
@@ -49,5 +49,14 @@ Tests für Replay und für Schreiben als Gast (kommen, wenn das Gast-Onboarding 
 ## Rückfragen
 
 ## Ergebnis
+- Erledigt: `e2e/privacy.e2e.ts` lädt vor dem Lesen von `PUBLIC_SUPABASE_URL` per `process.loadEnvFile()`, ohne eine `.env` anzulegen. Beide Datenschutztests scrollen schrittweise bis ans Seitenende, warten dort auf drei stabile Höhenmessungen und anschließend auf `networkidle` plus 2 Sekunden.
+- Geprüft: `npm run check` erfolgreich (118 Dateien, 0 Fehler, 0 Warnungen, 0 Hinweise); `npm test` erfolgreich (37 Dateien, 429 Tests). `PUBLIC_SUPABASE_URL=https://beispiel.supabase.co PUBLIC_SUPABASE_ANON_KEY=x npm run e2e -- e2e/privacy.e2e.ts` nach der Scroll-Korrektur: 6 Tests bestanden. Ein lokal abgefangener Probe-Request an `beispiel.supabase.co` wurde von der Allowlist akzeptiert. Es wurde keine `.env` angelegt.
+- Gesamtsuite: Der Lauf mit Platzhalter-Supabase-Variablen bestand 14 von 15 Tests; derselbe unberührte Test `e2e/pinch.e2e.ts` schlug zweimal im Gesamtlauf mit `maxStep` 6.51 statt unter 5 fehl. Isoliert bestand er (`maxStep` 3.44). Er wurde nicht geändert.
+- Gegenprobe: Der Host-Test schlug mit dem temporären Google-Fonts-Link erwartungsgemäß fehl und meldete: `Nicht erlaubte Hosts auf /: - fonts.googleapis.com: https://fonts.googleapis.com/css2?family=Inter`. Die temporäre Änderung wurde zurückgenommen; `git diff -- src/` ist leer.
+- Offen: Der im Paket referenzierte Abschnitt „Recht und Datenschutz“ fehlt weiterhin in `docs/ROADMAP.md`; laut Review passt Claude das Paket an. Die intermittierende Pinch-Prüfung bleibt unverändert.
+- Abweichung: Keine. Die im Auftrag erlaubte Ergänzung eines Playwright-Skripts war nicht nötig.
 
 ## Review
+1. Erledigt: `.env` wird im Playwright-Prozess vor dem Auslesen der Supabase-URL geladen; mit den Platzhaltervariablen wurde ein Supabase-Host-Request lokal abgefangen und als erlaubt geprüft. Keine `.env` erstellt.
+2. Erledigt: Beide Tests scrollen bis ans tatsächliche Seitenende und prüfen dort drei aufeinanderfolgende stabile Höhenmessungen, bevor `networkidle` und die zusätzliche Wartezeit starten.
+3. Bestätigt: Der Roadmap-Abschnitt fehlt tatsächlich; entsprechend der Review-Rückmeldung keine Änderung daran vorgenommen.
