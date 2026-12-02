@@ -41,6 +41,15 @@ export async function loadGuest(client: SupabaseClient): Promise<Guest | null> {
   return { id, name: (row as { display_name?: string } | null)?.display_name ?? null };
 }
 
+/**
+ * Why the guest form must not go out yet, or null. A new sign-in without a token is refused by Supabase as soon as
+ * a site key is set, so this asks for the site key, not for the widget (docs/tasks/051-claude-turnstile.md).
+ */
+export function captchaHint(s: { siteKey?: string; signedIn: boolean; widget: boolean; token?: string }): string | null {
+  if (!s.siteKey || s.signedIn || s.token) return null;
+  return s.widget ? "Bestätig kurz unten, dass du kein Bot bist." : "Die Prüfung gegen Bots lädt noch. Tipp gleich nochmal.";
+}
+
 /** Signs in anonymously if there is no session yet, then saves the name. */
 export async function becomeGuest(client: SupabaseClient, name: string, captchaToken?: string): Promise<{ guest: Guest } | { error: string }> {
   const { data } = await client.auth.getSession();

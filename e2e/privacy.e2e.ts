@@ -6,7 +6,8 @@ try {
   process.loadEnvFile();
 } catch {}
 
-// Add the CAPTCHA host here when CAPTCHA support is introduced.
+// challenges.cloudflare.com stays out on purpose: Turnstile may load only on the first write, never on page load
+// (docs/decisions/2026-11-25-turnstile.md).
 const ALLOWED_EXTRA_HOSTS = process.env.PUBLIC_SUPABASE_URL
   ? [new URL(process.env.PUBLIC_SUPABASE_URL).host]
   : [];

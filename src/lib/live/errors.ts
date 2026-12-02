@@ -15,6 +15,8 @@ const KNOWN: [code: string, message: RegExp, text: string][] = [
   // Auth errors on the anonymous sign-in carry a string code (supabase-js AuthApiError.code).
   ["captcha_failed", /./, "Die Prüfung gegen Bots hat nicht geklappt. Bitte nochmal versuchen."],
   ["anonymous_provider_disabled", /./, "Mitschreiben ist gerade abgeschaltet."],
+  // Limit for anonymous sign-ins per IP, set in the Supabase dashboard (docs/tasks/051-claude-turnstile.md).
+  ["over_request_rate_limit", /./, "Zu viele Anmeldungen aus deinem Netz. Versuch es später nochmal."],
   // Functions that refuse and RLS that rejects a row both report 42501.
   ["42501", /./, "Du hast hier nur Leserechte."],
 ];

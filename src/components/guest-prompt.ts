@@ -1,7 +1,7 @@
 // Browser side of GuestPrompt.astro: asks for the name on the first write and signs in anonymously with Turnstile
 // (docs/tasks/024-claude-pinnwand-gast.md). Pinboard and spots each have one, the guest is shared through guestStore.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { becomeGuest, checkName, type Guest } from "../lib/live/guest";
+import { becomeGuest, captchaHint, checkName, type Guest } from "../lib/live/guest";
 import { guestStore } from "../lib/live/page";
 
 const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -23,11 +23,14 @@ export function loadTurnstile(): Promise<Turnstile> {
     const s = document.createElement("script");
     s.src = TURNSTILE_SRC;
     s.async = true;
-    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile missing")));
-    s.onerror = () => {
+    // A failed load is forgotten, so the next try loads again without reloading the page.
+    const fail = (why: string) => {
       turnstileLoad = null;
-      reject(new Error("turnstile failed"));
+      s.remove();
+      reject(new Error(why));
     };
+    s.onload = () => (window.turnstile ? resolve(window.turnstile) : fail("turnstile missing"));
+    s.onerror = () => fail("turnstile failed");
     document.head.append(s);
   });
   return turnstileLoad;
@@ -77,6 +80,10 @@ export function guestPrompt(form: HTMLFormElement, db: SupabaseClient, setBusy: 
     const name = store.get()?.name;
     if (name && !input.value) input.value = name;
     input.focus();
+    mountCaptcha();
+  }
+
+  function mountCaptcha() {
     if (!siteKey || captchaId) return;
     loadTurnstile()
       .then((ts) => {
@@ -108,8 +115,11 @@ export function guestPrompt(form: HTMLFormElement, db: SupabaseClient, setBusy: 
       input.focus();
       return;
     }
-    if (!store.get() && captchaId && !captchaToken) {
-      fieldErr(input, err, "Bestätig kurz unten, dass du kein Bot bist.");
+    const hint = captchaHint({ siteKey, signedIn: !!store.get(), widget: !!captchaId, token: captchaToken });
+    if (hint) {
+      fieldErr(input, err, hint);
+      // Covers a script that failed to load: the next tap tries again.
+      mountCaptcha();
       return;
     }
     fieldErr(input, err, "");
