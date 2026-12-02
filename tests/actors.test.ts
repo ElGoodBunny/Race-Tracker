@@ -3,7 +3,8 @@ import { InstancedMesh } from "three";
 import { describe, expect, it } from "vitest";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
-import { createActors, pinPosition } from "../src/lib/view3d/actors";
+import { createActors, crowds, pinPosition, spectatorLook } from "../src/lib/view3d/actors";
+import { figurePalette } from "../src/lib/figures";
 import type { Frame, SpotState } from "../src/lib/view3d/layer";
 import { makeLocal, makeTrack, toThree } from "../src/lib/view3d/world";
 
@@ -32,5 +33,93 @@ describe("createActors, confetti (package 015)", () => {
     // And it stays at the pin, which moves in next to the course.
     const { x, y } = pinPosition(track, 13.9, 0.55, 0.55);
     expect(confetti.position.toArray()).toEqual(toThree(x, y));
+  });
+});
+
+const at = (id: string, km: number, passed = false): SpotState => ({ id, name: id, km, passed });
+
+describe("crowds (package 038)", () => {
+  it("puts spots at most 50 m apart into one group at the first pin, with one figure per spot", () => {
+    const g = crowds([at("b", 10.04), at("a", 10), at("c", 10.2)], 10, "follow");
+    expect(g).toEqual([
+      { km: 10, ids: ["a", "b"] },
+      { km: 10.2, ids: ["c"] },
+    ]);
+  });
+
+  it("measures the 50 m from the first spot of the group, so a row of spots does not chain into one", () => {
+    const g = crowds([at("a", 10), at("b", 10.04), at("c", 10.08)], 10, "follow");
+    expect(g.map((c) => c.ids)).toEqual([["a", "b"], ["c"]]);
+  });
+
+  it("shows at most 4 figures per group", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id, i) => at(id, 5 + i * 0.01));
+    expect(crowds(five, 5, "follow")[0].ids).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("only while following, and only within 600 m of the runner", () => {
+    const spots = [at("near", 12.5), at("behind", 11.45), at("far", 12.7)];
+    expect(crowds(spots, 12, "follow").map((c) => c.km)).toEqual([11.45, 12.5]);
+    expect(crowds(spots, 12, "overview")).toEqual([]);
+  });
+
+  it("keeps at most 8 figures in the scene, the groups nearest to the runner first", () => {
+    const spots = [0, 1, 2].flatMap((g) => ["a", "b", "c", "d"].map((id, i) => at(`${g}${id}`, 20 + g * 0.2 + i * 0.01)));
+    const g = crowds(spots, 20.3, "follow");
+    expect(g.map((c) => c.km)).toEqual([20.2, 20.4]);
+  });
+});
+
+describe("spectatorLook (package 038)", () => {
+  const p = figurePalette(tokens, false);
+
+  it("depends on the spot id only, so deleting another spot changes nobody", () => {
+    expect(spectatorLook("spot-1", p)).toEqual(spectatorLook("spot-1", p));
+  });
+
+  it("takes every colour from the palette", () => {
+    for (const id of ["a", "b", "c", "d", "e", "f", "g"]) {
+      const l = spectatorLook(id, p);
+      expect(p.flags).toContain(l.shirt);
+      expect(p.skin).toContain(l.skin);
+      expect(p.hair).toContain(l.hair);
+      expect([0, 1, 2]).toContain(l.style);
+    }
+  });
+
+  it("gives different spots different looks", () => {
+    const looks = new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => JSON.stringify(spectatorLook(id, p))));
+    expect(looks.size).toBeGreaterThan(4);
+  });
+});
+
+describe("createActors, spectators and confetti (package 038)", () => {
+  const follow = (spots: SpotState[], km: number, mode = "follow"): Frame =>
+    ({ ...frame(spots, 0.55), mode, sample: { km }, runner: { x: 0, y: 0, heading: 0 } }) as unknown as Frame;
+  const named = (actors: ReturnType<typeof createActors>, name: string) => actors.object!.children.filter((c) => c.name === name);
+
+  it("places one spectator per spot near the runner while following, none in the overview", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    const spots = [at("a", 12.3), at("b", 12.32), at("far", 20)];
+    actors.frame!(follow(spots, 12));
+    expect(named(actors, "spectator")).toHaveLength(2);
+    actors.frame!(follow(spots, 12, "overview"));
+    expect(named(actors, "spectator")).toHaveLength(0);
+  });
+
+  it("bursts confetti at every spot passed in one jump, each at its own pin", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    const kms = [10, 11, 12];
+    actors.frame!(frame(kms.map((k) => at(`s${k}`, k)), 0.55));
+    actors.frame!(frame(kms.map((k) => at(`s${k}`, k, true)), 0.55));
+    const bursts = actors.object!.children.filter((c) => c instanceof InstancedMesh);
+    const want = kms.map((k) => {
+      const { x, y } = pinPosition(track, k, 0.55, 0.55);
+      return toThree(x, y);
+    });
+    expect(bursts.map((b) => b.position.toArray())).toEqual(want);
+    expect(actors.busy!()).toBe(true);
   });
 });
