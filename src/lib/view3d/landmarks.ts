@@ -9,6 +9,11 @@
 // The article gives no heights for the other towers, only their order (apostles, Evangelists, Mary, Jesus), and gives
 // the star on the Mary tower as twelve pointed and 7 m across. Those heights, the shape of the towers, the cross, the
 // roofs and the gables, and where exactly everything stands, are an approximation on the axes of the OSM outline.
+//
+// Elbphilharmonie (package 067). Form from the legacy artifact (legacy/hamburg-2026.html, buildLandmarks): the brick
+// Kaispeicher A 37 m high, on it the glass top with a wavy roof between 84 and 108 m. The legacy drew a 120 × 40 m box
+// turned by 0.38 rad. Here the walls stand on the OSM outline (way 24981342, about 108 × 83 m) and the wave of the
+// legacy runs along its long side, its east end to the east. Brick and glass have tokens of their own.
 
 import {
   BoxGeometry,
@@ -25,6 +30,7 @@ import {
   MeshLambertMaterial,
   Quaternion,
   Shape,
+  ShapeUtils,
   Vector2,
   Vector3,
 } from "three";
@@ -249,6 +255,122 @@ export function sagradaGeometry(ring: number[]): BufferGeometry {
   return sagradaModel(ring).geometry;
 }
 
+/** Height of the brick warehouse (legacy). */
+const BRICK_M = 37;
+/** Roof of the glass top along the building, as in the legacy: position from -58 (west end) to 58 (east end), height in m. */
+export const ELPHI_WAVE: readonly (readonly [number, number])[] = [[-58, 86], [-50, 95], [-36, 88], [-20, 104], [-4, 94], [14, 108], [30, 90], [44, 97], [58, 84]];
+
+/** Direction of the long side of the smallest rectangle around the outline, pointing east. Unit vector in scene metres. */
+function longAxis(ring: number[]): [number, number] {
+  let best = Infinity;
+  let axis: [number, number] = [1, 0];
+  for (let i = 0; i + 3 < ring.length; i += 2) {
+    const len = Math.hypot(ring[i + 2] - ring[i], ring[i + 3] - ring[i + 1]);
+    if (len < 1e-6) continue;
+    const a: [number, number] = [(ring[i + 2] - ring[i]) / len, (ring[i + 3] - ring[i + 1]) / len];
+    const us: number[] = [];
+    const vs: number[] = [];
+    for (let j = 0; j < ring.length; j += 2) {
+      us.push(ring[j] * a[0] + ring[j + 1] * a[1]);
+      vs.push(ring[j + 1] * a[0] - ring[j] * a[1]);
+    }
+    const [lu, lv] = [Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs)];
+    if (lu * lv < best) [best, axis] = [lu * lv, lu >= lv ? a : [-a[1], a[0]]];
+  }
+  return axis[0] < 0 ? [-axis[0], -axis[1]] : axis;
+}
+
+type P2 = [number, number];
+type P3 = [number, number, number];
+
+/** The Elbphilharmonie on its OSM outline: brick walls, glass walls and the wavy glass roof (package 067). */
+export function elphiModel(ring: number[]): Model {
+  const pts: P2[] = [];
+  for (let i = 0; i < ring.length - 2; i += 2) pts.push([ring[i], ring[i + 1]]);
+  const ax = longAxis(ring);
+  const along = (p: P2) => p[0] * ax[0] + p[1] * ax[1];
+  const [u0, u1] = [Math.min(...pts.map(along)), Math.max(...pts.map(along))];
+  const knots = ELPHI_WAVE.map(([x, h]) => [u0 + ((x + 58) / 116) * (u1 - u0), h] as P2);
+  const roof = (p: P2) => {
+    const u = along(p);
+    let k = 1;
+    while (k < knots.length - 1 && u > knots[k][0]) k++;
+    const [[a, ha], [b, hb]] = [knots[k - 1], knots[k]];
+    return ha + Math.min(1, Math.max(0, (u - a) / (b - a))) * (hb - ha);
+  };
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [p, q] = [pts[i], pts[(i + 1) % pts.length]];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  const turn = area > 0 ? 1 : -1;
+  const at = (p: P2, h: number): P3 => [p[0], h, -p[1]];
+  // A triangle turned so that it faces `face` (scene x, height, scene -y).
+  const tri = (out: number[], a: P3, b: P3, c: P3, face: P3) => {
+    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const dot = (uy * vz - uz * vy) * face[0] + (uz * vx - ux * vz) * face[1] + (ux * vy - uy * vx) * face[2];
+    out.push(...a, ...(dot < 0 ? c : b), ...(dot < 0 ? b : c));
+  };
+  const quad = (out: number[], s: P2, e: P2, sLo: number, eLo: number, sHi: number, eHi: number, face: P3) => {
+    tri(out, at(s, sLo), at(e, eLo), at(e, eHi), face);
+    tri(out, at(s, sLo), at(e, eHi), at(s, sHi), face);
+  };
+
+  const brick: number[] = [];
+  const glass: number[] = [];
+  // Walls, split where the roof bends, so the glass follows the wave exactly.
+  for (let i = 0; i < pts.length; i++) {
+    const [p, q] = [pts[i], pts[(i + 1) % pts.length]];
+    const face: P3 = [turn * (q[1] - p[1]), 0, turn * (q[0] - p[0])];
+    const [up, uq] = [along(p), along(q)];
+    const ts = [0, ...knots.map(([u]) => (u - up) / (uq - up)).filter((t) => t > 1e-9 && t < 1 - 1e-9).sort((a, b) => a - b), 1];
+    for (let k = 1; k < ts.length; k++) {
+      const s: P2 = [p[0] + ts[k - 1] * (q[0] - p[0]), p[1] + ts[k - 1] * (q[1] - p[1])];
+      const e: P2 = [p[0] + ts[k] * (q[0] - p[0]), p[1] + ts[k] * (q[1] - p[1])];
+      quad(brick, s, e, 0, 0, BRICK_M, BRICK_M, face);
+      quad(glass, s, e, BRICK_M, BRICK_M, roof(s), roof(e), face);
+    }
+  }
+  // Roof: the outline cut into strips between the bends, each strip flat in itself.
+  const clip = (poly: P2[], keep: (p: P2) => number): P2[] => {
+    const out: P2[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [prev, cur] = [poly[(i + poly.length - 1) % poly.length], poly[i]];
+      const [dp, dc] = [keep(prev), keep(cur)];
+      const cut = (): P2 => {
+        const t = dp / (dp - dc);
+        return [prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])];
+      };
+      if (dc >= 0) {
+        if (dp < 0) out.push(cut());
+        out.push(cur);
+      } else if (dp >= 0) out.push(cut());
+    }
+    return out.filter((p, i) => Math.hypot(p[0] - out[(i + 1) % out.length][0], p[1] - out[(i + 1) % out.length][1]) > 1e-6);
+  };
+  for (let k = 1; k < knots.length; k++) {
+    const strip = clip(clip(pts, (p) => along(p) - knots[k - 1][0]), (p) => knots[k][0] - along(p));
+    if (strip.length < 3) continue;
+    for (const [a, b, c] of ShapeUtils.triangulateShape(strip.map(([x, y]) => new Vector2(x, y)), [])) {
+      tri(glass, at(strip[a], roof(strip[a])), at(strip[b], roof(strip[b])), at(strip[c], roof(strip[c])), [0, 1, 0]);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array([...brick, ...glass]), 3));
+  geometry.computeVertexNormals();
+  const [nb, ng] = [brick.length / 3, glass.length / 3];
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array((nb + ng) * 3), 3));
+  return {
+    geometry,
+    ranges: [
+      { key: "landmark-brick", part: "warehouse", start: 0, count: nb },
+      { key: "landmark-glass", part: "glass", start: nb, count: ng },
+    ],
+  };
+}
+
 /** Colours every run of vertices from its token. */
 export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange[], tokens: Tokens): void {
   const color = geometry.getAttribute("color") as BufferAttribute;
@@ -260,7 +382,7 @@ export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange
   color.needsUpdate = true;
 }
 
-const MODELS: Record<string, (ring: number[]) => Model> = { "sagrada-familia": sagradaModel };
+const MODELS: Record<string, (ring: number[]) => Model> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
 
 /** All landmarks of the scene with a model, painted from the tokens. */
 export function createLandmarks(list: readonly { key: string; ring: number[] }[]): Layer {

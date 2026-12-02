@@ -37,13 +37,13 @@ describe("packScene and unpackScene", () => {
     expect(() => packScene({ ...tiny, parks: [[0, 0, 10.25, 0, 10, 10, 0, 0]] })).toThrow(/grid/);
   });
 
-  it("Hamburg decodes to exactly the pinned geometry (outlines simplified in step 5b)", () => {
+  it("Hamburg decodes to exactly the pinned geometry (outlines simplified in step 5b, Elbphilharmonie as landmark in 067)", () => {
     const scene = unpackScene(
       JSON.parse(readFileSync("public/data/hamburg-2026/scene.json", "utf8")),
       JSON.parse(readFileSync("public/data/hamburg-2026/trees.json", "utf8")),
     );
     const sha = createHash("sha256").update(JSON.stringify(scene)).digest("hex");
-    expect(sha).toBe("03c8ad045d96e37e76eb1488860b61145fc5b8cc877f8e40a1f9bdb87123db08");
+    expect(sha).toBe("4949a6dec8a4e4693ff8442ae5836f2ea19382c8a68d1c20e084609767b8c0e2");
   });
 
   it("Hamburg on disk decodes and encodes to the same data", () => {
