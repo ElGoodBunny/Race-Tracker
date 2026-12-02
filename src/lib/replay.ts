@@ -29,6 +29,8 @@ export interface StreamInput {
 
 const MAX_SPEED = 8; // m/s
 const BACKTRACK_KM = 0.2;
+/** A best match further off the route than this (m) means the window lost the runner. */
+const FAR_M = 30;
 
 /**
  * Project every sample onto the route. The search window follows the previous match,
@@ -50,22 +52,25 @@ export function projectOnCourse(course: CourseData, input: StreamInput, cadenceI
     const dt = i ? input.time[i] - input.time[i - 1] : 0;
     const maxKm = i === 0 ? Infinity : lastKm + (dt * MAX_SPEED) / 1000;
     let best = { cost: Infinity, km: lastKm, seg };
-    const from = Math.max(1, seg - 2);
-    const to = Math.min(pts.length - 1, seg + 12);
-    for (let s = from; s <= to; s++) {
-      const a = pts[s - 1];
-      const b = pts[s];
-      const dx = b[0] - a[0];
-      const dy = b[1] - a[1];
-      const len = dx * dx + dy * dy || 1;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / len));
-      const d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
-      const raw = course.km[s - 1] + t * (course.km[s] - course.km[s - 1]);
-      const km = Math.min(maxKm, raw);
-      if (km < lastKm - BACKTRACK_KM) continue;
-      const cost = d + (raw - km) * 1000;
-      if (cost < best.cost) best = { cost, km, seg: s };
-    }
+    const search = (from: number, to: number) => {
+      for (let s = from; s <= to; s++) {
+        const a = pts[s - 1];
+        const b = pts[s];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const len = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / len));
+        const d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
+        const raw = course.km[s - 1] + t * (course.km[s] - course.km[s - 1]);
+        const km = Math.min(maxKm, raw);
+        if (km < lastKm - BACKTRACK_KM) continue;
+        const cost = d + (raw - km) * 1000;
+        if (cost < best.cost) best = { cost, km, seg: s };
+      }
+    };
+    search(Math.max(1, seg - 2), Math.min(pts.length - 1, seg + 12));
+    // Live telemetry can start mid-race or come back after a hole: nothing close in the window, so search the whole course.
+    if (best.cost > FAR_M) search(1, pts.length - 1);
     seg = best.seg;
     lastKm = Math.max(lastKm, best.km);
     const cad = input.cadence?.[i];

@@ -78,15 +78,23 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let telemetry: TelemetryRow[] = [];
   /** Race time of the newest known point, for the real age of the data in the HUD. */
   let newestT: number | null = null;
-  const liveSource = createLiveSource({ staleS: LIVE_STALE_S, course: race.course, targetSec: race.targetSec });
-  const timeAt = (now: number) => (live ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
+  const newLiveSource = () => createLiveSource({ staleS: LIVE_STALE_S, course: race.course, targetSec: race.targetSec });
+  let liveSource = newLiveSource();
+  /** Live on the view: after the start, and after the finish only while rows are there (archived rows are the replay again). */
+  const liveOn = () => !!live && (live.finishedMs == null || newestT != null);
+  const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
   /** Rows or start changed: new points for the live source and the statistics, the shown km goes on without a step. */
   function applyTelemetry() {
     if (!live) return;
     const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
+    const first = newestT == null && pts.length > 0;
     newestT = pts.length ? pts[pts.length - 1].t : null;
-    liveSource.setPoints(pts, timeAt(performance.now()));
-    stats = createStats(pts);
+    const t = timeAt(performance.now());
+    liveSource.setPoints(pts, t);
+    // The first points jump from the estimate to the measured km: spots in between count as passed without confetti.
+    if (first) tracker.reset(liveSource.sampleAt(t).km);
+    el("controls").hidden = liveOn();
+    stats = createStats(liveOn() ? pts : known());
     splitCount = -1;
   }
   /** Start, finish or reset from the race row. Without a start the demo runs as before. */
@@ -96,7 +104,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (next?.startMs === live?.startMs && next?.finishedMs === live?.finishedMs) return;
     const entering = !!next !== !!live || next?.startMs !== live?.startMs;
     live = next;
-    el("controls").hidden = !!live;
+    if (entering) {
+      // A new start (or a reset) counts from scratch, without fading from the old position.
+      liveSource = newLiveSource();
+      newestT = null;
+    }
+    el("controls").hidden = liveOn();
     if (live) {
       applyTelemetry();
       // Spots behind the runner count as passed without confetti, as after a seek.
@@ -331,11 +344,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       onTap,
       // One measurement per frame: clock, source, events, then the view and the HUD get the same sample.
       tick(now) {
-        const sample = (live ? liveSource : source).sampleAt(timeAt(now));
+        const sample = (liveOn() ? liveSource : source).sampleAt(timeAt(now));
         announce(tracker.update(sample.km, spots));
         view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id) })));
         showHud(sample);
-        if (!live && clock.playing && sample.t >= source.duration) setPlaying(false, now);
+        if (!liveOn() && clock.playing && sample.t >= source.duration) setPlaying(false, now);
       },
       onState({ mode, free }) {
         for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.setAttribute("aria-pressed", String(!free && b.dataset.mode === mode));

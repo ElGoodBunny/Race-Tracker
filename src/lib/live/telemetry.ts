@@ -75,7 +75,10 @@ export function liveTime(nowMs: number, startMs: number, finishedMs: number | nu
 
 export interface LiveSource {
   readonly duration: number;
-  /** New points known at shown time t. The shown km continues from where it was, without a step back. */
+  /**
+   * New points known at shown time t. The shown km continues from where it was, without a step back.
+   * The first points after none jump straight to the measured km: until then only the target pace was shown.
+   */
   setPoints(points: readonly ReplaySample[], t: number): void;
   sampleAt(t: number): Sample;
 }
@@ -89,7 +92,7 @@ export interface LiveSource {
 export function createLiveSource(o: MixOptions): LiveSource {
   let inner = mixedSource([], o);
   let fade = { offset: 0, fromKm: 0, blendKm: BLEND_MIN_KM };
-  let started = false;
+  let measured = false;
   const sampleAt = (t: number): Sample => {
     const s = inner.sampleAt(t);
     const w = fade.offset ? Math.max(0, 1 - (s.km - fade.fromKm) / fade.blendKm) : 0;
@@ -103,8 +106,8 @@ export function createLiveSource(o: MixOptions): LiveSource {
       return inner.duration;
     },
     setPoints(points, t) {
-      const before = started ? sampleAt(t).km : null;
-      started = true;
+      const before = measured ? sampleAt(t).km : null;
+      measured = points.length > 0;
       inner = mixedSource(points, o);
       const now = inner.sampleAt(t).km;
       const offset = before == null ? 0 : before - now;

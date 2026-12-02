@@ -35,6 +35,16 @@ describe("rowsToPoints", () => {
     expect([pts[0].lat, pts[0].lng]).toEqual(latLngAt(hamburg, 1.2));
   });
 
+  it("projects right after a 10 minute hole without backfill", () => {
+    const rows = [row(300), row(600), row(1200), row(1500)];
+    expect(rowsToPoints(rows, START, hamburg).map((p) => p.km)).toEqual([1, 2, 4, 5].map((k) => expect.closeTo(k, 1)));
+  });
+
+  it("projects right when the rows begin in the middle of the race", () => {
+    const rows = [row(3000), row(3010), row(3300)];
+    expect(rowsToPoints(rows, START, hamburg).map((p) => p.km)).toEqual([10, 10.033, 11].map((k) => expect.closeTo(k, 1)));
+  });
+
   it("drops rows without position and km", () => {
     expect(rowsToPoints([row(10, { lat: null, lng: null }), row(20)], START, hamburg).map((p) => p.t)).toEqual([20]);
   });
@@ -111,6 +121,13 @@ describe("createLiveSource", () => {
     const out = play(3000, 3700, (wall) => points.filter((p) => (wall < 3100 + 10 || wall >= 3300 ? p.t <= wall - 10 : p.t <= 3100)));
     expectSmooth(out);
     expect(out.at(-1)!.km).toBeCloseTo(mixedSource(points, opts).sampleAt(out.at(-1)!.t).km, 3);
+  });
+
+  it("the first points after an empty start show the measured km at once, without fading in", () => {
+    const live = createLiveSource(opts);
+    live.setPoints([], 3600);
+    live.setPoints(points.filter((p) => p.t <= 3590), 3570);
+    expect(live.sampleAt(3570).km).toBeCloseTo(mixedSource(points, opts).sampleAt(3570).km, 6);
   });
 
   it("without any telemetry runs on the estimate from the target time", () => {
