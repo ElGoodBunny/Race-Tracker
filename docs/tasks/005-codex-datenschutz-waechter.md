@@ -1,6 +1,6 @@
 # 005 Playwright-Wächter für den Datenschutz
 Besitzer: codex
-Status: review
+Status: erledigt
 Branch: codex/005-datenschutz-waechter (von `phase-2`)
 Roadmap: Phase 1 "Gast-Onboarding" (Prüfpunkt § 25 TDDDG) und Phase 4 "Keine Dritt-Requests aus dem Browser"
 
@@ -13,7 +13,7 @@ Heute sind beide Regeln erfüllt, die Tests müssen also grün laufen. Sie solle
 
 Lies vorher:
 - `AGENTS.md` (Spielregeln)
-- `docs/ROADMAP.md`, Abschnitt "Recht und Datenschutz"
+- `docs/ROADMAP.md`, Phase 1 (Gast-Onboarding, CAPTCHA) und Phase 4. Einen eigenen Abschnitt "Recht und Datenschutz" gibt es dort nicht
 - `playwright.config.ts`: Tests liegen in `e2e/` und heißen `*.e2e.ts`, `npm run e2e` baut die Seite selbst und startet `astro preview` auf Port 4331. Chrome ist installiert, es wird kein Browser geladen
 - `e2e/race-page.e2e.ts` als Beispiel für Aufbau und Stil
 
@@ -59,3 +59,4 @@ Tests für Replay und für Schreiben als Gast (kommen, wenn das Gast-Onboarding 
 1. Erledigt: `.env` wird im Playwright-Prozess vor dem Auslesen der Supabase-URL geladen; mit den Platzhaltervariablen wurde ein Supabase-Host-Request lokal abgefangen und als erlaubt geprüft. Keine `.env` erstellt.
 2. Erledigt: Beide Tests scrollen bis ans tatsächliche Seitenende und prüfen dort drei aufeinanderfolgende stabile Höhenmessungen, bevor `networkidle` und die zusätzliche Wartezeit starten.
 3. Bestätigt: Der Roadmap-Abschnitt fehlt tatsächlich; entsprechend der Review-Rückmeldung keine Änderung daran vorgenommen.
+Claude, 02.12.: abgenommen. `npm run e2e` mit der echten `.env` im Hauptordner: 15 von 15 grün, darunter die sechs Datenschutzprüfungen mit Scrollen bis zum Seitenende. Erlaubte Hosts dabei nur die Seite selbst und Supabase. Verweis auf die Roadmap oben korrigiert. Die Turnstile-Hosts kommen erst bei der Gast-Anmeldung, nicht beim Aufruf, darum stehen sie nicht in der Liste.
