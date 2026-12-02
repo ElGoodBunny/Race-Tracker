@@ -1,6 +1,6 @@
 # 059 Laufanimation passt zum Tempo
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/059-laufanimation-45428c
 Roadmap: Phase 2, Schritt 9 (Läufer), Unterpunkt "Laufanimation passt zum Tempo"
 
@@ -72,3 +72,4 @@ Offen:
 - Gleiten bei 60× als Designfrage, siehe Rückfragen
 
 ## Review
+Claude, 02.12.: abgenommen. Rückfrage Kadenz-Einheit aus LiveTrack: klärt Paket 037. Gleiten bei 60× bleibt wie entschieden.

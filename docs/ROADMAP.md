@@ -48,7 +48,7 @@ Arbeitsweise: Pakete größer schneiden, Ergebnis in einem Commit statt mehrerer
 Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar über die Checkliste.
 - [ ] Supabase-Projekt anlegen, Migration einspielen, Anonymous Sign-in + CAPTCHA aktivieren, Dima als Admin plus Anzeigenamen eintragen
   - [x] 24.11.: Projekt in Frankfurt, drei Migrationen, Barcelona in `races`, Dima als Admin mit Profil, `.env` lokal. Gegen das Projekt geprüft: Lesen geht, `race_secrets` und `admins` leer, anonymes Schreiben scheitert mit `profile required`, `subscribeRace` lädt Barcelona und abonniert (Status `live`)
-  - [x] CAPTCHA (Cloudflare Turnstile) und Limit für anonyme Anmeldungen pro IP: Token vor jeder Gast-Anmeldung, Skript erst beim ersten Schreiben, Limit im Dashboard (Paket 051). Offen: Magic-Link-Login schickt ohne Token
+  - [x] CAPTCHA (Cloudflare Turnstile) und Limit für anonyme Anmeldungen pro IP: Token vor jeder Gast-Anmeldung, Skript erst beim ersten Schreiben, Limit im Dashboard (Paket 051). Magic-Link-Login schickt das Token mit, Skript erst beim Fokus ins Feld (Paket 057)
     - [x] Turnstile bei Gast-Anmeldung und Login, Secret in Supabase, Site Key lokal und am Worker (Paket 024). Offen: Limit pro IP im Dashboard unter Authentication, Rate Limits prüfen (Dima)
 - [x] Migration: sieben Schema-Lücken aus Checkpoint A plus diese drei Entscheidungen, jede mit RLS-Test, beim LiveTrack-Link inklusive der Fälle fremder Host, Subdomain-Trick, `http`, Port und Zugangsdaten in der URL (`docs/decisions/2026-11-12-architektur.md`)
 - [x] Datenschicht `src/lib/live/supabase.ts`: races/spots/messages/checkpoints laden und per Realtime abonnieren
@@ -89,8 +89,8 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Zoom mit zwei Fingern beim Folgen, ohne die Kamera freizugeben (Abstand 100 bis 400 m, Paket 014)
 - [x] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
   - [x] Übersicht 40 bis 44 px statt 26, Streckenband unter dem Läufer statt darüber (Paket 039)
-  - [x] Startnummer als Textur, aus Rennendaten oder Supabase, ohne Nummer kein Feld (Paket 054). Offen: HUD-Zeile nimmt die Nummer noch aus der Rennendatei
-  - [ ] Laufanimation passt zum Tempo: unverändert aus der Kadenz, seit Paket 039 nicht neu geprüft
+  - [x] Startnummer als Textur, aus Rennendaten oder Supabase, ohne Nummer kein Feld (Paket 054). HUD-Zeile mit Nummer und Block aus Supabase (Paket 058)
+  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Offen: Kadenz-Einheit aus LiveTrack (Paket 037)
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
   - [x] km-Marken im Folgemodus, ganze km in der Nähe des Läufers (Paket 040)
@@ -112,6 +112,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [ ] 15. **Einbau in die Rennseite.** Nachladen beim Sichtbarwerden, 2D-Karte als Platzhalter, Rückfall ohne WebGL und bei reduzierter Bewegung. Prüfpunkt: Bundle unter 250 kB gzip aus dem Build. Layout-Verschiebung 0 per Playwright. 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy. Roadmap-Punkte von Phase 2 abhaken
   - [x] Einbau mit Nachladen, 2D-Karte als Platzhalter, Rückfall ohne WebGL. 3D-Bundle 165 kB gzip, Skript der Rennseite 1,2 kB. Layout-Verschiebung 0 per Playwright (Paket 017)
   - [ ] 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy, sobald eine Vorschau online ist
+  - [ ] Bundle-Wächter mit `.env` rot: Supabase-Client (55 kB gzip) lädt beim ersten Laden mit, erstes Laden 75,9 kB statt höchstens 30 kB, nach 3D 248,6 von 250 kB (02.12.). Nachladen in Paket 063
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
 - [ ] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/`
@@ -121,11 +122,13 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
   - [ ] Verzögerung und Schwelle nach Paket 037 festlegen
   - [x] Puls, Kadenz und Höhe hinter dem neuesten Punkt halten, solange "gemessen"
+  - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
+  - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 
 ## Phase 3: Neues Rennen in 10 Minuten
-- [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Offen: Wasserstellen für Barcelona, im Repo gibt es dafür keine Quelle
+- [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Barcelona: 15 Stellen aus dem offiziellen Plan 2026 (Paket 061), Abgleich mit dem Racebook 2027 offen
 - [x] Performance-Budget an Barcelona prüfen
   - [x] Gemessen 25.11. (Paket 035): `scene.json` 442 kB und `trees.json` 138 kB gzip, 3D-Code 164 kB gzip, Übersicht 382.055 Dreiecke, alles unter den Grenzen. Folgemodus alle 300 s des Replays bei 1280 × 800: 34.820 bis 141.348 Dreiecke, über 120.000 bei km 21,0 (133.993), 40,5 (141.348) und 41,4 (122.142)
   - [x] Folgemodus unter 120.000: zwei Kachelstufen, im Folgemodus bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen (Paket 036). 60 Bilder pro Sekunde siehe Schritt 15

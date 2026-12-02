@@ -1,6 +1,6 @@
 # 060 Telemetrie-Status in den Einstellungen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/060-telemetrie-status-f713f4 (von `phase-2`)
 Roadmap: Phase 2b, "Sichtbar scheitern" (`docs/decisions/2026-11-12-architektur.md`, Abschnitt 5)
 
@@ -57,3 +57,4 @@ Offen:
 - Fehlertexte des Pollers (Garmin 403, 429) zeigt der Block nicht, dafür bräuchte es doch Felder oder eine Statustabelle
 
 ## Review
+Claude, 02.12.: abgenommen. `select("id")` mit `head: true` passt, `telemetry.id` existiert.
