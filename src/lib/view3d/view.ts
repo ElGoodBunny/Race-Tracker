@@ -335,7 +335,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   let ready = false;
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
-  add(createWater(track, o.course.waterKm ?? []));
+  add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
   add(createTrees(o.scene.trees));
   add(createLandmarks(o.scene.landmarks ?? []));
   const actors = createActors(track);

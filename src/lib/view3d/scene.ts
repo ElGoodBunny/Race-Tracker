@@ -150,7 +150,7 @@ const FLOW_M_PER_S = 14;
 const RIBBON_ON_TOP_M = 1500;
 
 /** Band width in metres for this frame: 10 m on the ground, at least RIBBON_MIN_PX on screen. */
-function ribbonWidth(f: Frame): number {
+export function ribbonWidth(f: Frame): number {
   return Math.max(RIBBON_M, metresForPixels(RIBBON_MIN_PX, f.pose.dist, f.height));
 }
 

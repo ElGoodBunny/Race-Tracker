@@ -26,14 +26,14 @@ const seaD = c.seaKm.map(([a, b]) => path(routeBetween(c as never, a, b))).filte
 const kmMarks = Array.from({ length: Math.floor(race.distanceKm) }, (_, i) => i + 1)
   .filter((k) => k % 5 === 0)
   .map((k) => ({ k, xy: project(latLngAt(c as never, k)) }));
-// Water stations beside the route, on the left in running direction like in 3D, so the km discs at every 5 km stay
-// readable (Paket 064). Offset and size are in screen pixels via --k, like the live layer's text.
+// Water stations beside the route, on the left in running direction like in 3D, 20 map units out so the km discs at
+// every 5 km stay readable (Paket 064). With the live layer they grow with --k, but at most to the size of a km disc.
 const water = c.waterKm.map((k) => {
   const [ax, ay] = project(latLngAt(c as never, k - 0.03));
   const [bx, by] = project(latLngAt(c as never, k + 0.03));
   const len = Math.hypot(bx - ax, by - ay) || 1;
   const [x, y] = project(latLngAt(c as never, k));
-  return { x, y, nx: (by - ay) / len, ny: -(bx - ax) / len };
+  return { x: x + (20 * (by - ay)) / len, y: y - (20 * (bx - ax)) / len };
 });
 const labels = c.landmarks
   .filter((l) => l.label)
@@ -60,8 +60,8 @@ const finish = project(c.route[c.route.length - 1] as LatLng);
       </g>
     ))}
     {water.map((w) => (
-      <g class="water-mark" style={`transform:translate(${w.x.toFixed(1)}px,${w.y.toFixed(1)}px) scale(var(--k,1))`}>
-        <path d="M0,-6.5C2.5,-3.2 4.5,-1 4.5,1.6A4.5,4.5 0 0 1 -4.5,1.6C-4.5,-1 -2.5,-3.2 0,-6.5Z" transform={`translate(${(w.nx * 17).toFixed(1)},${(w.ny * 17).toFixed(1)})`} fill="var(--water)" stroke="var(--route)" stroke-width="1.5" stroke-linejoin="round" />
+      <g class="water-mark" style={`transform:translate(${w.x.toFixed(1)}px,${w.y.toFixed(1)}px) scale(min(var(--k,1),1.6))`}>
+        <path d="M0,-6.5C2.5,-3.2 4.5,-1 4.5,1.6A4.5,4.5 0 0 1 -4.5,1.6C-4.5,-1 -2.5,-3.2 0,-6.5Z" fill="var(--water)" stroke="var(--route)" stroke-width="1.5" stroke-linejoin="round" />
       </g>
     ))}
     <circle cx={start[0]} cy={start[1]} r="7" fill="var(--signal)" />
