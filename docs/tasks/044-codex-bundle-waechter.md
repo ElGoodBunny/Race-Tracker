@@ -26,7 +26,7 @@ Lies vorher:
 
 ## Prüfpunkt
 1. `npm run e2e` grün, mit allen vorhandenen Tests. Gemessene Werte ins Ergebnis.
-2. Gegenprobe, nicht committen: in `src/components/live-stage.ts` oben `import "three";` einfügen, sodass three.js im ersten Skript landet. Der Test muss rot werden und sagen, warum. Danach zurücknehmen, `git diff src/` muss leer sein. Fehlermeldung ins Ergebnis.
+2. Gegenprobe, nicht committen: in `src/pages/[race].astro` im zweiten `<script>` (der mit dem Kommentar "three.js and the scene load only when …") als erste Zeile `import "three";` einfügen, sodass three.js im ersten Skript landet. Nicht in `live-stage.ts`: das wird schon nachgeladen, dort bliebe der Test grün. Der Test muss rot werden und sagen, warum. Danach zurücknehmen, `git diff src/` muss leer sein. Fehlermeldung ins Ergebnis.
 3. `npm run check` und `npm test` grün.
 
 ## Nicht Teil des Pakets
