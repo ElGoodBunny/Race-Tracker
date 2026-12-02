@@ -1,6 +1,6 @@
 # 064 Wasserstellen sichtbar
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/064-wasserstellen-anzeige-836011
 Roadmap: Phase 3, Wasserstellen per Konfig (Folge von 035 und 061)
 
@@ -50,3 +50,4 @@ Geprüft:
 - Nicht geprüft: echtes Gerät, Safari (CSS `scale(min(var(--k),1.6))` in SVG nur in Chrome gesehen)
 
 ## Review
+Claude, 02.12.: abgenommen. Gemeinsam mit 063 und 065 bis 067 mit echter `.env` geprüft: check 0 Fehler, 611 Tests, e2e 23/23. Rückfrage 1 ("Als Nächstes" mit Wasserstelle): später, eigenes Paket bei Bedarf.
