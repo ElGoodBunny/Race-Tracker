@@ -1,6 +1,6 @@
 # 044 Bundle-Wächter für die Rennseite
 Besitzer: codex
-Status: in Arbeit
+Status: review
 Branch: codex/044-bundle-waechter (von `phase-2`)
 Roadmap: Phase 2, Schritt 15 ("Bundle unter 250 kB gzip aus dem Build")
 
@@ -35,5 +35,11 @@ Bilder, Fonts, `scene.json` (Paket 045), Änderungen am Build oder an Komponente
 ## Rückfragen
 
 ## Ergebnis
+- Erledigt: `e2e/bundle.e2e.ts` misst JavaScript-Antwortkörper mit `gzipSync`, prüft beim ersten Laden das 20-kB-Budget und `WebGLRenderer`, scrollt anschließend zur gezeichneten 3D-Ansicht und prüft das Gesamtbudget von 250 kB.
+- Gemessen: `/barcelona-2027` 19,8 kB gzip beim Laden und 191,0 kB nach 3D. `/hamburg-2026` 19,8 kB beim Laden und 191,0 kB nach 3D.
+- Geprüft: `npm ci` erfolgreich (307 Pakete, 0 Schwachstellen); `npm test` erfolgreich (38 Dateien, 462 Tests); `npm run check` erfolgreich (0 Fehler, 0 Warnungen, 1 bestehender Hinweis zu ungenutztem `Object3D` in `src/lib/figures.ts`); `npm run e2e` erfolgreich (17 Tests bestanden).
+- Gegenprobe: Der temporäre Import `import "three";` oben in `src/components/live-stage.ts` ließ den Bundle-Test grün; beide Werte blieben 19,8/191,0 kB. Die Rennseite lädt `live-stage.ts` erst dynamisch nach dem Scrollen, daher landet dieser Import nicht im ersten Skript. Import zurückgenommen; `git diff -- src/` ist leer.
+- Offen: Die im Paket beschriebene Gegenprobe löst den erwarteten Fehler nicht aus. Der Wächter prüft den Erstladeumfang und sucht dort nach `WebGLRenderer`, aber der genaue Probe-Import verändert diesen Umfang nicht.
+- Abweichung: Die vorgegebene Gegenprobe wurde ausgeführt, aber sie konnte die rote Reaktion nicht nachweisen. Keine weiteren Dateien geändert.
 
 ## Review
