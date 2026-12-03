@@ -78,7 +78,7 @@ Branch `claude/072-handy-quelle`, Commits `0a18505` (Quellenwahl), `647de37` (Fu
 
 **Offen**
 - e2e erneut laufen lassen, wenn der Rechner frei ist: `bundle`, `free-area`, `pinch`, `privacy`.
-- `deno check` nicht gelaufen: Deno ist nicht installiert. `phone.ts` ist über die Vitest-Tests von `astro check` mitgeprüft, `index.ts` und `routes.ts` nicht.
+- `deno check` nicht gelaufen: Deno ist nicht installiert. Ersatz: `tsc --strict` auf `index.ts` mit kleinem Stub für `Deno` und `jsr:@supabase/supabase-js@2` (auf das npm-Paket gelegt), ohne Fehler. Der Stub liegt nicht im Repo. Ob Deno die `jsr:`-Auflösung genauso sieht, zeigt erst der Deploy.
 - Deploy mit `verify_jwt = false`, Secret `PHONE_TOKEN`, Overland einrichten (Dima, Lead).
 - Mit Start, aber ohne Ziel bleibt das Fenster nach hinten offen. Nur die 300-m-Grenze schützt dann. Keine Obergrenze gebaut, weil nicht verlangt.
 
