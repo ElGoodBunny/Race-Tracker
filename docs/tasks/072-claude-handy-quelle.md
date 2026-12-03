@@ -1,6 +1,6 @@
 # 072 Handy als Quelle (Backup zu LiveTrack)
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/072-handy-quelle (von `phase-2`)
 Roadmap: Phase 2b, Poller und Client (zweite Quelle `source = 'phone'`)
 
@@ -50,5 +50,36 @@ Deploy der Function, Secret setzen, Overland einrichten (Dima), eigene iOS-App, 
 ## Rückfragen
 
 ## Ergebnis
+Branch `claude/072-handy-quelle`, Commits `0a18505` (Quellenwahl), `647de37` (Function, Parser, Anleitung), dazu dieser.
+
+**Erledigt**
+- Parser `supabase/functions/_shared/phone.ts`, ohne Imports wie `weather.ts`: `fromOverland` (Features einzeln verwerfen, `[lng, lat]`, Offset ohne Doppelpunkt selbst gelesen statt `Date.parse`, über 500 Features `"too many"`), `keepPublic` (alle Regeln aus Punkt 2), `thin` (3 s, auch gegen gespeicherte Zeilen), `toRows` (`source = 'phone'`, UTC, `km` leer). Höhe über 100 km gilt als fehlend, damit keine Zeile den ganzen Upsert kippt.
+- Function `supabase/functions/phone/index.ts`: ohne `PHONE_TOKEN` 503, falscher oder fehlender Bearer 401 (Vergleich über SHA-256 und XOR, konstante Zeit), nur POST, kaputtes JSON 400, über 500 Features 413, unbekanntes Rennen 404, Upsert auf `race_slug,source,recorded_at` mit `ignoreDuplicates`, Antwort `{"result":"ok"}`. Datenbankfehler geben 500, damit die App nochmal schickt. Logs nur Slug und Zahlen, keine Fehlerdetails von Postgres (die könnten Koordinaten enthalten).
+- Streckenkopie `supabase/functions/phone/routes.ts` (alle Rennen, nur `course.route`). Test schlägt fehl, wenn sie von `src/content/races/*.json` abweicht.
+- Quellenwahl in `src/lib/live/telemetry.ts`: `pickNewest` und `SOURCE_RANK`, `rowsToPoints` folgt der gewählten Quelle. Status in `telemetry-status.ts` nimmt dieselbe Wahl (`snapshotFromRows` und `loadTelemetrySnapshot`).
+- Anleitung und Entscheidung `docs/decisions/2026-12-02-handy-quelle.md`, Roadmap Phase 2b, Paketliste in `AGENTS.md`.
+
+**Lesarten und Abweichungen**
+- "Frisch" heißt: neueste Zeile der Quelle höchstens `LIVE_DELAY_S + LIVE_STALE_S` (90 s) alt nach Wanduhr, also im angezeigten Moment jünger als `LIVE_STALE_S`. Dieselbe Grenze wie `FRESH_S` im Status.
+- `rowsToPoints` hat einen vierten Parameter `nowMs = Date.now()`. So bleibt `src/components/live-stage.ts` (nicht erlaubt) unverändert. Die Wahl läuft bei jeder neuen Zeile, das reicht: fällt LiveTrack aus, lösen die Handy-Zeilen den Wechsel aus, kommt LiveTrack zurück, die LiveTrack-Zeilen.
+- `loadTelemetrySnapshot` macht eine dritte kleine Abfrage (Zeilen der letzten 90 s). Die zwei bestehenden Abfragen sind unverändert, `tests/telemetry-status.test.ts` musste nicht angefasst werden.
+- Ohne gedrückten Start strenge Lesart: nur Punkte höchstens 10 min vor oder nach `planned_start`. Folge: wer den Start später drückt, verliert die Handy-Punkte davor. Steht so in der Anleitung.
+- Ohne Rennen in der Streckenkopie wird alles verworfen. Punkte ohne `horizontal_accuracy` auch.
+- `current` laut Doku: neuester Punkt, wenn die App hinterherhängt, kommt später nochmal im Batch. Wird gespeichert, wenn seine Zeit nicht schon im Batch steht. Die spätere Kopie fällt durch das Ausdünnen und `ignoreDuplicates`.
+- Neue Tests für die Quellenwahl und den Status stehen in `tests/live-telemetry.test.ts`, nicht in `tests/telemetry-status.test.ts` (nicht erlaubt).
+- Das Doku-Beispiel ließ sich nicht wörtlich übernehmen (Seite nur über einen Abruf-Agenten erreichbar). Das Test-Feature hat Aufbau, Feldnamen und Zeitformat wie das Beispiel auf overland.p3k.app/api.
+
+**Geprüft**
+- Rot vor dem Fix: 6 neue Tests in `tests/live-telemetry.test.ts` schlugen fehl (`pickNewest is not a function`, Quelle der neuesten Zeile statt LiveTrack). Danach grün.
+- Barcelona-Projektion: Handy-Zeilen alle 5 s mit etwas GPS-Rauschen, km steigend und höchstens 100 m neben dem echten Wert über die ganze Strecke. War schon vor dem Fix grün, `projectOnCourse` reicht.
+- LiveTrack weg und zurück über `createLiveSource`: Handy dazwischen, danach wieder LiveTrack, kein Rückschritt, nie schneller als 10 m/s, obwohl das Handy 40 m voraus liegt.
+- `npm test`: 53 Dateien, 645 Tests grün. `npm run check`: 0 Fehler, 0 Warnungen (ein alter Hinweis in `src/lib/figures.ts`).
+- `npm run e2e`: 16 grün, 7 rot, alle durch Zeitüberschreitung (Chrome-Start über 180 s, Lauf 1,1 h, Load-Average um 30 durch andere Sitzungen). Wiederholung der vier betroffenen Specs mit einem Worker: Build-Server startet nicht in 180 s. `e2e/telemetry-status.e2e.ts` war unter den grünen.
+
+**Offen**
+- e2e erneut laufen lassen, wenn der Rechner frei ist: `bundle`, `free-area`, `pinch`, `privacy`.
+- `deno check` nicht gelaufen: Deno ist nicht installiert. `phone.ts` ist über die Vitest-Tests von `astro check` mitgeprüft, `index.ts` und `routes.ts` nicht.
+- Deploy mit `verify_jwt = false`, Secret `PHONE_TOKEN`, Overland einrichten (Dima, Lead).
+- Mit Start, aber ohne Ziel bleibt das Fenster nach hinten offen. Nur die 300-m-Grenze schützt dann. Keine Obergrenze gebaut, weil nicht verlangt.
 
 ## Review
