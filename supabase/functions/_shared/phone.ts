@@ -35,6 +35,11 @@ export interface RaceTimes {
 export const MAX_BATCH = 500;
 /** Without a pressed start, points count this close to the planned start only. Also the lead before it. */
 export const START_SLACK_MS = 10 * 60_000;
+/**
+ * With a pressed start but no finish the window closes this long after the start. Without it a forgotten finish
+ * button would make positions near the course public for days, at the hotel or on a walk through the city.
+ */
+export const MAX_RACE_MS = 7 * 3600_000;
 export const MAX_FUTURE_MS = 60_000;
 export const MAX_ACCURACY_M = 100;
 export const MAX_OFF_COURSE_M = 300;
@@ -104,7 +109,7 @@ export function raceWindow(race: RaceTimes): { from: number; to: number } | null
   const actual = race.actual_start ? Date.parse(race.actual_start) : NaN;
   const planned = race.planned_start ? Date.parse(race.planned_start) : NaN;
   const finished = race.finished_at ? Date.parse(race.finished_at) : Infinity;
-  if (Number.isFinite(actual)) return { from: actual, to: finished };
+  if (Number.isFinite(actual)) return { from: actual, to: Math.min(finished, actual + MAX_RACE_MS) };
   // No start pressed: only around the planned start, so a phone that runs on days before or after shows nothing.
   if (Number.isFinite(planned)) return { from: planned - START_SLACK_MS, to: Math.min(finished, planned + START_SLACK_MS) };
   return null;

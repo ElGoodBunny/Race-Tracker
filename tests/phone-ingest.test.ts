@@ -5,6 +5,7 @@ import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import {
   MAX_BATCH,
+  MAX_RACE_MS,
   distanceToRoute,
   fromOverland,
   keepPublic,
@@ -119,6 +120,13 @@ describe("keepPublic", () => {
     const done = { ...race, finished_at: new Date(START + 3 * 3600_000).toISOString() };
     expect(keeps(at(42, 3 * 3600), done, START + 4 * 3600_000)).toBe(true);
     expect(keeps(at(42, 3 * 3600 + 1), done, START + 4 * 3600_000)).toBe(false);
+  });
+
+  it("with a pressed start but no finish closes MAX_RACE_MS after the start", () => {
+    const later = START + 9 * 3600_000;
+    expect(MAX_RACE_MS).toBe(7 * 3600_000);
+    expect(keeps(at(42, 7 * 3600), race, later)).toBe(true);
+    expect(keeps(at(42, 8 * 3600), race, later)).toBe(false);
   });
 
   it("without a pressed start only within 10 min of the planned start", () => {

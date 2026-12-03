@@ -80,6 +80,8 @@ Branch `claude/072-handy-quelle`, Commits `0a18505` (Quellenwahl), `647de37` (Fu
 - e2e erneut laufen lassen, wenn der Rechner frei ist: `bundle`, `free-area`, `pinch`, `privacy`.
 - `deno check` nicht gelaufen: Deno ist nicht installiert. Ersatz: `tsc --strict` auf `index.ts` mit kleinem Stub für `Deno` und `jsr:@supabase/supabase-js@2` (auf das npm-Paket gelegt), ohne Fehler. Der Stub liegt nicht im Repo. Ob Deno die `jsr:`-Auflösung genauso sieht, zeigt erst der Deploy.
 - Deploy mit `verify_jwt = false`, Secret `PHONE_TOKEN`, Overland einrichten (Dima, Lead).
-- Mit Start, aber ohne Ziel bleibt das Fenster nach hinten offen. Nur die 300-m-Grenze schützt dann. Keine Obergrenze gebaut, weil nicht verlangt.
 
 ## Review
+Änderungswunsch vom Lead (03.12.): Mit Start, aber ohne Ziel blieb das Fenster unbegrenzt offen. Vergisst Dima den Zielknopf, landen Handy-Punkte im 300-m-Streifen um die Strecke öffentlich, auch Tage später.
+
+Umgesetzt: `MAX_RACE_MS = 7 * 3600_000` in `supabase/functions/_shared/phone.ts`, `raceWindow` endet bei `Math.min(finished, actual + MAX_RACE_MS)`. Erst roter Test in `tests/phone-ingest.test.ts` (Start gesetzt, kein Ziel, Punkt 8 h nach dem Start: verworfen, 7 h: bleibt), dann der Fix. `npm test` 646 grün, `npm run check` 0 Fehler, 0 Warnungen. e2e nicht wiederholt, das macht der Lead. Anleitung in `docs/decisions/2026-12-02-handy-quelle.md` angepasst.

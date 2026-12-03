@@ -18,6 +18,7 @@ Die Seite folgt einer festen Rangfolge: `livetrack` vor `connectiq` vor `phone` 
 Immer mit Antwort `{"result":"ok"}`, sonst schickt die App die verworfenen Punkte endlos neu.
 
 - vor dem gedrückten Start und nach dem Ziel (`actual_start`, `finished_at`)
+- mehr als 7 h nach dem gedrückten Start, auch ohne Ziel
 - ohne gedrückten Start alles, was mehr als 10 min von `planned_start` entfernt ist
 - ohne Start und ohne geplanten Start alles, ebenso bei einem Rennen ohne Streckenkopie in der Function
 - weiter als 300 m von der Strecke
@@ -27,7 +28,7 @@ Immer mit Antwort `{"result":"ok"}`, sonst schickt die App die verworfenen Punkt
 
 **Folge:** Drückst du den Start erst später als 10 min nach der geplanten Zeit, sind die Handy-Punkte bis dahin verloren. Den Start brauchst du für die Live-Ansicht ohnehin.
 
-**Offen:** Mit Start, aber ohne Ziel bleibt das Fenster nach hinten offen. Schutz gibt dann nur die 300-m-Grenze. Nach dem Lauf also "Im Ziel" drücken oder Overland stoppen.
+Vergisst du "Im Ziel", schließt das Fenster 7 h nach dem Start. Overland nach dem Lauf trotzdem stoppen, das schont den Akku.
 
 ## Einrichten
 1. Token erzeugen, in deinem eigenen Terminal:
