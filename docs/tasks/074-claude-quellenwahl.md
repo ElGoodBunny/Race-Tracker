@@ -1,6 +1,6 @@
 # 074 Puls und Splits über einen Quellenwechsel behalten
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/074-quellenwahl (von `phase-2`)
 Roadmap: Phase 2b, Quellenwahl nach dem Ziel (Fund aus dem Review von Paket 072)
 
