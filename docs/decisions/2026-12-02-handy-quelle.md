@@ -23,7 +23,7 @@ Immer mit Antwort `{"result":"ok"}`, sonst schickt die App die verworfenen Punkt
 - ohne Start und ohne geplanten Start alles, ebenso bei einem Rennen ohne Streckenkopie in der Function
 - weiter als 300 m von der Strecke
 - mehr als 60 s in der Zukunft
-- Genauigkeit über 100 m oder ohne Angabe
+- Genauigkeit über 100 m, ohne Angabe oder negativ (so meldet iOS eine ungültige Position)
 - mehr als ein Punkt in 3 s (auch gegen schon gespeicherte Punkte)
 
 **Folge:** Drückst du den Start erst später als 10 min nach der geplanten Zeit, sind die Handy-Punkte bis dahin verloren. Den Start brauchst du für die Live-Ansicht ohnehin.

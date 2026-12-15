@@ -10,7 +10,7 @@ export interface PhonePoint {
   lat: number;
   lng: number;
   altitude: number | null;
-  /** Metres, null when the app sent none. */
+  /** Metres, null when the app sent none. Negative: iOS marks the position as invalid. */
   accuracy: number | null;
 }
 
@@ -150,6 +150,7 @@ export function keepPublic(points: readonly PhonePoint[], race: RaceTimes, route
       p.atMs <= w.to &&
       p.atMs <= nowMs + MAX_FUTURE_MS &&
       p.accuracy != null &&
+      p.accuracy >= 0 &&
       p.accuracy <= MAX_ACCURACY_M &&
       distanceToRoute(p.lat, p.lng, route) <= MAX_OFF_COURSE_M,
   );
