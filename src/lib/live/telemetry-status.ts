@@ -2,7 +2,7 @@
 // Reads only public.telemetry: what is there is exactly what the viewers get, whichever poller wrote it.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fmtDay } from "../format";
-import { LIVE_DELAY_S, LIVE_STALE_S, type TelemetryRow } from "./telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, pickNewest, type TelemetryRow } from "./telemetry";
 
 /** The window for the row count. */
 export const RECENT_MIN = 10;
@@ -11,6 +11,7 @@ export const FRESH_S = LIVE_DELAY_S + LIVE_STALE_S;
 
 type NewestRow = Pick<TelemetryRow, "recorded_at" | "source">;
 export interface TelemetrySnapshot {
+  /** Newest row of the source the race page follows (pickNewest), so the status names the same source. */
   newest: NewestRow | null;
   /** Rows with recorded_at in the last RECENT_MIN minutes. */
   recent: number;
@@ -37,21 +38,26 @@ export function telemetryStatus(snap: TelemetrySnapshot | null, nowMs: number): 
 /** The same snapshot from rows in memory, for the dev hook. */
 export function snapshotFromRows(rows: readonly NewestRow[], nowMs: number): TelemetrySnapshot {
   const since = nowMs - RECENT_MIN * 60000;
-  let newest: NewestRow | null = null;
-  for (const r of rows) if (!newest || Date.parse(r.recorded_at) > Date.parse(newest.recorded_at)) newest = r;
-  return { newest, recent: rows.filter((r) => Date.parse(r.recorded_at) >= since).length };
+  return { newest: pickNewest(rows, nowMs), recent: rows.filter((r) => Date.parse(r.recorded_at) >= since).length };
 }
 
-/** Two small queries on the index (race_slug, recorded_at desc). null if one fails. */
+/**
+ * Three small queries on the index (race_slug, recorded_at desc): the newest row, the count, and the fresh rows, from
+ * which pickNewest takes the source the race page follows. null if one fails.
+ */
 export async function loadTelemetrySnapshot(client: SupabaseClient, slug: string, nowMs: number): Promise<TelemetrySnapshot | null> {
   const since = new Date(nowMs - RECENT_MIN * 60000).toISOString();
-  const [newest, recent] = await Promise.all([
+  const [newest, recent, fresh] = await Promise.all([
     client.from("telemetry").select("recorded_at, source").eq("race_slug", slug).order("recorded_at", { ascending: false }).limit(1),
     client.from("telemetry").select("id", { count: "exact", head: true }).eq("race_slug", slug).gte("recorded_at", since),
+    client.from("telemetry").select("recorded_at, source").eq("race_slug", slug).gte("recorded_at", new Date(nowMs - FRESH_S * 1000).toISOString()).order("recorded_at", { ascending: false }).limit(PAGE),
   ]);
-  if (newest.error || recent.error) return null;
-  return { newest: ((newest.data ?? []) as NewestRow[])[0] ?? null, recent: recent.count ?? 0 };
+  if (newest.error || recent.error || fresh.error) return null;
+  const rows = [...((newest.data ?? []) as NewestRow[]).slice(0, 1), ...((fresh.data ?? []) as NewestRow[])];
+  return { newest: pickNewest(rows, nowMs), recent: recent.count ?? 0 };
 }
+/** Fresh rows of all sources fit easily: four sources, a row every few seconds, 90 s. */
+const PAGE = 1000;
 
 const SOURCES: Record<string, string> = {
   livetrack: "Garmin LiveTrack",

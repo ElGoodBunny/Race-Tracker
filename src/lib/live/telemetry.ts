@@ -33,16 +33,39 @@ const BLEND_MIN_KM = 0.05;
 
 const num = (v: unknown) => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
+/** Order of the sources while they are fresh (072): the watch first, the phone is the backup, the replay only a test. */
+export const SOURCE_RANK = ["livetrack", "connectiq", "phone", "replay"];
+/** A source is fresh while its newest row is at most this old: at the shown time younger than LIVE_STALE_S. */
+const FRESH_MS = (LIVE_DELAY_S + LIVE_STALE_S) * 1000;
+const rank = (source: string) => (SOURCE_RANK.includes(source) ? SOURCE_RANK.indexOf(source) : SOURCE_RANK.length);
+
+/**
+ * Newest row of the source the view follows at wall time nowMs: the first fresh one in SOURCE_RANK, without a fresh
+ * one the source of the newest row. So the source does not jump with every row while watch and phone both write.
+ */
+export function pickNewest<T extends Pick<TelemetryRow, "recorded_at" | "source">>(rows: readonly T[], nowMs: number): T | null {
+  const bySource = new Map<string, T>();
+  let newest: T | null = null;
+  for (const r of rows) {
+    const t = Date.parse(r.recorded_at);
+    const own = bySource.get(r.source);
+    if (!own || t > Date.parse(own.recorded_at)) bySource.set(r.source, r);
+    if (!newest || t > Date.parse(newest.recorded_at)) newest = r;
+  }
+  const fresh = [...bySource.values()].filter((r) => nowMs - Date.parse(r.recorded_at) <= FRESH_MS).sort((a, b) => rank(a.source) - rank(b.source));
+  return fresh[0] ?? newest;
+}
+
 /**
  * Rows to points in race time (seconds since startMs), sorted, without rows before the start.
- * Only one source counts: the one with the newest row, so a test replay and the real watch never mix.
+ * Only one source counts, the one pickNewest chooses at wall time nowMs, so a test replay and the real watch never mix.
  * When every row has a course km it is used, else the positions are projected onto the course like a recording.
  */
-export function rowsToPoints(rows: readonly TelemetryRow[], startMs: number, course: CourseData): ReplaySample[] {
-  if (!rows.length) return [];
-  const newest = rows.reduce((a, b) => (Date.parse(b.recorded_at) > Date.parse(a.recorded_at) ? b : a));
+export function rowsToPoints(rows: readonly TelemetryRow[], startMs: number, course: CourseData, nowMs = Date.now()): ReplaySample[] {
+  const chosen = pickNewest(rows, nowMs);
+  if (!chosen) return [];
   const own = rows
-    .filter((r) => r.source === newest.source)
+    .filter((r) => r.source === chosen.source)
     .map((r) => ({ t: (Date.parse(r.recorded_at) - startMs) / 1000, km: num(r.km), lat: num(r.lat), lng: num(r.lng), hr: num(r.hr), cad: num(r.cadence), alt: num(r.altitude) }))
     .filter((p) => p.t >= 0 && Number.isFinite(p.t))
     .sort((a, b) => a.t - b.t);

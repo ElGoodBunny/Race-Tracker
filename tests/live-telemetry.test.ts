@@ -6,7 +6,8 @@ import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
 import { mixedSource, type Sample } from "../src/lib/live/source";
-import { LIVE_DELAY_S, createLiveSource, liveTime, rowsToPoints, showsLive, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
 const START = Date.parse("2026-04-26T07:30:00Z");
@@ -253,5 +254,97 @@ describe("watchTelemetry", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/* ---------- several sources (docs/tasks/072-claude-handy-quelle.md) ---------- */
+
+describe("choice of the source", () => {
+  const FRESH_S = LIVE_DELAY_S + LIVE_STALE_S;
+  const NOW = START + 3600_000;
+  const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
+  const r = (source: string, s: number) => ({ recorded_at: ago(s), source });
+
+  it("livetrack before connectiq before phone before replay while they are fresh", () => {
+    expect(pickNewest([r("replay", 1), r("phone", 2), r("connectiq", 3), r("livetrack", 20)], NOW)).toEqual(r("livetrack", 20));
+    expect(pickNewest([r("replay", 1), r("phone", 2), r("connectiq", 30)], NOW)?.source).toBe("connectiq");
+    expect(pickNewest([r("replay", 1), r("phone", 50)], NOW)?.source).toBe("phone");
+  });
+
+  it("a source counts while its newest row is at most LIVE_DELAY_S + LIVE_STALE_S old, then the next fresh one", () => {
+    expect(pickNewest([r("livetrack", FRESH_S), r("phone", 2)], NOW)?.source).toBe("livetrack");
+    expect(pickNewest([r("livetrack", FRESH_S + 1), r("phone", 2)], NOW)?.source).toBe("phone");
+  });
+
+  it("nothing fresh: the newest row as before", () => {
+    expect(pickNewest([r("livetrack", 600), r("phone", 300), r("replay", 900)], NOW)).toEqual(r("phone", 300));
+    expect(pickNewest([], NOW)).toBeNull();
+  });
+
+  it("rowsToPoints follows the chosen source, not the newest row", () => {
+    const rows = [row(3570), row(3580, { source: "phone" }), row(3560), row(3590, { source: "phone" })];
+    expect(rowsToPoints(rows, START, hamburg, START + 3600_000).map((p) => p.t)).toEqual([3560, 3570]);
+    expect(rowsToPoints(rows, START, hamburg, START + 3700_000).map((p) => p.t)).toEqual([3580, 3590]);
+  });
+
+  it("the status in the settings names the same source as the view", () => {
+    const rows = [r("livetrack", 20), r("phone", 2)];
+    const s = telemetryStatus(snapshotFromRows(rows, NOW), NOW);
+    expect(s).toMatchObject({ state: "arriving", source: "livetrack", ageS: 20 });
+    expect(telemetryStatus(snapshotFromRows([r("livetrack", FRESH_S + 1), r("phone", 2)], NOW), NOW)).toMatchObject({ source: "phone", ageS: 2 });
+  });
+
+  it("LiveTrack and phone, LiveTrack gone for a while, then back: phone in between, LiveTrack again, never a step back", () => {
+    // The phone runs 40 m ahead of the watch, switching without fading would step back by that much.
+    const lt = (t: number) => row(t);
+    const ph = (t: number) => {
+      const [lat, lng] = latLngAt(hamburg, t / 300 + 0.04);
+      return row(t, { source: "phone", lat, lng });
+    };
+    const rows: TelemetryRow[] = [];
+    for (let t = 2700; t <= 3900; t += 5) {
+      if (t % 10 === 0 && (t < 3100 || t > 3300)) rows.push(lt(t));
+      rows.push(ph(t));
+    }
+    const latency = 10;
+    const live = createLiveSource({ ...opts, staleS: LIVE_STALE_S });
+    const out: Sample[] = [];
+    const chosen = new Map<number, string>();
+    let count = -1;
+    for (let wall = 3000; wall <= 3700; wall++) {
+      const known = rows.filter((x) => (Date.parse(x.recorded_at) - START) / 1000 <= wall - latency);
+      const now = START + wall * 1000;
+      const t = liveTime(now, START, null);
+      if (known.length !== count) {
+        count = known.length;
+        live.setPoints(rowsToPoints(known, START, hamburg, now), t);
+      }
+      chosen.set(wall, pickNewest(known, now)!.source);
+      out.push(live.sampleAt(t));
+    }
+    expect([chosen.get(3050), chosen.get(3250), chosen.get(3600)]).toEqual(["livetrack", "phone", "livetrack"]);
+    expectSmooth(out);
+  });
+});
+
+describe("phone rows without km on the Barcelona course", () => {
+  it("give rising km close to the real ones, also where the course comes close to itself", async () => {
+    const { default: bcn } = await import("../src/content/races/barcelona-2027.json");
+    const course = bcn.course as unknown as CourseData;
+    const total = course.km.at(-1)!;
+    const pace = 255; // s per km, 4:15 min/km
+    const rows: TelemetryRow[] = [];
+    for (let t = 0; t / pace <= total; t += 5) {
+      const [lat, lng] = latLngAt(course, t / pace);
+      // A few metres of GPS noise, the same every run.
+      const j = Math.sin(t * 12.9898) * 0.00006;
+      rows.push({ recorded_at: iso(t), source: "phone", km: null, lat: lat + j, lng: lng - j, hr: null, cadence: null, altitude: null, distance_m: null });
+    }
+    const pts = rowsToPoints(rows, START, course, START);
+    expect(pts.length).toBe(rows.length);
+    let worst = 0;
+    for (const p of pts) worst = Math.max(worst, Math.abs(p.km - p.t / pace));
+    for (let i = 1; i < pts.length; i++) expect(pts[i].km).toBeGreaterThanOrEqual(pts[i - 1].km);
+    expect(worst).toBeLessThan(0.1);
   });
 });
