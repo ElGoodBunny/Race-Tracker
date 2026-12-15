@@ -131,3 +131,4 @@ Roadmap: <Phase und Schritt>
 - 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, erledigt, `docs/tasks/067-claude-elbphilharmonie.md`
 - 071 Revision vor der Beta: claude, erledigt, `docs/decisions/2026-12-02-revision.md`
 - 072 Handy als Quelle, Backup zu LiveTrack (Phase 2b): claude, erledigt, `docs/tasks/072-claude-handy-quelle.md`
+- 074 Puls und Splits über einen Quellenwechsel behalten (Phase 2b): claude, erledigt, `docs/tasks/074-claude-quellenwahl.md`
