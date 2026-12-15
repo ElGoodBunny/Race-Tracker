@@ -63,9 +63,39 @@ export function pickNewest<T extends Pick<TelemetryRow, "recorded_at" | "source"
  */
 export function rowsToPoints(rows: readonly TelemetryRow[], startMs: number, course: CourseData, nowMs = Date.now()): ReplaySample[] {
   const chosen = pickNewest(rows, nowMs);
+  return chosen ? sourcePoints(rows, chosen.source, startMs, course) : [];
+}
+
+/**
+ * Points for the statistics (pulse, splits) at wall time nowMs (074). The view follows one source and fades when it
+ * changes, the statistics would lose the race before the change that way: the pulse is gone once the phone takes over,
+ * also after the finish, where the phone runs on longer than the watch. Here the best source in SOURCE_RANK counts and
+ * the next one fills only its gaps longer than FRESH_MS, the same limit at which the view changes the source.
+ * A test replay never mixes: chosen it stands alone, otherwise it is left out.
+ */
+export function statsPoints(rows: readonly TelemetryRow[], startMs: number, course: CourseData, nowMs = Date.now()): ReplaySample[] {
+  const chosen = pickNewest(rows, nowMs);
   if (!chosen) return [];
+  if (chosen.source === "replay") return sourcePoints(rows, "replay", startMs, course);
+  const sources = [...new Set(rows.map((r) => r.source))].filter((s) => s !== "replay").sort((a, b) => rank(a) - rank(b));
+  const end = (nowMs - startMs) / 1000;
+  let out: ReplaySample[] = [];
+  for (const source of sources) {
+    const better = out;
+    let i = 0;
+    const filler = sourcePoints(rows, source, startMs, course).filter((p) => {
+      while (i < better.length && better[i].t <= p.t) i++;
+      return (better[i]?.t ?? end) - (better[i - 1]?.t ?? 0) > FRESH_MS / 1000;
+    });
+    out = [...better, ...filler].sort((a, b) => a.t - b.t);
+  }
+  return out;
+}
+
+/** The rows of one source as points, see rowsToPoints. */
+function sourcePoints(rows: readonly TelemetryRow[], source: string, startMs: number, course: CourseData): ReplaySample[] {
   const own = rows
-    .filter((r) => r.source === chosen.source)
+    .filter((r) => r.source === source)
     .map((r) => ({ t: (Date.parse(r.recorded_at) - startMs) / 1000, km: num(r.km), lat: num(r.lat), lng: num(r.lng), hr: num(r.hr), cad: num(r.cadence), alt: num(r.altitude) }))
     .filter((p) => p.t >= 0 && Number.isFinite(p.t))
     .sort((a, b) => a.t - b.t);

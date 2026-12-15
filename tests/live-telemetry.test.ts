@@ -6,7 +6,8 @@ import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
 import { mixedSource, type Sample } from "../src/lib/live/source";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { createStats } from "../src/lib/live/stats";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
 import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
@@ -324,6 +325,71 @@ describe("choice of the source", () => {
     }
     expect([chosen.get(3050), chosen.get(3250), chosen.get(3600)]).toEqual(["livetrack", "phone", "livetrack"]);
     expectSmooth(out);
+  });
+});
+
+describe("statsPoints: the statistics keep the whole race when the source changes (074)", () => {
+  const every = (from: number, to: number, step: number, over: Partial<TelemetryRow> = {}) => {
+    const out: TelemetryRow[] = [];
+    for (let t = from; t <= to; t += step) out.push(row(t, over));
+    return out;
+  };
+  const watch = (from: number, to: number, hr = 150) => every(from, to, 10, { source: "connectiq", hr });
+  const phone = (from: number, to: number) => every(from, to, 10, { source: "phone", hr: null, cadence: null });
+  const points = (rows: TelemetryRow[], now: number) => statsPoints(rows, START, hamburg, START + now * 1000);
+
+  it("page loaded an hour after the finish: the phone ran on, the pulse of the watch is still there", () => {
+    const rows = [...watch(0, 3600), ...phone(5, 3705)];
+    expect(pickNewest(rows, START + 7200_000)?.source).toBe("phone");
+    expect(createStats(points(rows, 7200)).hr(3700)).toEqual({ avg: 150, max: 150 });
+  });
+
+  it("watch gone in the middle of the race: pulse before the gap stays, the phone fills the km", () => {
+    const rows = [...watch(0, 1500, 160), ...phone(5, 2995)];
+    const stats = createStats(points(rows, 3000));
+    expect(stats.hr(2900)).toEqual({ avg: 160, max: 160 });
+    expect(stats.splits(2900)).toHaveLength(9);
+    for (const s of stats.splits(2900)) expect(Math.abs(s - 300)).toBeLessThan(15);
+  });
+
+  it("phone first, watch from km 5 on: the splits before come from the phone", () => {
+    // 4 km at 3:45, then one km in 10 min. Without the phone every km before the watch would count 5:00.
+    const uneven = phone(5, 1495).map((r, i) => {
+      const t = 5 + i * 10;
+      const [lat, lng] = latLngAt(hamburg, t <= 900 ? t / 225 : 4 + (t - 900) / 600);
+      return { ...r, lat, lng };
+    });
+    const splits = createStats(points([...uneven, ...phone(1505, 2995), ...watch(1500, 2990)], 3000)).splits(2900);
+    expect(splits).toHaveLength(9);
+    for (const [i, want] of [225, 225, 225, 225, 600, 300, 300, 300, 300].entries()) expect(Math.abs(splits[i] - want), `km ${i + 1}`).toBeLessThan(20);
+  });
+
+  it("the weaker source counts only in gaps longer than LIVE_DELAY_S + LIVE_STALE_S", () => {
+    const gap = LIVE_DELAY_S + LIVE_STALE_S;
+    const source = (to: number) => points([...watch(0, 1000), ...watch(to, to + 500), ...phone(5, to + 495)], to + 510).filter((p) => p.hr == null).length;
+    expect(source(1000 + gap)).toBe(0);
+    expect(source(1000 + gap + 10)).toBe(10);
+  });
+
+  it("live, the newest watch row is only a little old: the phone does not fill up to now", () => {
+    const rows = [...watch(0, 1000), ...phone(5, 1085)];
+    expect(points(rows, 1090).every((p) => p.hr === 150)).toBe(true);
+    expect(points(rows, 1091).filter((p) => p.hr == null).map((p) => p.t)).toEqual([1005, 1015, 1025, 1035, 1045, 1055, 1065, 1075, 1085]);
+  });
+
+  it("one source: the same points as the view", () => {
+    const rows = watch(0, 600);
+    expect(points(rows, 610)).toEqual(rowsToPoints(rows, START, hamburg, START + 610_000));
+  });
+
+  it("a test replay never mixes with the race, neither as a filler nor as the chosen source", () => {
+    const replayRows = every(5, 2995, 10, { source: "replay", hr: 99 });
+    expect(points([...watch(0, 1500), ...replayRows.filter((r) => Date.parse(r.recorded_at) < START + 1400_000)], 3000).every((p) => p.hr === 150)).toBe(true);
+    expect(points([...watch(0, 1500), ...replayRows], 3000).every((p) => p.hr === 99)).toBe(true);
+  });
+
+  it("no rows: no points", () => {
+    expect(points([], 100)).toEqual([]);
   });
 });
 

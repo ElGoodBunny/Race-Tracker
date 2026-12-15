@@ -14,7 +14,7 @@ import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { loadSupabase } from "../lib/supabase";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
 import { raceInputs } from "../lib/live/spots";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
@@ -94,8 +94,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const liveOn = () =>
     showsLive({ started: !!live, finished: live?.finishedMs != null, hasRows: newestT != null, rowsLoaded, anchors: !!card?.checkpoints.length });
   const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
-  /** Points of the live telemetry, as last handed to the live source. */
-  let livePts: ReturnType<typeof rowsToPoints> = [];
+  /** Points of the live telemetry for the statistics: all sources of the race, not only the one the view follows (074). */
+  let livePts: ReturnType<typeof statsPoints> = [];
   /**
    * Live or recording decides the controls and which points the statistics take. Rows, start and finish, and since the
    * revision also checkpoints (showsLive) change it, so everything that changes them calls this.
@@ -109,7 +109,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   function applyTelemetry() {
     if (!live) return;
     const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
-    livePts = pts;
+    livePts = statsPoints(telemetry, live.startMs, race.course as CourseData);
     const first = newestT == null && pts.length > 0;
     newestT = pts.length ? pts[pts.length - 1].t : null;
     const t = timeAt(performance.now());
