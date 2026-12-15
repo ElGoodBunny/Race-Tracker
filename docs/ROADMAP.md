@@ -126,6 +126,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
   - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). Deploy, Secret und Einrichtung offen (`docs/decisions/2026-12-02-handy-quelle.md`)
+  - [ ] Quellenwahl nach dem Ziel: Ohne frische Quelle gewinnt heute das Handy und der Puls verschwindet nach dem Neuladen. Vor dem Deploy von `phone` lösen (Paket 072, Review)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 

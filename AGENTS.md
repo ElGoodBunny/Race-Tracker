@@ -130,4 +130,4 @@ Roadmap: <Phase und Schritt>
 - 066 Folgemodus unter 120.000 Dreiecken (Phase 2, Budget): claude, erledigt, `docs/tasks/066-claude-folgemodus-budget.md`
 - 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, erledigt, `docs/tasks/067-claude-elbphilharmonie.md`
 - 071 Revision vor der Beta: claude, erledigt, `docs/decisions/2026-12-02-revision.md`
-- 072 Handy als Quelle, Backup zu LiveTrack (Phase 2b): claude, review, `docs/tasks/072-claude-handy-quelle.md`
+- 072 Handy als Quelle, Backup zu LiveTrack (Phase 2b): claude, erledigt, `docs/tasks/072-claude-handy-quelle.md`

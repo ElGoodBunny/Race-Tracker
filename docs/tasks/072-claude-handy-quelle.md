@@ -1,6 +1,6 @@
 # 072 Handy als Quelle (Backup zu LiveTrack)
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/072-handy-quelle (von `phase-2`)
 Roadmap: Phase 2b, Poller und Client (zweite Quelle `source = 'phone'`)
 
@@ -85,3 +85,11 @@ Branch `claude/072-handy-quelle`, Commits `0a18505` (Quellenwahl), `647de37` (Fu
 Änderungswunsch vom Lead (03.12.): Mit Start, aber ohne Ziel blieb das Fenster unbegrenzt offen. Vergisst Dima den Zielknopf, landen Handy-Punkte im 300-m-Streifen um die Strecke öffentlich, auch Tage später.
 
 Umgesetzt: `MAX_RACE_MS = 7 * 3600_000` in `supabase/functions/_shared/phone.ts`, `raceWindow` endet bei `Math.min(finished, actual + MAX_RACE_MS)`. Erst roter Test in `tests/phone-ingest.test.ts` (Start gesetzt, kein Ziel, Punkt 8 h nach dem Start: verworfen, 7 h: bleibt), dann der Fix. `npm test` 646 grün, `npm run check` 0 Fehler, 0 Warnungen. e2e nicht wiederholt, das macht der Lead. Anleitung in `docs/decisions/2026-12-02-handy-quelle.md` angepasst.
+
+Abnahme am 15.12.: Durchsicht vom Lead und ein zweites Review ohne Vorwissen, nichts Kritisches.
+
+- **Behoben:** iOS meldet eine ungültige Position mit negativer Genauigkeit. `keepPublic` prüfte nur die Obergrenze und ließ `-1` durch. Jetzt fällt alles unter 0 weg, Test in `tests/phone-ingest.test.ts` war vorher rot.
+- **e2e nachgeholt:** 23 von 23 grün in 2 Minuten, gelaufen auf `claude/073-connectiq-datenfeld` (enthält dieses Paket, ohne den Fix oben). Die 7 roten vom 03.12. waren Zeitüberschreitungen unter Last.
+- **Offen, vor dem Deploy von `phone` lösen:** Ist keine Quelle mehr frisch, gilt die mit der neuesten Zeile. Nach dem Ziel ist das meist das Handy, weil es bis "Im Ziel" weiter sendet. Wer die Seite dann neu lädt, sieht keinen Puls mehr. Nachgestellt: Uhr bis 3600 s, Handy bis 3700 s, eine Stunde später 370 Punkte, 0 mit Puls. Dieselbe Ursache während des Laufs: Nach einem Wechsel zählen in der Statistik nur die Zeilen der neuen Quelle. Das entspricht dem Auftrag (Punkt 5), der Auftrag war hier zu kurz gedacht.
+- **Offen:** Ob Overland nach einer Antwort 413 kleinere Pakete schickt, ist nicht belegt. Mit 20 Punkten pro Paket (Anleitung) kommt der Fall nicht vor.
+- **Nicht geprüft:** `deno check`, Deno fehlt weiter. Zeigt sich beim Deploy.
