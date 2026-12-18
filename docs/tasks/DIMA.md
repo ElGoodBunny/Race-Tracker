@@ -33,7 +33,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Geschmack. Aus `docs/DESIGN.md` lässt es sich nur zum Teil ableiten
 - Optionen mit Empfehlung: A, Routenblau in fünf Helligkeiten. B, von Blau nach Orange. C, Mischungen ohne neue Tokens. D, fünf Farbtöne wie die Pulszonen einer Sportuhr. Empfehlung: A. Ein Farbton, die mittlere Stufe ist das Blau der Route, die schwächste Stufe hält 3:1 gegen den Kartengrund. Die Begründungen stehen in `docs/tasks/080-claude-ergebnis-ansicht.md` unter "Rückfragen"
 - Hängt an Paket: 080
-- Antwort:
+- Antwort: A, "Routenblau, fünf Stufen" (Dima, 18.12.2026)
 
 ### 18.12.2026 GPX der Strecke im Repo
 - Was: `Zurich Marató Barcelona1792749708470.gpx` ist eingecheckt, mit eigener Ausnahme in `.gitignore`. `scripts/new-race.ts` sagt, GPX bleiben draußen
