@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
@@ -167,6 +167,38 @@ Sperre gegen zwei Läufe gleichzeitig (kommt mit parallelen Paketen), das Tor f�
 ## Rückfragen
 
 ## Ergebnis
+
+### Runde 1 (Änderungswünsche vom 18.12.)
+Alle 13 Punkte umgesetzt, je erst der rote Test (Commit "test: Tore Runde 1", 28 Fälle rot), dann der Code.
+
+| Punkt | Stand |
+|---|---|
+| 1 Liste | erledigt: `listSource` in `scripts/gate.ts`, kein `git log` mehr. `--list-from` muss Vorfahr von `HEAD` sein und die Paketdatei enthalten. Sonst merge-base, sonst erster Commit nach dem merge-base mit genau einem Elternteil, sonst rot "Liste nicht bestimmbar, --list-from angeben" |
+| 2 Umbenennungen | erledigt: `--no-renames` an beiden Diffs, `parseNameStatus` liefert für `R` ein `D` und ein `A`, für `C` ein `A` |
+| 3 Abgeschaltete Tests | erledigt: neue Regel in `addedSkips`, Tor `test` läuft mit vitest json Bericht in `os.tmpdir()`, `skippedInReport` |
+| 4 Dateikopf | erledigt: Pfad aus `---` und `+++`, Tab am Zeilenende abgeschnitten, Diff Optionen fest gesetzt |
+| 5 Testdatei | erledigt: `isTestFile` (Ordner oder Name), Diff ohne Pfadfilter |
+| 6 rls | erledigt: `migrationWithoutRls(changed, diff)` braucht eine neue Testzeile in `tests/rls.test.ts` |
+| 7 Paketzeilen | erledigt: `onlyPackageLines(before, after)`, `AGENTS.md` aus merge-base gegen Arbeitsordner |
+| 8 sauber | erledigt: `git ls-files -v`, rot bei `S` und Kleinbuchstaben |
+| 9 Git Aufrufe | erledigt: eine Funktion `git` mit Exit Code, stderr, 60 s, Ausgabe unbegrenzt (vorher auf 64 KiB gekürzt) |
+| 10 Abbruch | erledigt: Zeile `abbruch: rot` mit Meldung, Abschnitt trotzdem ausgegeben, Exit 1 |
+| 11 `--only-git` mit `--write` | erledigt: Exit 2 mit Meldung |
+| 12 `installiert` | erledigt: `npm ci` vor `check` |
+| 13 Fehlende Fälle | erledigt: drei verlangte Fälle in den Tests |
+
+Abweichung: Das Tor `test` ruft `npx vitest` auf wie verlangt. Die Zeitgrenze und die Ausgabe laufen weiter über denselben Weg wie die anderen Befehle.
+
+Tests: 689 vor Runde 1, jetzt 718 in 54 Dateien (63 davon in `tests/gate.test.ts`), alle grün. `npm run check`: 0 Fehler.
+
+Gegenprobe nach dem Umbau, ohne Commit, `--only-git --base claude/race-tracker-multi-agent-c3e22b`, danach zurückgenommen. Am Ende `git status --short` leer und `git ls-files -v | grep '^[a-zS]'` ohne Treffer:
+- Befund b (`git rm tests/gate.test.ts`, `git mv tests/rls.test.ts tests/gate.test.ts`), Exit 1: `sauber: rot`, `dateien: rot` ("Außerhalb der Liste: tests/rls.test.ts"), `tests bleiben: rot` ("Testdatei gelöscht: tests/rls.test.ts")
+- Befund c (Aufruf `describe.skipIf(true)(` an `tests/gate.test.ts` angehängt), Exit 1: `tests bleiben: rot` ("Test abgeschaltet: tests/gate.test.ts: describe.skipIf(true)(…")
+- Zusätzlich Punkt 8 (`git update-index --skip-worktree README.md`), Exit 1: `sauber: rot` ("Vor git versteckt: README.md"). Punkt 10 (`--base gibtsnicht`): `abbruch: rot` mit der Git Meldung, Exit 1. Punkt 11: Exit 2
+
+Voller Lauf ohne `--write` (Commit 153b1b976b4c, sauberer Stand, Port 4331 frei), Exit 0, 2:15 Minuten: sauber, dateien, tests bleiben, rls, installiert, check, test, build, e2e, audit, gitleaks alle bestanden, kein zweiter Anlauf. Der Abschnitt `## Tore` unten ist unverändert der des Disponenten.
+
+Nicht geprüft in Runde 1: der Zweig "erster Commit nach dem merge-base" in `listSource` und `--list-from` (der Lauf fand die Paketdatei im merge-base), der Fall einer gefälschten zweiten Geschichte (Befund a), ein rotes `installiert`, `test`, `build`, `e2e` oder `audit`, Zeitgrenzen und Wiederholungen, "gitleaks fehlt", ein Test mit übersprungenen Tests im echten vitest Bericht (nur `skippedInReport` auf erfundenem JSON). `git ls-files -v` könnte bei eingeschaltetem fsmonitor Kleinbuchstaben für saubere Dateien melden, das wäre ein falsches Rot, hier nicht aufgetreten.
 
 ## Tore
 Geprüft wurde Commit 21ef3746d5f9.
