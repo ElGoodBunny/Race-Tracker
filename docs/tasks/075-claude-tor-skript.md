@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
@@ -199,6 +199,30 @@ Gegenprobe nach dem Umbau, ohne Commit, `--only-git --base claude/race-tracker-m
 Voller Lauf ohne `--write` (Commit 153b1b976b4c, sauberer Stand, Port 4331 frei), Exit 0, 2:15 Minuten: sauber, dateien, tests bleiben, rls, installiert, check, test, build, e2e, audit, gitleaks alle bestanden, kein zweiter Anlauf. Der Abschnitt `## Tore` unten ist unverändert der des Disponenten.
 
 Nicht geprüft in Runde 1: der Zweig "erster Commit nach dem merge-base" in `listSource` und `--list-from` (der Lauf fand die Paketdatei im merge-base), der Fall einer gefälschten zweiten Geschichte (Befund a), ein rotes `installiert`, `test`, `build`, `e2e` oder `audit`, Zeitgrenzen und Wiederholungen, "gitleaks fehlt", ein Test mit übersprungenen Tests im echten vitest Bericht (nur `skippedInReport` auf erfundenem JSON). `git ls-files -v` könnte bei eingeschaltetem fsmonitor Kleinbuchstaben für saubere Dateien melden, das wäre ein falsches Rot, hier nicht aufgetreten.
+
+### Runde 2 (Änderungswünsche vom 18.12.)
+Alle drei Punkte umgesetzt, je erst der rote Test.
+1. Zweig "erster Commit nach dem merge-base" gestrichen. Die Liste kommt aus `--list-from` (muss Vorfahr von `HEAD` sein), sonst aus dem merge-base. Fehlt die Paketdatei dort: Zeile "Liste nicht bestimmbar, --list-from angeben" im Tor `dateien`, kein Abbruch. Ich habe die Zeile ans Ende der Liste des Tors gesetzt, weil der Bericht nur die letzten fünf Zeilen zeigt und sie sonst bei vielen Dateien wegfiel (so war es in meinem ersten Probelauf)
+2. Regel für abgeschaltete Tests: `/\b(it|test|describe|suite)(\.\w+)*\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/`. Neue Fälle: Eigenschaft `ink.todo.band` und `opts.skip` kein Fund (war rot), `describe.concurrent.skip(` ein Fund
+3. `migrationWithoutRls` mit Migration und nur einer entfernten Zeile in `tests/rls.test.ts` ist wahr (der Fall war schon durch die Regel gedeckt, jetzt festgehalten)
+
+Tests: 721 in 54 Dateien (66 in `tests/gate.test.ts`), alle grün, `npm run check` 0 Fehler.
+
+Nachprüfung mit `--only-git`, ohne Änderung am Arbeitsordner:
+- `--base 5d54a32^` (Paketdatei dort nicht vorhanden), Exit 1: `dateien: rot`, letzte Zeile "Liste nicht bestimmbar, --list-from angeben", kein `abbruch`
+- `--base claude/race-tracker-multi-agent-c3e22b --list-from 5d54a32`, Exit 0: alle vier Git Tore bestanden, die Liste wurde gelesen
+- `--list-from` mit einem losen Commit, der kein Vorfahr von `HEAD` ist (per `commit-tree` erzeugt), Exit 1: `dateien: rot`, "Liste nicht bestimmbar, --list-from angeben"
+
+Voller Lauf ohne `--write` (Commit d282c1efd178): Exit 0, sauber, dateien, tests bleiben, rls, installiert, check, test, build, e2e, audit, gitleaks alle bestanden. Der Abschnitt `## Tore` unten ist der des Disponenten.
+
+Bekannte Grenzen:
+- Eine zu Recht umbenannte Testdatei ist rot ("Testdatei gelöscht"). So ein Paket braucht eine Entscheidung des Planers
+- Ein `return` am Anfang eines Testkörpers zählt als bestanden. Das findet nur der Gegenleser
+- Bei Sparse-Checkout ist `sauber` rot
+- `installiert` braucht Netz
+- Der Zusatz "mit offenen Änderungen" zählt keine vor Git versteckten Dateien, `sauber` ist dann trotzdem rot
+
+Nicht geprüft: ein ungültiger Commit bei `--list-from` (endet mit Abbruch statt Zeile im Tor), `it["skip"](` (die Regel trifft es nicht, nur der echte Vitest Bericht), ein rotes `installiert`, `test`, `build`, `e2e` oder `audit`, Zeitgrenzen und Wiederholungen, "gitleaks fehlt".
 
 ## Tore
 Geprüft wurde Commit c5b771e3e6e6.
