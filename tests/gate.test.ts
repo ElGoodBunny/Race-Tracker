@@ -160,8 +160,14 @@ describe("addedSkips", () => {
     ["fails", "it.fa" + "ils("],
     ["x prefix", "x" + "it("],
     ["x describe", "x" + "describe("],
+    ["chained", "describe.concurrent.sk" + "ip("],
   ])("finds a switched off test: %s", (_name, call) => {
     expect(addedSkips(diffOf("tests/a.test.ts", [`+${call}"x", () => {});`]))).toHaveLength(1);
+  });
+
+  it("ignores properties that only look like a switch", () => {
+    const diff = diffOf("tests/a.test.ts", ["+  expect(ink.to" + "do.band).toBe(1);", "+  const x = opts.sk" + "ip;"]);
+    expect(addedSkips(diff)).toEqual([]);
   });
 
   it("ignores a removed skip call", () => {
@@ -259,6 +265,10 @@ describe("migrationWithoutRls", () => {
 
   it("is true when a different test file changes", () => {
     expect(migrationWithoutRls([...mig, "tests/a.test.ts"], diffOf("tests/a.test.ts", ['+it("x", () => {});']))).toBe(true);
+  });
+
+  it("is true when tests/rls.test.ts only loses a test line", () => {
+    expect(migrationWithoutRls([...mig, "tests/rls.test.ts"], rlsDiff(['-  it("alt", async () => {']))).toBe(true);
   });
 
   it("is false without a migration", () => {
