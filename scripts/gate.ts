@@ -183,15 +183,12 @@ try {
 
   const files: string[] = [];
   const listText = await listSource(mergeBase);
-  let allowed: string[] = [];
-  if (listText === null) {
-    files.push("Liste nicht bestimmbar, --list-from angeben");
-  } else {
-    allowed = parseAllowedFiles(listText);
-    if (!allowed.length) files.push("Liste der erlaubten Dateien ist leer");
-  }
+  const allowed = listText === null ? [] : parseAllowedFiles(listText);
   if (!changed.length) files.push(`Keine Änderung gegenüber ${a.base}`);
   for (const f of outsideAllowed(changed, allowed, taskPath)) files.push(`Außerhalb der Liste: ${f}`);
+  // last, because the report keeps only the last five lines of a red gate
+  if (listText === null) files.push("Liste nicht bestimmbar, --list-from angeben");
+  else if (!allowed.length) files.push("Liste der erlaubten Dateien ist leer");
   if (changed.includes("AGENTS.md") && !allowed.includes("AGENTS.md")) {
     let same = false;
     try {
