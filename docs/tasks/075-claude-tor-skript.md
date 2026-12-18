@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
@@ -285,3 +285,14 @@ Bekannte Grenzen, bitte wörtlich unter "Ergebnis" aufnehmen:
 - Der Zusatz "mit offenen Änderungen" zählt keine vor Git versteckten Dateien, `sauber` ist dann trotzdem rot
 
 Die Grenze von zwei Review-Runden aus dem Entwurf ist damit erreicht. Sie gilt für Fälle, in denen Umsetzer und Gegenleser sich nicht einig werden. Hier gibt es keinen Streit, deshalb folgt nach dem Umbau nur noch eine Nachprüfung dieser drei Punkte.
+
+### Nachprüfung (18.12.): abgenommen
+Die drei Punkte aus Runde 2 habe ich als Disponent selbst nachgestellt, Stand `36246da`:
+- `grep` in `scripts/gate.ts`: kein `rev-list` und kein `--diff-filter` mehr, die Liste kommt aus `--list-from` oder dem merge-base
+- `--only-git --base 5d54a32^` (Paketdatei fehlt in der Basis): `dateien: rot`, "Liste nicht bestimmbar, --list-from angeben", kein Abbruch
+- `addedSkips` mit `expect(ink.todo.band)` und `opts.skip`: 0 Funde. Mit `describe.concurrent.skip(`, `it.skipIf(true)(`, `xit(`, `test.todo(`: 4 Funde
+- `migrationWithoutRls` mit Migration und nur einer entfernten Testzeile: wahr. Mit einer neuen Testzeile: falsch
+
+Für das Logbuch: Klasse Logik, Risiko hoch, Umsetzer Sonnet, Gegenleser Opus. Drei Runden beim Umsetzer, zwei Review-Runden plus diese Nachprüfung. Befunde: drei Umgehungen mit echten Commits, vier Mutationen ohne roten Test, ein neuer Fehler aus dem Umbau, ein Fehlalarm der Regel. Dima musste nicht eingreifen.
+
+Lehre für den Planer: Der Auftrag hatte die Liste an einen Commit gehängt, den der geprüfte Agent selbst schreibt, und Umbenennungen dem neuen Pfad überlassen. Beides war ein Fehler im Paket, nicht im Code.
