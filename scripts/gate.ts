@@ -3,8 +3,8 @@
 //
 // Usage: node scripts/gate.ts <package file> [options]
 //   --base <branch>      branch the work package started from, default phase-2
-//   --list-from <commit> commit to read "Erlaubte Dateien" from, must be an ancestor of HEAD. Default: the merge base if it
-//                        holds the package file, else the first commit after it (one parent, the merge base)
+//   --list-from <commit> commit to read "Erlaubte Dateien" from, must be an ancestor of HEAD. Default: the merge base,
+//                        so a package file created after it needs this switch
 //   --only-git           run only the gates that read git (sauber, dateien, tests bleiben, rls), not with --write
 //   --write              also write the section "## Tore" into the package file
 // Run it in the worktree of the package. The section goes to stdout, the exit code is 1 when a gate is red.
@@ -149,20 +149,17 @@ async function command(name: string, cmd: string, args: string[], retries: numbe
 }
 
 /** Text of the package file the list of allowed files is read from, or null when it cannot be determined.
- *  Never the working tree and never "the commit that added the file": a second history could add it again with a longer list. */
+ *  Only --list-from or the merge base: a commit the checked agent wrote itself (a side commit with a longer list, hung in
+ *  as first parent) must never decide what the agent may touch. */
 async function listSource(mergeBase: string): Promise<string | null> {
-  const show = (c: string) => git(["show", `${c}:${taskPath}`]);
-  const has = (c: string) => gitTest("cat-file", "-e", `${c}:${taskPath}`);
-  if (a["list-from"]) {
-    if (!(await gitTest("merge-base", "--is-ancestor", a["list-from"], "HEAD")) || !(await has(a["list-from"]))) return null;
-    return show(a["list-from"]);
+  const from = a["list-from"] ?? mergeBase;
+  if (a["list-from"] && !(await gitTest("merge-base", "--is-ancestor", from, "HEAD"))) return null;
+  // cat-file ends with 128 when the path is missing, so read it and treat a failure as "not there"
+  try {
+    return await git(["show", `${from}:${taskPath}`]);
+  } catch {
+    return null;
   }
-  if (await has(mergeBase)) return show(mergeBase);
-  const first = (await git(["rev-list", "--reverse", "--topo-order", "--ancestry-path", `${mergeBase}..HEAD`])).split("\n")[0];
-  if (!first) return null;
-  const parents = (await git(["rev-list", "--parents", "-n", "1", first])).trim().split(" ").slice(1);
-  if (parents.length !== 1 || parents[0] !== mergeBase || !(await has(first))) return null;
-  return show(first);
 }
 
 let head = "unbekannt";
