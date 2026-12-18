@@ -233,8 +233,8 @@ Abweichungen vom Review:
 Nicht geprüft in Runde 1: der Paket-Merge vor dem Bau, die Sperre mit `mkdir .git/disponent.lock` und `git restore` in der Mutationsprobe sind nicht ausprobiert. Die Tore mit `npm` habe ich nicht gestartet, geändert ist nur Markdown.
 
 Runde 2 (18.12.), die drei Ergänzungen am Paket-Merge umgesetzt. Commit `059d082`, danach der Commit mit diesem Absatz.
-- 1 erledigt: `integrator.md`, Zeile 24 (Paket-Merge Schritt 1), im Wortlaut des Reviews bis auf ein Komma, siehe Abweichungen. Ein Branch pro Paket steht auch in `disponent.md`, Zeile 31, und `planer.md`, Zeile 28
-- 2 erledigt: `integrator.md`, Zeile 25 (Paket-Merge Schritt 2). `gegenleser.md`, Zeile 34: Nach eingearbeiteten Änderungswünschen liest er noch einmal und schreibt die Überschrift neu. `disponent.md`, Zeilen 31 und 32, und `planer.md`, Zeile 28, nennen dieselbe Bedingung
+- 1 erledigt: `integrator.md`, Zeile 24 (Paket-Merge Schritt 1), im Wortlaut des Reviews bis auf ein Komma, siehe Abweichungen. Ein Branch pro Paket steht auch in `disponent.md` (Zeile 31) und `planer.md` (Zeile 28)
+- 2 erledigt: `integrator.md`, Zeile 25 (Paket-Merge Schritt 2). `gegenleser.md`, Zeile 34: Nach eingearbeiteten Änderungswünschen liest er noch einmal und schreibt die Überschrift neu. `disponent.md` (Zeilen 31 und 32) und `planer.md` (Zeile 28) nennen dieselbe Bedingung
 - 3 erledigt: `disponent.md`, Zeile 27, siehe Abweichungen
 - Tabelle der festen Werte oben neu erzeugt: 37 Zeilen, keine mit 0 Treffern, der Aufruf des Disponenten steht ohne `--list-from` da
 
