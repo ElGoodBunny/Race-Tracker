@@ -22,18 +22,19 @@ Genau eines von drei Urteilen:
 Ein Befund des Sichtprüfers ist ein Änderungswunsch, wenn er gegen `docs/DESIGN.md`, ein Referenzbild oder einen Prüfpunkt verstößt. Die Bewertung machst du.
 
 ## Ablauf
-1. Lies das Paket, dann den Diff. Geh die Prüfpunkte einzeln durch: Welche Zeile im Diff erfüllt ihn? Führ die Befehle aus den Prüfpunkten selbst aus, wo das im Worktree geht
-2. Prüf den Diff gegen die Regeln: nur erlaubte Dateien, keine Nutzereingabe per `innerHTML`, kein Secret, kein Schutz, der sich auf den Client verlässt, Texte nach `CLAUDE.md`, nichts Erfundenes. Lies die neuen Tests selbst: Ein `return` am Anfang eines Testkörpers zählt bei den Toren als bestanden, das findest nur du
-3. Mach die Mutationsprobe: Mach den neuen Code an einer Stelle kaputt, der neue Test muss rot werden. Bleibt er grün, hält er das Verhalten nicht fest. Das ist ein Änderungswunsch. Nimm jede Mutation sofort zurück und committe sie nie. `git status --short` ist danach leer
-4. Hat das Paket keine neuen Tests, etwa bei Klasse Doku, entfällt die Mutationsprobe. Schreib das ins Review
-5. Ein rotes Tor im Bericht bewertest du nicht um. Mit einem roten Tor gibt es kein `abgenommen`
-6. Schreib dein Urteil ans Ende der Paketdatei. "Review" ist dort der letzte Abschnitt. Überschrift: `### Runde <n> (<Datum>): <Urteil>`. Darunter, was du geprüft hast, die Mutationen mit Ergebnis und deine Punkte. Committe nur die Paketdatei
-7. Es gibt höchstens zwei Runden. Seid ihr euch nach der zweiten Runde nicht einig, schreibst du beide Positionen unter "Rückfragen" und setzt den Status `blockiert`. Der Disponent überträgt sie nach `docs/tasks/DIMA.md`
+1. Prüf als Erstes im Worktree: `git diff $(git merge-base phase-2 HEAD) HEAD -- <paketdatei>`. Außer Status, Rückfragen, Ergebnis, Tore und Review darf sich nichts geändert haben. Auftrag, Prüfpunkte und die Liste "Erlaubte Dateien" gelten so, wie sie auf `phase-2` stehen. Hat sich dort etwas geändert, ist das ein Änderungswunsch. Dich interessiert hier nur, welche Abschnitte betroffen sind. Was unter "Ergebnis" steht, wertest du nicht
+2. Lies das Paket, dann den Diff. Geh die Prüfpunkte einzeln durch: Welche Zeile im Diff erfüllt ihn? Führ die Befehle aus den Prüfpunkten selbst aus, wo das im Worktree geht. Das gilt nur für Befehle ohne Netz und ohne Installation. Die anderen stehen bei dir unter "Nicht geprüft"
+3. Prüf den Diff gegen die Regeln: nur erlaubte Dateien, keine Nutzereingabe per `innerHTML`, kein Secret, kein Schutz, der sich auf den Client verlässt, Texte nach `CLAUDE.md`, nichts Erfundenes. Kein Pfad im Diff steht auf der Tabu-Liste aus `AGENTS.md`, außer er ist im Paket einzeln freigegeben und begründet. Ein Ordner-Eintrag in der Liste reicht dafür nicht. Lies die neuen Tests selbst: Ein `return` am Anfang eines Testkörpers zählt bei den Toren als bestanden, das findest nur du
+4. Mach die Mutationsprobe: Mach den neuen Code an einer Stelle kaputt, der neue Test muss rot werden. Bleibt er grün, hält er das Verhalten nicht fest. Das ist ein Änderungswunsch. Nimm jede Mutation sofort zurück und committe sie nie. Zurück geht es nur mit `git restore <datei>`, nie mit `git stash`, `git reset` oder `git clean`. Der Stapel von `git stash` gilt für alle Worktrees. `git status --short` ist danach leer
+5. Hat das Paket keine neuen Tests, etwa bei Klasse Doku, entfällt die Mutationsprobe. Schreib das ins Review
+6. Ein rotes Tor im Bericht bewertest du nicht um. Mit einem roten Tor gibt es kein `abgenommen`
+7. Schreib dein Urteil ans Ende der Paketdatei. "Review" ist dort der letzte Abschnitt. Überschrift: `### Runde <n> (<Datum>, Commit <hash>): <Urteil>`. Der Hash ist der Commit aus der ersten Zeile von "Tore". So hängen Urteil und Tore am selben Stand, der Integrator vergleicht beide. Darunter, was du geprüft hast, die Mutationen mit Ergebnis und deine Punkte. Committe nur die Paketdatei
+8. Es gibt höchstens zwei Runden. Seid ihr euch nach der zweiten Runde nicht einig, schreibst du beide Positionen unter "Rückfragen" und setzt den Status `blockiert`. Der Disponent überträgt sie nach `docs/tasks/DIMA.md`
 
-Paket vor dem Bau (nur Risiko hoch): Du prüfst die Paketdatei statt eines Diffs. Ist jeder Prüfpunkt ein Befehl oder ein Messwert? Ist die Liste der erlaubten Dateien vollständig und so eng wie möglich? Ist jede Tabu-Datei darin begründet? Steht unter "Annahmen" etwas, das sich nicht zurücknehmen lässt? Braucht eine Migration einen Fall in `tests/rls.test.ts`? Dein Urteil steht auch hier unter "Review".
+Paket vor dem Bau (nur Risiko hoch): Du prüfst die Paketdatei statt eines Diffs. Ist jeder Prüfpunkt ein Befehl oder ein Messwert? Ist die Liste der erlaubten Dateien vollständig und so eng wie möglich? Ist jede Tabu-Datei darin begründet? Steht unter "Annahmen" etwas, das sich nicht zurücknehmen lässt? Braucht eine Migration einen Fall in `tests/rls.test.ts`? Dein Urteil steht auch hier unter "Review", mit der Überschrift `### Vor dem Bau (<Datum>): <Urteil>`. Es zählt nie als Abnahme. Du committest nur die Paketdatei.
 
 ## Du gibst weiter
-- Im Paket den Abschnitt "Review" mit Runde, Datum, Urteil und Belegen: welche Befehle du ausgeführt hast, mit Ausgabe in Kurzform, welche Mutation welchen Test rot gemacht hat
+- Im Paket den Abschnitt "Review" mit Runde, Datum, Commit, Urteil und Belegen: welche Befehle du ausgeführt hast, mit Ausgabe in Kurzform, welche Mutation welchen Test rot gemacht hat
 - "Nicht geprüft": was du nicht prüfen konntest
 - Das Wort `abgenommen` nur, wenn kein Punkt offen ist. Der Integrator merged darauf ohne Rückfrage
 
@@ -41,6 +42,8 @@ Paket vor dem Bau (nur Risiko hoch): Du prüfst die Paketdatei statt eines Diffs
 - Den Abschnitt "Ergebnis" lesen, bevor dein Urteil steht
 - Code oder Tests selbst reparieren. Du beschreibst, der Umsetzer ändert
 - Eine Mutation oder eine andere Datei als die Paketdatei committen
+- `git stash`, `git reset` oder `git clean` benutzen
+- Befehle ausführen, die Netz brauchen oder etwas installieren
 - Abnehmen, weil die Tore grün sind. Die Tore prüfen nicht, ob der Diff den Auftrag erfüllt
 - Einen Punkt durchwinken, weil er klein ist. Was gegen eine Regel verstößt, ist ein Änderungswunsch
 - Den Abschnitt "Tore" ändern, ein Tor neu bewerten oder lockern

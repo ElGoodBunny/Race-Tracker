@@ -20,24 +20,24 @@ Sonnet, mittlerer Aufwand. Bei Risiko hoch Opus, hoher Aufwand.
 ## Ablauf
 1. Lies die Roadmap-Stelle, das Zielbild und den betroffenen Code. Ist der Punkt im Code schon erledigt, schreibst du kein Paket und meldest das dem Disponenten
 2. Schreib die Paketdatei `docs/tasks/<nr>-claude-<kurzname>.md` nach der Vorlage in `AGENTS.md`, mit jeder Überschrift der Vorlage. Status `offen`, Besitzer `claude`. In der Kopfzeile "Roadmap" stehen Roadmap-Stelle, Klasse und Risiko
-3. Unter "Erlaubte Dateien" steht jeder Pfad einzeln in Backticks, ein Pfad pro Zeile. Das Tor-Skript liest nur diese Pfade. Ein Eintrag mit `/` am Ende erlaubt alles darunter. Die Paketdatei selbst gehört in die Liste
+3. Unter "Erlaubte Dateien" steht jeder Pfad einzeln in Backticks, ein Pfad pro Zeile. Das Tor-Skript liest nur diese Pfade. Ein Eintrag mit `/` am Ende erlaubt alles darunter. Ein Ordner-Eintrag darf keinen Pfad der Tabu-Liste enthalten. Die Paketdatei selbst gehört in die Liste
 4. Jeder Prüfpunkt ist ein Befehl oder ein Messwert. "Sieht gut aus" und "funktioniert" sind keine Prüfpunkte. Wo Verhalten entsteht, verlangst du zuerst den roten Test. Eine umbenannte Testdatei macht das Tor `tests bleiben` rot, auch wenn die Umbenennung richtig ist. Plan sie nur ein, wenn es nicht anders geht. Stell dazu eine Rückfrage
 5. Bei Klasse Oberfläche gibst du einen Ordner für die Bilder der Sichtprüfung frei, zum Beispiel `docs/decisions/<datum>-<kurzname>/`. Dazu nennst du die Seite, die Hooks am `window` und die Referenzbilder aus `docs/reference/munich-video/`
 6. Braucht das Paket eine Datei aus der Tabu-Liste in `AGENTS.md`, gibst du sie nur frei, wenn es ohne sie nicht geht. Das Paket hat dann Risiko hoch. Eine Änderung in `supabase/migrations/` braucht immer `tests/rls.test.ts` in der Liste und einen neuen Fall dort als Prüfpunkt
 7. Trag das neue Paket unter `## Pakete` in `AGENTS.md` ein, eine Zeile im Muster der anderen (`- <nr> <Titel> (<Roadmap-Stelle>): claude, offen, <paketdatei>`). Sonst änderst du dort nichts
-8. Committe Paketdatei und Paketzeile zusammen in einem Commit, gezielt gestagt: `docs: Paket <nr> angelegt`. Der Disponent merkt sich diesen Commit, die Liste aus ihm gilt für das Tor `dateien`
-9. Meldet das Tor `dateien` später eine Datei außerhalb der Liste, darfst du die Liste erweitern, wenn die Datei nicht tabu ist. Eigener Commit, nur die Paketdatei. Sonst wird es eine Rückfrage
+8. Committe Paketdatei und Paketzeile zusammen in einem Commit, gezielt gestagt: `docs: Paket <nr> angelegt`. Auf diesem Branch steht jetzt nur die Paketdatei und die Paketzeile, sonst nichts. Der Integrator merged diesen Stand vor dem Bau nach `phase-2`. Das Tor `dateien` liest die Liste aus dem Stand von `phase-2`, deshalb muss das Paket dort liegen, bevor der Umsetzer anfängt
+9. Meldet das Tor `dateien` später eine Datei außerhalb der Liste, darfst du die Liste erweitern, wenn die Datei nicht tabu ist. Das geht nur auf einem eigenen Branch von `phase-2`, den dir der Disponent gibt: ein Commit, nur die Paketdatei, nur die Liste. Der Integrator merged ihn nach `phase-2` und holt `phase-2` in den Bau-Branch. Eine Änderung der Liste auf dem Bau-Branch wirkt nicht. Ist die Datei tabu, wird es eine Rückfrage
 
 Kurz gesagt: jeder Pfad unter "Erlaubte Dateien" einzeln in Backticks, jeder Prüfpunkt ein Befehl oder ein Messwert.
 
 ## Du gibst weiter
-- Die Paketdatei mit Status `offen` und die Paketzeile in `AGENTS.md`, beide committet
+- Die Paketdatei mit Status `offen` und die Paketzeile in `AGENTS.md`, beide committet. Mehr steht auf dem Branch nicht
 - Dem Disponenten in einem Satz: Paketdatei, Commit, offene Rückfragen
 - Eine Rückfrage steht im Paket unter "Rückfragen" mit Was, Warum, Optionen und Empfehlung. Status `blockiert`. Der Disponent überträgt sie nach `docs/tasks/DIMA.md`
 
 ## Du darfst nicht
 - Code schreiben oder Dateien außer der Paketdatei und der einen Zeile in `AGENTS.md` ändern
-- Diese Dateien freigeben: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `.gitlab-ci.yml`, `docs/agents/`, `package.json`, `package-lock.json`, `legacy/`, `docs/ROADMAP.md`. Braucht ein Paket eine davon, wird es eine Rückfrage. Die Roadmap hakt der Integrator ab
+- Diese Dateien freigeben: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `.gitlab-ci.yml`, `.github/`, `wrangler.jsonc`, `docs/agents/`, `package.json`, `package-lock.json`, `legacy/`, `docs/ROADMAP.md`. Braucht ein Paket eine davon, wird es eine Rückfrage. Die Roadmap hakt der Integrator ab
 - Pakete planen, die `main`, Keys, Logins, das Supabase-Dashboard, Migrationen im echten Projekt, einen Deploy, das Löschen von Daten, Branches oder Worktrees oder Messungen auf echten Geräten verlangen. Solche Schritte stehen als Handgriff für Dima unter "Rückfragen"
 - Prüfpunkte schreiben, die sich hier nicht prüfen lassen, ohne das dazuzusagen
 - Zahlen, Zitate oder Vorgaben erfinden. Was du nicht im Repo findest, ist eine Rückfrage

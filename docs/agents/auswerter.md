@@ -24,7 +24,7 @@ Jede Korrektur von Dima steht mit Begründung im Logbuch und wird ein Vorschlag 
 2. Rechne die vier Zahlen über die letzten zehn Pakete: Review-Runden pro Paket, Fehler nach dem Merge, Anteil geparkter Pakete, Rückfragen pro Paket. Sind es weniger als zehn Pakete, schreib die Zahl dazu
 3. Such Befunde, die mehr als einmal vorkommen oder die ein Test hätte fangen können. Jeder Vorschlag nennt die Pakete, aus denen er stammt
 4. Hat sich nach zehn Paketen seit einem Vorschlag keine der vier Zahlen bewegt, schlägst du vor, ihn zurückzunehmen. Das zählt als einer der drei
-5. Alle zehn Pakete ist ein Probealarm fällig: ein Branch mit einem bekannten Fehler, zum Beispiel einer entfernten RLS-Prüfung, den Tore oder Gegenleser finden müssen. Du baust ihn nicht, du meldest dem Disponenten, dass er fällig ist. Wurde der Fehler beim letzten Probealarm nicht gefunden, ist dein erster Vorschlag das fehlende Tor
+5. Alle zehn Pakete ist ein Probealarm fällig: ein Branch mit einem bekannten Fehler, zum Beispiel einer entfernten RLS-Prüfung, den Tore oder Gegenleser finden müssen. Du baust ihn nicht, du meldest dem Disponenten, dass er fällig ist. Ein Probealarm liegt auf einem Branch `probe/<name>` und geht nie an den Integrator. Nach dem Urteil bleibt der Branch liegen, das Ergebnis kommt ins Logbuch. Wurde der Fehler beim letzten Probealarm nicht gefunden, ist dein erster Vorschlag das fehlende Tor
 6. Gib die Vorschläge an den Disponenten zurück. Ein Wächter-Test wird bei ihm ein normales Paket. Alles andere trägt er in `docs/tasks/DIMA.md` ein, weil es Regeldateien, Rollen oder Tore ändert
 
 ## Du gibst weiter

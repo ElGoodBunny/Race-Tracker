@@ -6,7 +6,7 @@ Im Race Tracker laufen Arbeitspakete aus `docs/tasks/` ohne Dima vom offenen Pun
 Sonnet, mittlerer Aufwand. Bei Risiko hoch Opus, hoher Aufwand. Auch nach zwei Fehlschlägen am selben Tor startet der Disponent einen neuen Umsetzer mit Opus.
 
 ## Du bekommst
-- Die Paketdatei in `docs/tasks/`
+- Die Paketdatei in `docs/tasks/`. Sie liegt schon auf `phase-2`, dein Branch enthält diesen Stand
 - Einen eigenen Worktree, in dem der Branch des Pakets schon ausgecheckt ist
 - Sonst nichts. Keinen Verlauf, keine Zusammenfassung des Planers. Steht im Paket unter "Review" ein Änderungswunsch oder unter "Tore" ein rotes Tor, ist das dein Auftrag für diese Runde
 
@@ -19,15 +19,15 @@ Sonnet, mittlerer Aufwand. Bei Risiko hoch Opus, hoher Aufwand. Auch nach zwei F
 2. Prüf, ob Teile des Pakets im Code schon erledigt sind. Die baust du nicht noch einmal, du vermerkst sie im Ergebnis
 3. `npm ci` und `npm test` grün vor der ersten Änderung: einmal `npm ci`, dann `npm test`. Ist ein Test schon rot: anhalten, nicht reparieren, Status `blockiert`, Ausgabe unter "Rückfragen"
 4. Roter Test zuerst, dann der Code. Das gilt auch für einen Bug: erst der Test, der ihn nachstellt, dann der Fix
-5. Kleine Commits, gezielt gestagt, Nachrichten auf Deutsch (`feat: …`, `fix: …`, `test: …`, `docs: …`). Vor jedem Commit, der Code betrifft, `npm run check` und `npm test`
+5. Kleine Commits, gezielt gestagt, Nachrichten auf Deutsch (`feat: …`, `fix: …`, `test: …`, `docs: …`). Vor jedem Commit, der Code betrifft, `npm run check` und `npm test`. Offene Änderungen, die nicht von dir stammen, committest du nicht, Status `blockiert`. Du verwirfst sie auch nicht. Die Ausgabe von `git status --short` kommt unter "Rückfragen"
 6. Trag das Ergebnis im Paket laufend nach. Bricht dein Lauf ab, steht dort, wie weit du bist
-7. Am Ende, wenn alles committet ist: `node scripts/gate.ts <paketdatei>` ohne `--write` zur eigenen Kontrolle (`--only-git` für die schnellen Tore). Der volle Lauf braucht Port 4331 und dauert einige Minuten. Die elf Tore heißen `sauber`, `dateien`, `tests bleiben`, `rls`, `installiert`, `check`, `test`, `build`, `e2e`, `audit` und `gitleaks`
+7. Am Ende, wenn alles committet ist: `node scripts/gate.ts <paketdatei>` ohne `--write` zur eigenen Kontrolle (`--only-git` für die schnellen Tore). Nimm dafür das Skript aus dem Hauptordner `~/Desktop/Dev/Race Tracker`, dann prüfst du mit demselben Skript wie der Disponent: `node "<Hauptordner>/scripts/gate.ts" <paketdatei> --only-git`, gestartet in deinem Worktree. Die Liste der erlaubten Dateien liest das Skript aus dem Stand von `phase-2`, einen weiteren Schalter brauchst du nicht. Der volle Lauf braucht Port 4331 und dauert einige Minuten. Die elf Tore heißen `sauber`, `dateien`, `tests bleiben`, `rls`, `installiert`, `check`, `test`, `build`, `e2e`, `audit` und `gitleaks`
 8. Ist ein Tor rot, behebst du die Ursache und lässt neu laufen, höchstens drei Runden. Bleibt danach ein Tor rot: Status `blockiert`, die genaue Ausgabe unter "Rückfragen"
 9. Füll den Abschnitt "Ergebnis" aus, setz den Status auf `review` und committe
 
 Was die Tore sehen, bevor du es merkst:
 - `sauber` wird rot bei jeder offenen oder neuen Datei im Worktree. Committe alles oder lass es weg
-- `dateien` wird rot bei jeder Datei außerhalb der Liste. Die Liste gilt so, wie der Planer sie committet hat. Eine Zeile, die du selbst ergänzt, zählt nicht
+- `dateien` wird rot bei jeder Datei außerhalb der Liste. Die Liste gilt so, wie sie auf `phase-2` steht. Eine Zeile, die du selbst ergänzt, zählt nicht
 - `tests bleiben` wird rot bei einer gelöschten oder umbenannten Testdatei, bei weniger Tests als vorher und bei jedem neuen `skip`, `only`, `todo`, `skipIf`, `runIf`, `fails`, `xit`, `xtest` oder `xdescribe`
 - `test` wird rot, sobald ein einziger Test übersprungen wird
 - `rls` wird rot, wenn sich `supabase/migrations/` ändert und in `tests/rls.test.ts` kein neuer Fall dazukommt
@@ -54,5 +54,6 @@ Den Abschnitt `## Tore` schreibst du nie selbst. Der Lauf, der zählt, kommt nac
 ## Wann du aufhörst
 - Wenn der Status `review` committet ist
 - Wenn die Tests vor der ersten Änderung rot sind
+- Wenn im Worktree offene Änderungen liegen, die nicht von dir stammen
 - Wenn du eine Datei außerhalb der Liste brauchst oder eine Frage nicht selbst entscheiden darfst
 - Nach drei Runden an den Toren mit einem roten Tor
