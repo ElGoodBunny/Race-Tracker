@@ -190,10 +190,10 @@ Von den 16 offenen Kästchen der Roadmap warten die meisten auf Dima: Einstellun
 - semgrep ist lokal nicht installiert, dieses Tor gibt es bisher nur in der CI
 
 ## Übernommen
-- 18.12.: Dima gibt den Entwurf frei, ohne die sechs Fragen zu beantworten. Bis dahin gilt das Vorsichtigste: Stufe 1 (Dima merged und pusht selbst), Auslöser A für die ersten drei Pakete, Meldung nur über `docs/tasks/DIMA.md`
+- 18.12.: Dima gibt den Entwurf frei
 - Bau in drei Paketen: 075 Tor-Skript, 076 Rollen und Vorlage, 077 Probelauf
 - 18.12., Dimas Antworten auf die sechs Fragen:
-  1. Die Vorschau baut GitHub (`origin`). Ob der Integrator mergen und pushen darf, ist damit noch nicht gesagt, bis zur Antwort gilt Stufe 1
+  1. Die Vorschau baut GitHub (`origin`). Auf Nachfrage: "claude darf auch in mein github account mergen". Damit gilt Stufe 3: Der Integrator merged abgenommene Pakete nach `phase-2` und pusht zu `origin`. `main`, der Remote `gitlab`, Force-Push und das Löschen von Branches bleiben bei Dima
   2. Claude wählt den Auslöser selbst und darf bis 01.01.2027 arbeiten, wie es am besten passt. Bis dahin läuft Claude Max
   3. Codex gibt es nur in der Basisversion. Der Gegenleser bleibt ein Claude mit frischem Kontext
   4. Die Meldung pro Lauf geht als Mitteilung aufs Handy, zusätzlich zu `docs/tasks/DIMA.md`
