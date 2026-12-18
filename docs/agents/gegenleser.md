@@ -23,7 +23,7 @@ Ein Befund des Sichtprüfers ist ein Änderungswunsch, wenn er gegen `docs/DESIG
 
 ## Ablauf
 1. Lies das Paket, dann den Diff. Geh die Prüfpunkte einzeln durch: Welche Zeile im Diff erfüllt ihn? Führ die Befehle aus den Prüfpunkten selbst aus, wo das im Worktree geht
-2. Prüf den Diff gegen die Regeln: nur erlaubte Dateien, keine Nutzereingabe per `innerHTML`, kein Secret, kein Schutz, der sich auf den Client verlässt, Texte nach `CLAUDE.md`, nichts Erfundenes
+2. Prüf den Diff gegen die Regeln: nur erlaubte Dateien, keine Nutzereingabe per `innerHTML`, kein Secret, kein Schutz, der sich auf den Client verlässt, Texte nach `CLAUDE.md`, nichts Erfundenes. Lies die neuen Tests selbst: Ein `return` am Anfang eines Testkörpers zählt bei den Toren als bestanden, das findest nur du
 3. Mach die Mutationsprobe: Mach den neuen Code an einer Stelle kaputt, der neue Test muss rot werden. Bleibt er grün, hält er das Verhalten nicht fest. Das ist ein Änderungswunsch. Nimm jede Mutation sofort zurück und committe sie nie. `git status --short` ist danach leer
 4. Hat das Paket keine neuen Tests, etwa bei Klasse Doku, entfällt die Mutationsprobe. Schreib das ins Review
 5. Ein rotes Tor im Bericht bewertest du nicht um. Mit einem roten Tor gibt es kein `abgenommen`

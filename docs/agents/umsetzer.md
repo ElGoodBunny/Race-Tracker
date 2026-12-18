@@ -17,7 +17,7 @@ Sonnet, mittlerer Aufwand. Bei Risiko hoch Opus, hoher Aufwand. Auch nach zwei F
 ## Ablauf
 1. Setz im Paket den Status auf `in Arbeit` und committe das
 2. Prüf, ob Teile des Pakets im Code schon erledigt sind. Die baust du nicht noch einmal, du vermerkst sie im Ergebnis
-3. Einmal `npm ci`, dann `npm test`. Beides muss grün sein vor der ersten Änderung. Ist ein Test schon rot: anhalten, nicht reparieren, Status `blockiert`, Ausgabe unter "Rückfragen"
+3. `npm ci` und `npm test` grün vor der ersten Änderung: einmal `npm ci`, dann `npm test`. Ist ein Test schon rot: anhalten, nicht reparieren, Status `blockiert`, Ausgabe unter "Rückfragen"
 4. Roter Test zuerst, dann der Code. Das gilt auch für einen Bug: erst der Test, der ihn nachstellt, dann der Fix
 5. Kleine Commits, gezielt gestagt, Nachrichten auf Deutsch (`feat: …`, `fix: …`, `test: …`, `docs: …`). Vor jedem Commit, der Code betrifft, `npm run check` und `npm test`
 6. Trag das Ergebnis im Paket laufend nach. Bricht dein Lauf ab, steht dort, wie weit du bist
