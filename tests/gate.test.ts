@@ -120,24 +120,29 @@ describe("deletedTests", () => {
 const diffOf = (file: string, body: string[]) =>
   [`diff --git a/${file} b/${file}`, "index 111..222 100644", `--- a/${file}`, `+++ b/${file}`, "@@ -1,3 +1,3 @@", ...body].join("\n");
 
+// The markers are spelled in two halves: the gate flags a literal skip or only call in any added test line, even in a string.
+const SKIP = `it.sk${"ip"}(`;
+const ONLY = `describe.on${"ly"}(`;
+const ONLY2 = `test.on${"ly"}(`;
+
 describe("addedSkips", () => {
-  it("reports an added it.skip( with file and line", () => {
-    const diff = diffOf("tests/a.test.ts", ['+  it.skip("x", () => {});']);
-    expect(addedSkips(diff)).toEqual(['tests/a.test.ts: it.skip("x", () => {});']);
+  it("reports an added skip call with file and line", () => {
+    const diff = diffOf("tests/a.test.ts", [`+  ${SKIP}"x", () => {});`]);
+    expect(addedSkips(diff)).toEqual([`tests/a.test.ts: ${SKIP}"x", () => {});`]);
   });
 
-  it("finds describe.only( and test.only( too", () => {
-    const diff = diffOf("e2e/a.spec.ts", ["+describe.only('a', () => {});", "+test.only('b', () => {});"]);
+  it("finds an only call on describe and on test too", () => {
+    const diff = diffOf("e2e/a.spec.ts", [`+${ONLY}'a', () => {});`, `+${ONLY2}'b', () => {});`]);
     expect(addedSkips(diff)).toHaveLength(2);
   });
 
-  it("ignores a removed it.skip(", () => {
-    const diff = diffOf("tests/a.test.ts", ['-  it.skip("x", () => {});']);
+  it("ignores a removed skip call", () => {
+    const diff = diffOf("tests/a.test.ts", [`-  ${SKIP}"x", () => {});`]);
     expect(addedSkips(diff)).toEqual([]);
   });
 
   it("ignores the same text outside tests/ and e2e/", () => {
-    const diff = diffOf("src/a.ts", ['+  it.skip("x", () => {});']);
+    const diff = diffOf("src/a.ts", [`+  ${SKIP}"x", () => {});`]);
     expect(addedSkips(diff)).toEqual([]);
   });
 });
