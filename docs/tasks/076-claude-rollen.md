@@ -234,6 +234,19 @@ Abweichungen vom Review:
 Nicht geprüft in Runde 1: der Paket-Merge vor dem Bau, die Sperre mit `mkdir .git/disponent.lock` und `git restore` in der Mutationsprobe sind nicht ausprobiert. Die Tore mit `npm` habe ich nicht gestartet, geändert ist nur Markdown.
 
 ## Tore
+Geprüft wurde Commit b0e3b51bb98a.
+
+- sauber: bestanden
+- dateien: bestanden
+- tests bleiben: bestanden
+- rls: bestanden
+- installiert: bestanden
+- check: bestanden
+- test: bestanden
+- build: bestanden
+- e2e: bestanden
+- audit: bestanden
+- gitleaks: bestanden
 
 ## Review
 
