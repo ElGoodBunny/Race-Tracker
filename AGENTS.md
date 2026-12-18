@@ -132,6 +132,6 @@ Roadmap: <Phase und Schritt>
 - 071 Revision vor der Beta: claude, erledigt, `docs/decisions/2026-12-02-revision.md`
 - 072 Handy als Quelle, Backup zu LiveTrack (Phase 2b): claude, erledigt, `docs/tasks/072-claude-handy-quelle.md`
 - 074 Puls und Splits über einen Quellenwechsel behalten (Phase 2b): claude, erledigt, `docs/tasks/074-claude-quellenwahl.md`
-- 075 Tor-Skript (Arbeitsweise, `docs/decisions/2026-12-18-agentensystem.md`): claude, offen, `docs/tasks/075-claude-tor-skript.md`
+- 075 Tor-Skript (Arbeitsweise, `docs/decisions/2026-12-18-agentensystem.md`): claude, erledigt, `docs/tasks/075-claude-tor-skript.md`
 - 076 Rollen und Vorlage (Arbeitsweise): claude, offen, `docs/tasks/076-claude-rollen.md`
 - 077 Probelauf mit drei Paketen (Arbeitsweise): claude, offen, `docs/tasks/077-claude-probelauf.md`
