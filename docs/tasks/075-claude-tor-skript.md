@@ -201,12 +201,13 @@ Voller Lauf ohne `--write` (Commit 153b1b976b4c, sauberer Stand, Port 4331 frei)
 Nicht geprüft in Runde 1: der Zweig "erster Commit nach dem merge-base" in `listSource` und `--list-from` (der Lauf fand die Paketdatei im merge-base), der Fall einer gefälschten zweiten Geschichte (Befund a), ein rotes `installiert`, `test`, `build`, `e2e` oder `audit`, Zeitgrenzen und Wiederholungen, "gitleaks fehlt", ein Test mit übersprungenen Tests im echten vitest Bericht (nur `skippedInReport` auf erfundenem JSON). `git ls-files -v` könnte bei eingeschaltetem fsmonitor Kleinbuchstaben für saubere Dateien melden, das wäre ein falsches Rot, hier nicht aufgetreten.
 
 ## Tore
-Geprüft wurde Commit 21ef3746d5f9.
+Geprüft wurde Commit c5b771e3e6e6.
 
 - sauber: bestanden
 - dateien: bestanden
 - tests bleiben: bestanden
 - rls: bestanden
+- installiert: bestanden
 - check: bestanden
 - test: bestanden
 - build: bestanden
