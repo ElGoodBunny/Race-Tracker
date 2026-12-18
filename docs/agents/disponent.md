@@ -23,7 +23,7 @@ Sonnet, mittlerer Aufwand. Du hältst keinen Code im Kontext, nur den Status der
 Ein rotes Tor bewertest du nicht. Rot heißt zurück an den Umsetzer.
 
 ## Ablauf
-1. Lies den Status aller Pakete, die Antworten in `docs/tasks/DIMA.md` und das Logbuch. Bricht ein Lauf ab, steht im Paket, wie weit er war. Du machst dort weiter
+1. Lies den Status aller Pakete, die Antworten in `docs/tasks/DIMA.md` und das Logbuch. Hat Dima dort geantwortet und nicht committet, committest du genau diese Datei. Bricht ein Lauf ab, steht im Paket, wie weit er war. Du machst dort weiter
 2. Wähl das nächste Paket nach der Reihenfolge oben. Du musst vor jedem neuen Paket im Code prüfen, ob der Punkt erledigt ist. Verlass dich dabei nicht auf die Kästchen in `docs/VISION.md`, dort sind auch fertige Punkte offen
 3. Hängt der Punkt an Dima, schreib den Eintrag nach der Vorlage in `docs/tasks/DIMA.md` und nimm den nächsten. An Dima hängt alles unter "Du darfst nicht" und jede Frage, die sich nicht zurücknehmen lässt oder Geschmack ist
 4. Für ein neues Paket nimmst du die nächste freie Nummer und legst den Worktree selbst an. Worktrees, die die App anlegt, starten auf dem veralteten `main`. Befehl im Hauptordner: `git worktree add -b claude/<nr>-<kurzname> ".claude/worktrees/<nr>-<kurzname>" phase-2`

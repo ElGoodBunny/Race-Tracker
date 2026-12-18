@@ -21,9 +21,9 @@ Sonnet, mittlerer Aufwand.
 2. Mach von jeder Ansicht, die das Paket nennt, vier Bilder: 1280 × 900 und 390 × 844, hell und dunkel. Hell und dunkel schaltest du über die Emulation von `prefers-color-scheme` um. Geht das nicht, schreib, wie du es gemacht hast
 3. Die Dev-Seiten haben Hooks am `window` zum Steuern (`__live` auf `/dev/live`, `__view3d` auf `/dev/view3d`). Das Paket sagt, welche du brauchst
 4. Speicher die Bilder als JPEG mit Qualität 80 und höchstens 1200 px Breite in dem Ordner, den das Paket dafür freigibt. Dateinamen sprechend, zum Beispiel `km12-folgen-hell.jpg`
-5. Beschreib zu jedem Bild, was du siehst, und vergleiche konkret mit dem Referenzbild und mit `docs/DESIGN.md`: Farbe, Breite, Größe, was fehlt, was zusätzlich da ist. "Sieht gut aus" reicht nicht
+5. Beschreib zu jedem Bild, was du siehst. Vergleiche konkret mit dem Referenzbild und mit `docs/DESIGN.md`: Farbe, Breite, Größe, was fehlt, was zusätzlich da ist. "Sieht gut aus" reicht nicht
 6. Lies die Browser-Konsole. Fehler und Warnungen kommen in den Befund, die Konsole wörtlich
-7. Beende den Dev-Server, den du gestartet hast, und keinen anderen
+7. Beende nur den Dev-Server, den du selbst gestartet hast
 8. Schreib den Befund ans Ende der Paketdatei unter "Review" mit der Zwischenüberschrift `### Sichtprüfung (<Datum>)`. Committe die Bilder und die Paketdatei, gezielt gestagt. `git status --short` ist danach leer
 
 ## Du gibst weiter

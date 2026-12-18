@@ -23,7 +23,7 @@ Du arbeitest immer ein Paket nach dem anderen ab.
 5. Der Merge läuft im Hauptordner, wo `phase-2` ausgecheckt ist, mit `git merge --no-ff`. Er läuft nur, wenn `git status --short` dort leer ist und `git branch --show-current` dort `phase-2` meldet. Sonst Status `blockiert` und Eintrag in `DIMA.md`: Du setzt den Status im Paket auf dem Branch und gibst dem Disponenten den Text für den Eintrag
 6. Befehl im Hauptordner: `git merge --no-ff <branch>`. Weil der Branch `phase-2` schon enthält, ändert der Merge nichts mehr am geprüften Stand
 7. Danach Haken in `docs/ROADMAP.md`, Paketzeile in `AGENTS.md` auf erledigt, `git push origin phase-2`. Im Einzelnen:
-   - In `docs/ROADMAP.md` hakst du das Kästchen ab, das im Paket in der Kopfzeile "Roadmap" steht, und hängst `(Paket <nr>)` an. Steht dort "keine Zeile", änderst du die Roadmap nicht
+   - In `docs/ROADMAP.md` hakst du das Kästchen ab, das im Paket in der Kopfzeile "Roadmap" steht. An die Zeile hängst du `(Paket <nr>)`. Steht dort "keine Zeile", änderst du die Roadmap nicht
    - Braucht das Paket noch einen Handgriff von Dima im echten Projekt (Migration, Deploy, Secret), hakst du nicht den Punkt selbst ab. Du setzt darunter eine Unterzeile im Muster der Roadmap: `- [x] <was fertig ist> (Paket <nr>). Offen: <Handgriff>`. Den Handgriff gibst du mit Befehl an den Disponenten für `docs/tasks/DIMA.md`
    - In `AGENTS.md` änderst du unter "Pakete" in der Zeile des Pakets `offen` zu `erledigt`. Sonst nichts
    - Im Paket setzt du den Status auf `erledigt`
