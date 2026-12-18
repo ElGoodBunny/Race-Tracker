@@ -37,8 +37,8 @@ Die ersten fünf stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, St
 
 ### 18.12.2026 Echter Login und je ein Schreibzugriff
 - Was: Redirect-URLs im Supabase-Dashboard ergänzen, dich per Magic Link anmelden und je einmal schreiben: Einstellungen speichern, einen Split eintragen und wieder löschen, LiveTrack-Link setzen. Die Schritte stehen in `docs/tasks/032-claude-einstellungen.md` unter "Für Dima am echten Projekt"
-- Warum: Logins und das Dashboard fasst nur du an. Daran hängen vier Vermerke in Phase 1 der Roadmap: Redirect-URLs und echter Login (Paket 032), Split-Eingabe mit deiner Anmeldung (Paket 028), einmal echt eintragen (Paket 032), ein Realtime-Ereignis echt empfangen (Paket 018)
-- Optionen mit Empfehlung: Keine Wahl, ein Handgriff. Start und Ziel nicht am echten Barcelona-Rennen testen oder danach zurücksetzen. Laut Nachtrag in Paket 032 hast du dich am 25.11. schon einmal angemeldet. Ob die Schreibzugriffe danach liefen, steht weder dort noch in der Roadmap. Der Vermerk zu Paket 018 ist vermutlich überholt: Laut Roadmap, Phase 2b, kam am 02.12. ein Realtime-Insert gegen das echte Projekt an
+- Warum: Logins und das Dashboard fasst nur du an. Daran hängen drei Vermerke in Phase 1 der Roadmap: Redirect-URLs und echter Login (Paket 032), Split-Eingabe mit deiner Anmeldung (Paket 028), einmal echt eintragen (Paket 032)
+- Optionen mit Empfehlung: Keine Wahl, ein Handgriff. Start und Ziel nicht am echten Barcelona-Rennen testen oder danach zurücksetzen. Laut Nachtrag in Paket 032 hast du dich am 25.11. schon einmal angemeldet. Ob die Schreibzugriffe danach liefen, steht weder dort noch in der Roadmap.
 - Hängt an Paket: keins. Roadmap, Phase 1, "Zwischenzeiten-Tabelle und Split-Eingabe" und "Einstellungen"
 - Antwort:
 
