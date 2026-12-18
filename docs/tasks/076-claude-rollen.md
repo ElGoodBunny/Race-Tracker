@@ -1,6 +1,6 @@
 # 076 Rollen und Vorlage
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/076-rollen (von `phase-2`, nach dem Merge von 075)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitte "Die Rollen", "Übergabe", "Was nie automatisch läuft")
 
@@ -188,6 +188,47 @@ Offen, nicht Teil des Auftrags:
 - Laufen zwei Pakete parallel, hängen beide Planer eine Zeile ans Ende von "Pakete". Das gibt beim Hereinholen von `phase-2` einen Konflikt in `AGENTS.md`, den der Umsetzer nicht lösen darf. Paket 077 läuft ohne parallele Pakete
 - Ein neuer Lauf des Disponenten findet drei Dinge nirgends wieder: den Commit des Planers, die Zahl der Tor-Runden (der Abschnitt "Tore" wird bei jedem Lauf ersetzt) sowie Klasse und Risiko älterer Pakete. Vorschlag für Paket 077: eine zweite Tabelle "Laufende Pakete" in `LOG.md` auf `phase-2`, dort kann der Umsetzer nicht schreiben
 - Jeder Commit des Disponenten auf `phase-2` bewegt `phase-2`. Ein Paket, das danach zum Integrator kommt, muss `phase-2` erst hereinholen und noch einmal durch die Tore
+
+Runde 1 (18.12.), Änderungswünsche aus dem Review umgesetzt. Commits: `27d9280` (Disponent, Integrator), `703e5cc` (Planer, Umsetzer, Gegenleser, Auswerter), `a2b4208` (`DIMA.md`), `d673b0e` (`AGENTS.md`), `cc19245` (Integrator, Schritt 3 des Paket-Merges), danach der Commit mit diesem Absatz.
+- A1 erledigt: `planer.md`, Ablauf 8, "Du gibst weiter"
+- A2 erledigt: `disponent.md`, Ablauf 6, `gegenleser.md`, Absatz "Paket vor dem Bau"
+- A3 erledigt: `integrator.md`, "Paket-Merge vor dem Bau" Schritte 1 bis 3, `disponent.md`, Ablauf 7
+- A4 erledigt: `--list-from` steht in keiner Rollendatei mehr. Der Auftrag dieses Pakets nennt es weiter, so wollte es die Hauptsitzung
+- A5 erledigt: `planer.md`, Ablauf 9, `disponent.md`, Ablauf 8, `integrator.md`, Paket-Merge Schritt 3
+- A6 erledigt: `gegenleser.md`, Ablauf 1
+- 1 erledigt: `umsetzer.md`, Ablauf 7, siehe Abweichungen
+- 2 erledigt: `gegenleser.md`, Ablauf 7 und "Paket vor dem Bau", `integrator.md`, Abnahme Schritt 1
+- 3 erledigt: `disponent.md`, Ablauf 18 und "Du darfst nicht"
+- 4 erledigt: `integrator.md`, Abnahme Schritt 4
+- 5 erledigt: `integrator.md`, Absatz vor den beiden Abläufen
+- 6 erledigt: `planer.md`, Ablauf 3, `gegenleser.md`, Ablauf 3
+- 7 erledigt: `AGENTS.md`, "Grenzen", `planer.md`, "Du darfst nicht"
+- 8 erledigt: `auswerter.md`, Ablauf 5, `disponent.md`, Ablauf 21 und "Du darfst nicht", `integrator.md`, Ablauf und "Du darfst nicht"
+- 9 erledigt: `integrator.md`, Abnahme Schritte 7 und 8
+- 10 erledigt: `disponent.md`, "Du darfst nicht"
+- 11 erledigt: `disponent.md`, Ablauf 16
+- 12 erledigt: `gegenleser.md`, Ablauf 2 und 4 sowie "Du darfst nicht", `umsetzer.md`, Ablauf 5 und "Wann du aufhörst"
+- 13 erledigt: `disponent.md`, Ablauf 1 und "Wann du aufhörst"
+- 14 erledigt: `disponent.md`, Absatz nach dem Ablauf
+- 15 erledigt: `docs/tasks/DIMA.md`, Eintrag 3, jetzt drei Vermerke
+- `AGENTS.md`: die fünf freigegebenen Zeilen im Wortlaut des Reviews. "Ablauf ohne Dima" hat eine neue Zeile zum Paket-Merge vor dem Bau, einen Satz mehr beim Planer und beim Integrator den Befehl `git push origin phase-2`. Der Abschnitt hat jetzt 10 Zeilen
+
+Belege nach Runde 1:
+- `grep -c '^## ' docs/agents/*.md`: 7 bei allen sieben Dateien, Reihenfolge der Überschriften gleich
+- `grep -rn -- 'list-from\|merkt sich\|Merk dir' docs/agents AGENTS.md`: kein Treffer
+- `grep -rn 'git push' docs/agents AGENTS.md | grep -v 'git push origin phase-2'`: kein Treffer. `git push` steht dreimal da, jedes Mal mit `origin phase-2`
+- Hinzugefügte Zeilen seit `ae1c549` ohne die Paketdatei: 0 Gedankenstriche, 0 Kommas vor "und" oder "oder", 0 Ausrufezeichen
+- `grep -rn 'Entwurf\|agentensystem' docs/agents`: kein Treffer
+- Prüfpunkt 2 noch einmal: 37 Werte, keiner mit 0 Treffern. Zwei Werte des Disponenten fallen durch A weg (Commit des Planers merken, Aufruf mit `--list-from`). Der Aufruf heißt jetzt `node "<Hauptordner>/scripts/gate.ts" <paketdatei> --write`. Beim Integrator heißt der Wert jetzt "nur, wenn `git status --short --untracked-files=no` dort leer ist". Die Tabelle weiter oben zeigt den Stand vor dem Review
+- `node scripts/gate.ts docs/tasks/076-claude-rollen.md --only-git`: Exit 0, `sauber`, `dateien`, `tests bleiben` und `rls` bestanden
+
+Abweichungen vom Review:
+- Punkt 1: In `umsetzer.md` steht weiter der Satz aus dem Auftrag (`node scripts/gate.ts <paketdatei>` ohne `--write`), weil Prüfpunkt 2 ihn als festen Wert verlangt. Direkt dahinter steht der Aufruf aus dem Review mit dem Skript aus dem Hauptordner
+- A6: Der Befehl zeigt auch den Abschnitt "Ergebnis", den der Gegenleser nicht lesen soll. Im Auftrag steht deshalb, dass ihn dort nur interessiert, welche Abschnitte sich geändert haben
+- Ohne Auftrag ergänzt: Der Umsetzer verwirft fremde offene Änderungen auch nicht. Ein Ordner-Eintrag reicht dem Gegenleser nicht als Freigabe einer Tabu-Datei. `git clean` steht auch beim Integrator unter "Du darfst nicht"
+- Die Annahme zum Commit des Planers (letzter Punkt unter "Annahmen") ist durch A überholt. Ich habe sie stehen lassen, weil sich nach A6 außer Status, Rückfragen, Ergebnis, Tore und Review nichts ändern soll
+
+Nicht geprüft in Runde 1: der Paket-Merge vor dem Bau, die Sperre mit `mkdir .git/disponent.lock` und `git restore` in der Mutationsprobe sind nicht ausprobiert. Die Tore mit `npm` habe ich nicht gestartet, geändert ist nur Markdown.
 
 ## Tore
 
