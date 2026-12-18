@@ -13,9 +13,11 @@ export interface GateResult {
   tail: string;
 }
 
-const isTestPath = (p: string) => p.startsWith("tests/") || p.startsWith("e2e/");
+/** A test file: lives under tests/ or e2e/, or is named like one. */
+export const isTestFile = (p: string) => p.startsWith("tests/") || p.startsWith("e2e/") || /\.(test|spec|e2e)\.[cm]?[jt]sx?$/.test(p);
 const TEST_LINE = /^\s*(it|test)(\.each\(.*\))?\(/;
-const SKIP_LINE = /\.(skip|only)\(/;
+// Every way to switch a test off: skip, only, todo, skipIf, runIf, fails, and the x prefixed forms.
+const SKIP_LINE = /\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/;
 
 /** Every backticked path of the section "## Erlaubte Dateien", up to the next "## " heading. */
 export function parseAllowedFiles(task: string): string[] {
@@ -38,15 +40,18 @@ export function outsideAllowed(changed: string[], allowed: string[], taskPath: s
   });
 }
 
-/** Output of `git diff --name-status -z`. A rename (R, C) carries two paths, the new one counts. */
+/** Output of `git diff --name-status -z`. A rename becomes a delete of the old path and an add of the new one, a copy an add. */
 export function parseNameStatus(raw: string): NameStatus[] {
   const tokens = raw.split("\0");
   const out: NameStatus[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const status = tokens[i];
     if (!status) continue;
-    if (status[0] === "R" || status[0] === "C") {
-      out.push({ status, path: tokens[i + 2] });
+    if (status[0] === "R") {
+      out.push({ status: "D", path: tokens[i + 1] }, { status: "A", path: tokens[i + 2] });
+      i += 2;
+    } else if (status[0] === "C") {
+      out.push({ status: "A", path: tokens[i + 2] });
       i += 2;
     } else {
       out.push({ status, path: tokens[i + 1] });
@@ -57,55 +62,85 @@ export function parseNameStatus(raw: string): NameStatus[] {
 }
 
 export function deletedTests(entries: NameStatus[]): string[] {
-  return entries.filter((e) => e.status === "D" && isTestPath(e.path)).map((e) => e.path);
+  return entries.filter((e) => e.status === "D" && isTestFile(e.path)).map((e) => e.path);
 }
 
-/** Calls fn for each added or removed content line of a unified diff, with the file it belongs to. */
+/** Path of a "--- " or "+++ " header line: drops the a/ or b/ prefix and the tab git adds after names with spaces. */
+function headerPath(line: string): string | null {
+  const raw = line.slice(4).replace(/\t.*$/, "");
+  if (raw === "/dev/null") return null;
+  return raw.replace(/^[ab]\//, "");
+}
+
+/** Calls fn for each added or removed content line of a unified diff, with the file it belongs to (read from the
+ *  header lines, not from "diff --git", whose two paths are ambiguous when a name contains " b/"). */
 function eachChange(diff: string, fn: (file: string, sign: "+" | "-", text: string) => void): void {
-  let file = "";
+  let oldFile: string | null = null;
+  let newFile: string | null = null;
   let inHunk = false;
   for (const line of diff.split("\n")) {
-    const header = /^diff --git a\/.+ b\/(.+)$/.exec(line);
-    if (header) {
-      file = header[1];
+    if (line.startsWith("diff --git ")) {
+      oldFile = newFile = null;
       inHunk = false;
+    } else if (!inHunk && line.startsWith("--- ")) {
+      oldFile = headerPath(line);
+    } else if (!inHunk && line.startsWith("+++ ")) {
+      newFile = headerPath(line);
     } else if (line.startsWith("@@")) {
       inHunk = true;
     } else if (inHunk && (line[0] === "+" || line[0] === "-")) {
-      fn(file, line[0] as "+" | "-", line.slice(1));
+      fn(newFile ?? oldFile ?? "", line[0] as "+" | "-", line.slice(1));
     }
   }
 }
 
-/** Added `.skip(` and `.only(` lines under tests/ and e2e/, as "file: line". */
+/** Added lines in test files that switch a test off (skip, only, todo, skipIf, runIf, fails, xit), as "file: line". */
 export function addedSkips(diff: string): string[] {
   const out: string[] = [];
   eachChange(diff, (file, sign, text) => {
-    if (sign === "+" && isTestPath(file) && SKIP_LINE.test(text)) out.push(`${file}: ${text.trim()}`);
+    if (sign === "+" && isTestFile(file) && SKIP_LINE.test(text)) out.push(`${file}: ${text.trim()}`);
   });
   return out;
 }
 
-/** Test declarations added minus removed under tests/ and e2e/. */
+/** Test declarations added minus removed in test files. */
 export function testDelta(diff: string): number {
   let n = 0;
   eachChange(diff, (file, sign, text) => {
-    if (isTestPath(file) && TEST_LINE.test(text)) n += sign === "+" ? 1 : -1;
+    if (isTestFile(file) && TEST_LINE.test(text)) n += sign === "+" ? 1 : -1;
   });
   return n;
 }
 
-export function migrationWithoutRls(changed: string[]): boolean {
-  return changed.some((p) => p.startsWith("supabase/migrations/")) && !changed.includes("tests/rls.test.ts");
+/** True when a migration changed and the diff adds no test line (it or test) to tests/rls.test.ts. */
+export function migrationWithoutRls(changed: string[], diff: string): boolean {
+  if (!changed.some((p) => p.startsWith("supabase/migrations/"))) return false;
+  let added = false;
+  eachChange(diff, (file, sign, text) => {
+    if (file === "tests/rls.test.ts" && sign === "+" && TEST_LINE.test(text)) added = true;
+  });
+  return !added;
 }
 
-/** True when every added or removed line of the AGENTS.md diff is a package line ("- 078 ..."). */
-export function onlyPackageLines(diff: string): boolean {
-  let ok = true;
-  eachChange(diff, (_file, _sign, text) => {
-    if (!/^- \d{3} /.test(text)) ok = false;
-  });
-  return ok;
+/** True when AGENTS.md differs only in package lines ("- 078 ...") below "## Pakete": everything up to that heading is equal. */
+export function onlyPackageLines(before: string, after: string): boolean {
+  const b = before.split("\n");
+  const a = after.split("\n");
+  const hb = b.indexOf("## Pakete");
+  const ha = a.indexOf("## Pakete");
+  if (hb < 0 || ha < 0 || hb !== ha) return false;
+  if (b.slice(0, hb + 1).join("\n") !== a.slice(0, ha + 1).join("\n")) return false;
+  const count = new Map<string, number>();
+  for (const l of b.slice(hb + 1)) count.set(l, (count.get(l) ?? 0) - 1);
+  for (const l of a.slice(ha + 1)) count.set(l, (count.get(l) ?? 0) + 1);
+  return [...count].every(([line, n]) => n === 0 || /^- \d{3} /.test(line));
+}
+
+/** Skipped tests of a vitest json report: pending plus todo. Throws when the text is no report. */
+export function skippedInReport(json: string): number {
+  const r = JSON.parse(json) as { numPendingTests?: unknown; numTodoTests?: unknown };
+  if (typeof r.numPendingTests !== "number" || typeof r.numTodoTests !== "number") throw new Error("Kein vitest Bericht");
+  return r.numPendingTests + r.numTodoTests;
 }
 
 /** The section "## Tore" as markdown: commit, one line per gate, the last five lines under a red one. */
