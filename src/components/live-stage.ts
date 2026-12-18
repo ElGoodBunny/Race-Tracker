@@ -1,0 +1,612 @@
+// Client side of LiveStage.astro: clock, source, view, HUD and controls (docs/tasks/017-claude-einbau-rennseite.md).
+// Used by /dev/live and, loaded on demand, by the race page. Everything about 3D lives in src/lib/view3d.
+import { nearestKm, type CourseData } from "../lib/course";
+import { tapSpotKm } from "../lib/live/spots";
+import { fmtAgo, fmtDur, fmtIn, fmtKm, fmtPace } from "../lib/format";
+import { createClock, type Speed } from "../lib/live/clock";
+import { createSpotTracker, type Spot } from "../lib/live/events";
+import { upcomingSpots } from "../lib/live/upcoming";
+import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample } from "../lib/live/source";
+import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
+import { unpackScene, type PackedScene } from "../lib/osm";
+import type { Mode } from "../lib/view3d/camera";
+import { createLabels, type Labels } from "../lib/view3d/labels";
+import { watchRace } from "../lib/live/page";
+import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
+import { loadSupabase } from "../lib/supabase";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
+import { raceInputs } from "../lib/live/spots";
+import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
+import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
+import { headLine, lastOfficialSplit, liveDot, splitText, startText } from "../lib/live/hud";
+import { VIEW_TOKENS, createView } from "../lib/view3d/view";
+import { makeLocal, makeTrack } from "../lib/view3d/world";
+
+type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
+const el = (id: string) => document.getElementById(id)!;
+const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
+/** Like json, but null when the file is missing or broken: optional data must not stop the view. */
+const maybeJson = async <T,>(url: string) => {
+  try {
+    const res = await fetch(url);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Starts the live view in the stage of LiveStage.astro. False when WebGL is missing: the page keeps what it has under the canvas.
+ * More than one race in the stage (only /dev/live): ?race=<slug> picks one, the first is the default.
+ */
+export async function startLive(stage: HTMLElement): Promise<boolean> {
+  const canvas = document.getElementById("view") as HTMLCanvasElement;
+  const root = document.documentElement;
+  const races = JSON.parse(stage.dataset.races!) as Race[];
+  const race = races.find((r) => r.slug === new URLSearchParams(location.search).get("race")) ?? races[0];
+  for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-race-link]")) if (a.dataset.raceLink === race.slug) a.setAttribute("aria-current", "page");
+
+  const [packed, trees, replay] = await Promise.all([
+    json<PackedScene>(`/data/${race.slug}/scene.json`),
+    json<number[]>(`/data/${race.slug}/trees.json`),
+    json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
+  ]);
+  // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
+  // on the race page it shows the real forecast for its own start or live values from Supabase instead (031).
+  const ownReplay = race.slug === stage.dataset.recording && race.plannedStart;
+  const weather = ownReplay ? await maybeJson<WeatherSeries>(`/data/${race.slug}/weather.json`) : null;
+  const startMs = race.plannedStart ? Date.parse(race.plannedStart) : NaN;
+  for (const c of document.querySelectorAll<HTMLElement>(".wx-credit")) c.hidden = !weather;
+  // The recording runs on its own course as it is. On another course it is a demo, stretched by share of the distance.
+  const recorded = replaySource(replay);
+  const demo = race.slug === stage.dataset.recording ? recorded : rescaleSource(recorded, replay.km[replay.km.length - 1], race.course);
+  // The demo as telemetry points in race time, then the mixed source on top (step 13). "Ausfall 60 s" drops points.
+  const stretch = demo.duration / recorded.duration;
+  const points = replay.t.map((t) => {
+    const { pace: _p, quality: _q, ...p } = demo.sampleAt(t * stretch);
+    return p;
+  });
+  /** Threshold of the demo. Live it is set after the LiveTrack measurement (phase 2b), proposal 90 s. */
+  const STALE_S = 30;
+  const outages: [number, number][] = [];
+  const known = () => points.filter((p) => !outages.some(([a, b]) => p.t >= a && p.t < b));
+  const build = () => mixedSource(known(), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
+  let source = build();
+  let stats = createStats(known());
+  const clock = createClock(source.duration);
+  /**
+   * Race page after the start (docs/tasks/048-claude-live-client.md): the real clock and the rows of public.telemetry
+   * instead of the demo. Null while the demo runs: before the start, without Supabase and on /dev/live.
+   */
+  let live: { startMs: number; finishedMs: number | null } | null = null;
+  let telemetry: TelemetryRow[] = [];
+  /** Race time of the newest known point, for the real age of the data in the HUD. */
+  let newestT: number | null = null;
+  /** The telemetry has been loaded at least once (watchTelemetry or the hook). */
+  let rowsLoaded = false;
+  /** Live with loaded telemetry and no point in it: the estimate was on screen (058). */
+  let shownEmpty = false;
+  /** Inputs of the status card from the race row and checkpoints: without fresh telemetry the view shows its km (058). */
+  let card: CardAnchors | undefined;
+  const newLiveSource = () => createLiveSource({ staleS: LIVE_STALE_S, course: race.course, targetSec: race.targetSec, card });
+  let liveSource = newLiveSource();
+  /** Live on the view, see showsLive. */
+  const liveOn = () =>
+    showsLive({ started: !!live, finished: live?.finishedMs != null, hasRows: newestT != null, rowsLoaded, anchors: !!card?.checkpoints.length });
+  const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
+  /** Points of the live telemetry for the statistics: all sources of the race, not only the one the view follows (074). */
+  let livePts: ReturnType<typeof statsPoints> = [];
+  /**
+   * Live or recording decides the controls and which points the statistics take. Rows, start and finish, and since the
+   * revision also checkpoints (showsLive) change it, so everything that changes them calls this.
+   */
+  function refreshMode() {
+    el("controls").hidden = liveOn();
+    stats = createStats(liveOn() ? livePts : known());
+    splitCount = -1;
+  }
+  /** Rows or start changed: new points for the live source and the statistics, the shown km goes on without a step. */
+  function applyTelemetry() {
+    if (!live) return;
+    const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
+    livePts = statsPoints(telemetry, live.startMs, race.course as CourseData);
+    const first = newestT == null && pts.length > 0;
+    newestT = pts.length ? pts[pts.length - 1].t : null;
+    const t = timeAt(performance.now());
+    // The first points jump to the measured km: on opening the page with telemetry there, and after the plan.
+    // When the checkpoint estimate was on screen before them, they fade in like a new checkpoint (058).
+    const fadeIn = first && shownEmpty && !!card?.checkpoints.length;
+    liveSource.setPoints(pts, t, fadeIn);
+    shownEmpty = rowsLoaded && !pts.length;
+    // After a jump spots in between count as passed without confetti, when fading in they get their confetti on the way.
+    if (first && !fadeIn) tracker.reset(liveSource.sampleAt(t).km);
+    refreshMode();
+  }
+  /** Start, finish or reset from the race row. Without a start the demo runs as before. */
+  function setLive(startIso: string | null, finishedIso: string | null) {
+    const startMs = startIso ? Date.parse(startIso) : NaN;
+    const next = Number.isFinite(startMs) ? { startMs, finishedMs: finishedIso ? Date.parse(finishedIso) : null } : null;
+    if (next?.startMs === live?.startMs && next?.finishedMs === live?.finishedMs) return;
+    const entering = !!next !== !!live || next?.startMs !== live?.startMs;
+    live = next;
+    if (entering) {
+      // A new start (or a reset) counts from scratch, without fading from the old position.
+      liveSource = newLiveSource();
+      newestT = null;
+      shownEmpty = false;
+    }
+    el("controls").hidden = liveOn();
+    showWho();
+    if (live) {
+      applyTelemetry();
+      // Spots behind the runner count as passed without confetti, as after a seek.
+      if (entering) tracker.reset(liveSource.sampleAt(timeAt(performance.now())).km);
+    } else {
+      stats = createStats(known());
+      splitCount = -1;
+      tracker.reset(source.sampleAt(clock.time(performance.now())).km);
+    }
+  }
+  const tracker = createSpotTracker();
+  /** The static spots of the page, or on the race page the rows from Supabase, replaced on every change (see below). */
+  let spots: Spot[] = race.spots;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+
+  /** Text with words in Geist and numbers in Geist Mono: each number, with a time unit behind it, gets its own span. */
+  const putMixed = (id: string, text: string) => setMixed(el(id), text);
+  const setMixed = (node: HTMLElement, text: string) => {
+    if (node.dataset.text === text) return;
+    node.dataset.text = text;
+    node.replaceChildren(
+      ...text.split(/(\d+(?:[:,.]\d+)*(?: (?:s|min|h)\b)?)/).map((part, i) => {
+        if (i % 2 === 0) return part;
+        const span = document.createElement("span");
+        span.className = "mono";
+        span.textContent = part;
+        return span;
+      }),
+    );
+  };
+  const total = race.course.km[race.course.km.length - 1];
+  el("hud-total").textContent = `/ ${fmtKm(total)} km`;
+  /** Last race row from Supabase or the hook, for bib, block and planned start. */
+  let raceRow: RaceRow | null = null;
+  /** Text of the last official split, "" without one (065). */
+  let splitLine = "";
+  /**
+   * Bib and block like hero and shirt: from Supabase once set there, else from the race file (058).
+   * Then the start in the race's time zone: the actual one live, the planned one before and in the replay (065).
+   */
+  function showWho() {
+    const who = hudWho(raceBib(race.bib, raceRow?.bib), raceBib(race.block, raceRow?.start_block));
+    const text = headLine(who, startText(live?.startMs, raceRow?.planned_start ?? race.plannedStart, race.timezone ?? "Europe/Berlin"));
+    putMixed("hud-who", text);
+    el("hud-who").hidden = !text;
+  }
+  showWho();
+  /** Text of a node, set only when it changed: the HUD runs every frame, the DOM changes a few times per second. */
+  const put = (id: string, text: string) => {
+    const node = el(id);
+    if (node.textContent !== text) node.textContent = text;
+  };
+  const ago = (age: number) => (age < 60 ? `vor ${Math.round(age)} s` : fmtAgo(age * 1000));
+  let splitCount = -1;
+  let trailAt = -Infinity;
+  let weatherAtStep = NaN;
+  /** Rows of public.weather for the race page outside the own replay, filled below (031). */
+  let liveRows: WeatherRow[] = [];
+  /** New rows: forget the shown step, a newer forecast for the same step must replace the old one. */
+  const setWeatherRows = (rows: WeatherRow[]) => {
+    liveRows = rows;
+    weatherAtStep = NaN;
+    for (const c of document.querySelectorAll<HTMLElement>(".wx-credit")) c.hidden = !rows.length;
+  };
+  function showWeather(t: number) {
+    let w: Weather | null = null;
+    let caption = "Wetter";
+    if (weather) w = weatherAt(weather, startMs + Math.max(0, t) * 1000);
+    else if (liveRows.length) {
+      // Real clock, not replay time: the forecast and the live values belong to the real race day.
+      const live = liveWeather(liveRows, Date.now(), startMs, null);
+      w = live?.weather ?? null;
+      if (live?.mode === "start") caption = "Zum Start";
+    }
+    el("hud-weather").hidden = !w;
+    put("hud-wx-caption", caption);
+    if (!w || w.at === weatherAtStep) return;
+    weatherAtStep = w.at;
+    const { temp, label, wind } = weatherLine(w);
+    put("hud-wx-temp", temp);
+    put("hud-wx-label", label);
+    put("hud-wx-wind", wind ? `, ${wind}` : "");
+    el("hud-wx-icon").setAttribute("href", `#wx-${describeWeather(w.code, w.day).icon}`);
+  }
+  function showHud(s: Sample) {
+    const done = s.km >= total - 0.05;
+    put("hud-km", fmtKm(s.km));
+    el("hud-progress").style.transform = `scaleX(${Math.min(1, s.km / total)})`;
+    const place = passedLandmark(race.course, s.km);
+    put("hud-place", [done ? "im Ziel" : s.t <= 0 ? "vor dem Start" : "läuft", !done && s.t > 0 && place ? `hinter ${place}` : ""].filter(Boolean).join(", "));
+    put("hud-pace", s.pace ? `${fmtPace(s.pace)} /km` : "k. A.");
+    put("hud-avg", s.km >= 0.2 ? `${fmtPace(s.t / s.km)} /km` : "k. A.");
+    put("hud-cad", s.cad ? `${Math.round(s.cad)} spm` : "k. A.");
+    put("hud-alt", s.alt != null ? `${Math.round(s.alt)} m` : "k. A.");
+    put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
+    const hr = stats.hr(s.t);
+    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${hr.max}` : "");
+    put("hud-time", fmtDur(s.t));
+    showWeather(s.t);
+    const finish = done ? null : finishForecast(s.t, s.km, total);
+    putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : "");
+    const measured = s.quality === "measured";
+    // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
+    // the HUD counts from the newest known point to now (048).
+    const age = live && live.finishedMs == null ? (newestT == null ? undefined : Math.max(0, (Date.now() - live.startMs) / 1000 - newestT)) : s.age;
+    putMixed("hud-quality-text", measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
+    el("hud-dot").classList.toggle("estimated", !measured);
+    // Set only on a change, a new hidden would restart the pulse every frame.
+    const dot = liveDot({ live: liveOn(), finished: live?.finishedMs != null, done, measured });
+    if (el("hud-live").hidden === dot) el("hud-live").hidden = !dot;
+    // The real split only next to real data: in the replay or demo it would stand beside other km. No row without one.
+    const split = liveOn() ? splitLine : "";
+    put("hud-split", split);
+    if (el("hud-split-row").hidden === !!split) el("hud-split-row").hidden = !split;
+    // Pulse curve of the last 10 minutes, redrawn once per 2 s of race time.
+    if (Math.abs(s.t - trailAt) >= 2) {
+      trailAt = s.t;
+      const values = stats.hrTrail(s.t, 600);
+      const lo = Math.min(...values) - 2;
+      const hi = Math.max(...values) + 2;
+      el("hud-trail").setAttribute("points", values.length > 1 ? values.map((v, i) => `${((i / (values.length - 1)) * 120).toFixed(1)},${(30 - ((v - lo) / (hi - lo)) * 28).toFixed(1)}`).join(" ") : "");
+    }
+    const splits = stats.splits(s.t);
+    if (splits.length !== splitCount) showSplits(splits);
+    showNext(s);
+  }
+  /**
+   * Spots still ahead, nearest first (docs/tasks/012-claude-als-naechstes-panel.md). "Passed" comes from the tracker.
+   * The arrival uses the average pace so far: the pace of the moment jumps between samples and the minutes would flicker.
+   */
+  let nextText = "";
+  function showNext(s: Sample) {
+    const avg = s.km >= 0.2 ? s.t / s.km : null;
+    const next = upcomingSpots(s.km, avg, spots, tracker.passed).map((u) => ({
+      name: u.spot.name,
+      when: [`${fmtKm(u.distKm)} km`, u.etaSec != null ? fmtIn(u.etaSec * 1000) : ""].filter(Boolean).join(" · "),
+    }));
+    const text = JSON.stringify(next);
+    if (text === nextText) return;
+    nextText = text;
+    const items = next.map(({ name, when }) => {
+      const li = document.createElement("li");
+      const n = document.createElement("span");
+      n.className = "body-6 next-name";
+      n.textContent = name;
+      const w = document.createElement("span");
+      w.className = "body-6 muted next-when";
+      setMixed(w, when);
+      li.append(n, w);
+      return li;
+    });
+    if (!items.length) {
+      const li = document.createElement("li");
+      li.className = "body-6 muted";
+      li.textContent = "Alle Spots passiert";
+      items.push(li);
+    }
+    el("hud-next").replaceChildren(...items);
+  }
+  /**
+   * The last 8 km as bars: the fastest full length, 20 s slower or the slowest at 30 %.
+   * Proportional to speed, all bars would be 90 to 100 % long and look the same.
+   * The 20 s floor keeps a 1 s difference from looking like a big one.
+   */
+  function showSplits(splits: number[]) {
+    splitCount = splits.length;
+    const list = el("hud-splits");
+    const last = splits.slice(-8);
+    const fastest = Math.min(...last);
+    const range = Math.max(Math.max(...last) - fastest, 20);
+    const length = (sec: number) => 1 - (0.7 * (sec - fastest)) / range;
+    const items = last.map((sec, i) => {
+      const li = document.createElement("li");
+      const k = document.createElement("span");
+      k.className = "caption-5 muted mono";
+      k.textContent = String(splits.length - last.length + i + 1);
+      const bar = document.createElement("span");
+      bar.className = "split-bar";
+      bar.style.transform = `scaleX(${length(sec)})`;
+      const v = document.createElement("span");
+      v.className = "caption-5 mono";
+      v.textContent = fmtPace(sec);
+      li.append(k, bar, v);
+      return li;
+    });
+    list.replaceChildren(...items);
+    if (!items.length) {
+      const li = document.createElement("li");
+      li.className = "caption-5 muted empty";
+      li.textContent = "Nach dem ersten km";
+      list.replaceChildren(li);
+    }
+  }
+
+  const toast = el("toast");
+  let toastTimer = 0;
+  function say(text: string) {
+    toast.textContent = text;
+    toast.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove("on"), 4000);
+  }
+  function announce(spots: Spot[]) {
+    if (spots.length) say(`${spots.map((s) => s.name).join(", ")} passiert`);
+  }
+
+  let labels: Labels | null = null;
+  /**
+   * A tap on the route chooses the km for the own spot (docs/tasks/034-claude-karte.md). Only on the race page and
+   * only looking down, like the legacy map. The spot form answers through `reply`; nothing is saved here.
+   */
+  function onTap(cx: number, cy: number) {
+    // A pin shows its name (docs/tasks/038-claude-spots.md). Looking down on the race page the tap sets the own spot
+    // at the pin's km, so a friend can join a group by tapping its pin. Otherwise the pin wins over the course below it.
+    const r = canvas.getBoundingClientRect();
+    const pinId = labels?.tap(cx - r.left, cy - r.top) ?? null;
+    if (!stage.dataset.live || (pinId && !view.flat)) return;
+    const pin = pinId ? spots.find((s) => s.id === pinId) : undefined;
+    let hit: { km: number } | null;
+    if (pin) hit = tapSpotKm({ km: pin.km, px: 0 }, total);
+    else {
+      const g = view.groundAt(cx, cy);
+      const n = g && nearestKm(race.course as CourseData, track.xy, g[0], g[1]);
+      if (!n) return;
+      const p = track.at(n.km);
+      const [sx, sy] = view.screenOf(p.x, p.y);
+      hit = tapSpotKm({ km: n.km, px: Math.hypot(sx - cx, sy - cy) }, total);
+    }
+    if (!hit) return;
+    if (!view.flat) return say("Zum Setzen in die Draufsicht wechseln.");
+    const detail: { km: number; reply?: string } = { km: hit.km };
+    document.dispatchEvent(new CustomEvent("spot-pick", { detail }));
+    if (detail.reply) say(detail.reply);
+  }
+
+  /** Number on the shirt: race file, on the race page Supabase wins once set (054). Drawn only once Geist Mono is there. */
+  let bib = raceBib(race.bib);
+  let bibFont = false;
+  const sceneData = unpackScene(packed, trees);
+  const track = makeTrack(race.course, makeLocal(sceneData.origin));
+  const mount = () => {
+    const v = createView(canvas, {
+      scene: sceneData,
+      course: race.course,
+      tokens: () => {
+        const cs = getComputedStyle(root);
+        return Object.fromEntries(VIEW_TOKENS.map((t) => [t, cs.getPropertyValue(`--${t}`).trim()]));
+      },
+      dark: isDark,
+      reducedMotion: reduced,
+      insets: coveredEdges,
+      onTap,
+      // One measurement per frame: clock, source, events, then the view and the HUD get the same sample.
+      tick(now) {
+        const sample = (liveOn() ? liveSource : source).sampleAt(timeAt(now));
+        announce(tracker.update(sample.km, spots));
+        view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id) })));
+        showHud(sample);
+        if (!liveOn() && clock.playing && sample.t >= source.duration) setPlaying(false, now);
+      },
+      onState({ mode, free }) {
+        for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.setAttribute("aria-pressed", String(!free && b.dataset.mode === mode));
+        el("center").classList.toggle("on", free);
+      },
+    });
+    labels = createLabels(el("labels"), track, { name: "Dima", distanceKm: total });
+    v?.add(labels);
+    if (bibFont) v?.setBib(bib);
+    return v;
+  };
+  /**
+   * What HUD, camera bar and panel cover of the view, so the camera aims at the rest (docs/tasks/013-claude-freie-flaeche.md).
+   * Desktop: HUD on top, bar and panel on the right. Phone: HUD on top, the collapsed sheet at the bottom.
+   * An open sheet keeps the last value, it is only pulled up for a moment.
+   */
+  let edges = { top: 0, right: 0, bottom: 0, left: 0 };
+  function coveredEdges() {
+    const panel = el("panel");
+    if (panel.hidden || panel.classList.contains("open")) return edges;
+    const c = canvas.getBoundingClientRect();
+    const hud = el("hud").getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    const phone = p.width >= c.width - 1;
+    const gap = 8;
+    const top = Math.max(0, Math.round(hud.bottom - c.top + gap));
+    const right = phone ? 0 : Math.max(0, Math.round(c.right - Math.min(p.left, el("bar").getBoundingClientRect().left) + gap));
+    const bottom = phone ? Math.max(0, Math.round(c.bottom - p.top + gap)) : 0;
+    edges = { top, right, bottom, left: 0 };
+    return edges;
+  }
+  const first = mount();
+  if (!first) {
+    canvas.hidden = true;
+    document.getElementById("fallback")?.removeAttribute("hidden");
+    return false;
+  }
+  let view = first;
+  // The bib is drawn on a canvas, so the font has to be there first. Without it the system mono is better than nothing.
+  const showBib = () => {
+    bibFont = true;
+    view.setBib(bib);
+  };
+  document.fonts.load(BIB_FONT).then(showBib, showBib);
+  // Dev server only, for checking taps and picking from the browser console (docs/tasks/034-claude-karte.md).
+  if (import.meta.env.DEV) Object.assign(stage, { debug: { view: () => view, track } });
+  el("hud").hidden = false;
+  el("panel").hidden = false;
+  el("note").textContent = race.note;
+  el("grip").addEventListener("click", () => {
+    const open = el("panel").classList.toggle("open");
+    el("grip").setAttribute("aria-expanded", String(open));
+    el("grip").setAttribute("aria-label", open ? "Details ausblenden" : "Details zeigen");
+  });
+  el("bar").hidden = false;
+  el("controls").hidden = false;
+  // Without spots there is nothing to list.
+  el("next-block").hidden = !spots.length;
+  // Race page: spots from the connection the spots section shares (docs/tasks/025-claude-spots.md). New ones get a pin,
+  // deleted ones lose it, a new spot behind the runner counts as passed without confetti (events.ts).
+  const supabase = stage.dataset.live === "spots" ? loadSupabase() : null;
+  /** Values of the race file where the database has none, as the status card takes them (status.ts). */
+  const plan = { plannedStart: race.plannedStart ?? "", targetSec: race.targetSec, distanceKm: total };
+  /** Race row and checkpoints from watchRace: start and finish, the anchors of the view, bib and block. */
+  function applyRace(row: RaceRow | null, checkpoints: CheckpointRow[]) {
+    const next = row ? { ...raceInputs(row, checkpoints, plan, Date.now()), leadS: LIVE_DELAY_S } : undefined;
+    const changed = JSON.stringify(next) !== JSON.stringify(card);
+    card = next;
+    // A new start builds the live source with the new card, otherwise the shown km fades over to it.
+    if (row) setLive(row.actual_start, row.finished_at);
+    if (changed && live) liveSource.setCard(card, timeAt(performance.now()));
+    bib = raceBib(race.bib, row?.bib);
+    if (bibFont) view.setBib(bib);
+    raceRow = row;
+    showWho();
+    // Last official split, shown by showHud (065).
+    const split = lastOfficialSplit(checkpoints);
+    splitLine = split ? splitText(split) : "";
+    if (changed) refreshMode();
+  }
+  void supabase?.then((db) => {
+    if (!db) return;
+    watchRace(db, race.slug, (s) => {
+      spots = s.spots.map(({ id, name, km }) => ({ id, name, km }));
+      el("next-block").hidden = !spots.length;
+      applyRace(s.race, s.checkpoints);
+    });
+    // Own channel for the rows of the watch, a row every few seconds (048).
+    watchTelemetry(db, race.slug, (rows) => {
+      telemetry = rows;
+      rowsLoaded = true;
+      applyTelemetry();
+    });
+    // Weather rows change every 15 min (Edge Function "weather"), so a load every 5 min is enough, no Realtime (031).
+    if (!weather && race.plannedStart) {
+      const loadWeather = async () => {
+        const { data } = await db.from("weather").select("race_slug, valid_at, model, temp, feels, precip, wind, dir, code, is_day, fetched_at").eq("race_slug", race.slug);
+        if (data) setWeatherRows(data as WeatherRow[]);
+      };
+      void loadWeather();
+      setInterval(loadWeather, 5 * 60_000);
+    }
+  });
+
+  const play = el("play");
+  function setPlaying(on: boolean, now = performance.now()) {
+    if (on && clock.time(now) >= source.duration) {
+      // "Noch einmal": back to the start, all spots armed again.
+      clock.seek(0, now);
+      tracker.reset(0);
+    }
+    if (on) clock.play(now);
+    else clock.pause(now);
+    play.textContent = on ? "Pause" : clock.time(now) >= source.duration ? "Noch einmal" : "Weiter";
+    play.setAttribute("aria-pressed", String(on));
+  }
+  play.addEventListener("click", () => setPlaying(!clock.playing));
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
+    b.addEventListener("click", () => {
+      clock.setSpeed(Number(b.dataset.speed) as Speed, performance.now());
+      for (const x of document.querySelectorAll("[data-speed]")) x.setAttribute("aria-pressed", String(x === b));
+    });
+  }
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.addEventListener("click", () => view.setMode(b.dataset.mode as Mode));
+  el("center").addEventListener("click", () => view.setMode(view.mode));
+  el("zoom-in").addEventListener("click", () => view.zoom(1 / 1.6));
+  el("zoom-out").addEventListener("click", () => view.zoom(1.6));
+  el("flat").addEventListener("click", () => {
+    view.setFlat(!view.flat);
+    el("flat").setAttribute("aria-pressed", String(view.flat));
+  });
+  document.getElementById("outage")?.addEventListener("click", () => {
+    const t = clock.time(performance.now());
+    outages.push([t, t + 60]);
+    source = build();
+    stats = createStats(known());
+    splitCount = -1;
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => view.setColors());
+
+  clock.setSpeed(10, performance.now());
+  setPlaying(true);
+  // Opening: a moment of overview, then the flight to the runner. Once per session, after that straight to the runner.
+  let opened = false;
+  try {
+    opened = sessionStorage.getItem("live-opened") === "1";
+    sessionStorage.setItem("live-opened", "1");
+  } catch {
+    // Storage blocked: every visit opens with the overview.
+  }
+  const opening = window.setTimeout(() => view.setMode("follow"), opened ? 0 : 1500);
+
+  // Hooks for measurement and screenshots, like /dev/view3d.
+  Object.assign(window, {
+    __live: {
+      get view() {
+        return view;
+      },
+      clock,
+      get source() {
+        return source;
+      },
+      /** The course in scene metres, as the view has it (checks compute anchors from it). */
+      track,
+      /** Drop the telemetry from race time a to b, like the button. */
+      outage(a: number, b: number) {
+        outages.push([a, b]);
+        source = build();
+        stats = createStats(known());
+        splitCount = -1;
+      },
+      /** Throw the view away and build it again, to check that dispose() frees everything. */
+      remount() {
+        view.dispose();
+        view = mount()!;
+      },
+      /** Replace the spots, to measure the budget with many of them (038). */
+      setSpots(list: Spot[]) {
+        spots = list;
+        el("next-block").hidden = !spots.length;
+      },
+      /** Start, finish and telemetry rows as if loaded from Supabase, to check live mode without a project (048). */
+      telemetry(startIso: string | null, rows: TelemetryRow[], finishedIso: string | null = null) {
+        telemetry = rows;
+        rowsLoaded = true;
+        setLive(startIso, finishedIso);
+        applyTelemetry();
+      },
+      /**
+       * Race row and checkpoints as if loaded from Supabase (058). Missing fields stay empty, start and finish default to
+       * those of the last telemetry() call, so __live.telemetry(start, []) and then race({}, checkpoints) show the card km.
+       */
+      race(row: Partial<RaceRow>, checkpoints: CheckpointRow[] = []) {
+        const iso = (ms: number | null | undefined) => (ms == null ? null : new Date(ms).toISOString());
+        const base: RaceRow = { slug: race.slug, runner_name: "", planned_start: race.plannedStart ?? null, actual_start: iso(live?.startMs), finished_at: iso(live?.finishedMs), target_sec: null, bib: null, start_block: null, distance_km: total, updated_at: "" };
+        applyRace({ ...base, ...row }, checkpoints);
+      },
+      /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
+      weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),
+      /** Jump to race time t (seconds), spots behind count as passed without an event. */
+      seek(t: number) {
+        clearTimeout(opening);
+        const now = performance.now();
+        clock.seek(t, now);
+        tracker.reset(source.sampleAt(t).km);
+      },
+      pause: () => setPlaying(false),
+      play: () => setPlaying(true),
+    },
+  });
+  stage.dataset.ready = "true";
+  return true;
+}

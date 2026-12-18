@@ -1,0 +1,75 @@
+---
+// Development only: template for the link preview image (og:image), 1200 x 630.
+// scripts/og-images.ts takes a screenshot of #og per race and saves it to public/og/<slug>.png (docs/tasks/055-claude-og-bild.md).
+// Only real race data: runner, city, title, date, distance, net time once finished, the course line.
+import { getCollection } from "astro:content";
+import Base from "../../../layouts/Base.astro";
+import { fmtDur, fmtKm } from "../../../lib/format";
+import type { LatLng } from "../../../lib/course";
+
+export async function getStaticPaths() {
+  const races = await getCollection("races");
+  return races.map((entry) => ({ params: { race: entry.data.slug }, props: { race: entry.data } }));
+}
+
+const { race } = Astro.props;
+const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: race.timezone });
+const net = race.result?.netSec;
+
+// Fit the route into the map box (equirectangular, like makeProjection, but around the route instead of the course bounds).
+const W = 480;
+const H = 534;
+const PAD = 40;
+const route = race.course.route as LatLng[];
+const lats = route.map((p) => p[0]);
+const lngs = route.map((p) => p[1]);
+const n = Math.max(...lats);
+const s = Math.min(...lats);
+const w = Math.min(...lngs);
+const e = Math.max(...lngs);
+const cosLat = Math.cos((((n + s) / 2) * Math.PI) / 180);
+const scale = Math.min((W - 2 * PAD) / ((e - w) * cosLat), (H - 2 * PAD) / (n - s));
+const ox = (W - (e - w) * cosLat * scale) / 2;
+const oy = (H - (n - s) * scale) / 2;
+const project = (p: LatLng): [number, number] => [ox + (p[1] - w) * cosLat * scale, oy + (n - p[0]) * scale];
+const d = route.map((p, i) => `${i ? "L" : "M"}${project(p).map((v) => v.toFixed(1)).join(",")}`).join("");
+const start = project(route[0]);
+const finish = project(route[route.length - 1]);
+// Whose race it is, as in the hero of the race page: "Dimas Rennen", "Jonas’ Rennen".
+const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
+---
+
+<Base title={`Vorschaubild ${race.title}`} description="Vorlage für das Vorschaubild beim Teilen." noindex>
+  <div class="og" id="og">
+    <div class="text">
+      <p class="name">Race Tracker</p>
+      <h1 class="head">{race.title}</h1>
+      <p class="sub">{owner} Rennen</p>
+      <dl class="facts">
+        <div><dt>Datum</dt><dd>{dateFmt.format(new Date(`${race.date}T12:00:00Z`))}</dd></div>
+        <div><dt>Distanz</dt><dd class="mono">{fmtKm(race.distanceKm, 1)} km</dd></div>
+        {net && <div><dt>Netto</dt><dd class="mono">{fmtDur(net)}</dd></div>}
+      </dl>
+    </div>
+    <svg class="map" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
+      <rect width={W} height={H} fill="var(--land)" />
+      <path d={d} fill="none" stroke="var(--route-todo)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" />
+      <path d={d} fill="none" stroke="var(--route)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+      <circle cx={start[0]} cy={start[1]} r="12" fill="var(--signal)" stroke="var(--surface)" stroke-width="4" />
+      <circle cx={finish[0]} cy={finish[1]} r="12" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" />
+    </svg>
+  </div>
+</Base>
+
+<style>
+  /* Fixed 1200 x 630 at any viewport. Sizes from the Tailwind scale, larger than on the page because chats show the image small. */
+  .og { width: 1200px; height: 630px; background: var(--bg); display: flex; align-items: center; gap: var(--s600); padding: var(--s600); }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s300); }
+  .name { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--muted); }
+  .head { font-size: 72px; line-height: 72px; font-weight: 600; letter-spacing: -0.03em; background: linear-gradient(90deg, var(--head-from), var(--head-to)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-block-end: var(--s75); margin-block-end: calc(-1 * var(--s75)); }
+  .sub { font-size: 30px; line-height: 36px; font-weight: 500; color: var(--muted); }
+  .facts { display: flex; flex-wrap: wrap; gap: var(--s300) var(--s400); margin-block-start: var(--s300); }
+  .facts dt { font-size: 18px; line-height: 28px; font-weight: 500; color: var(--muted); }
+  .facts dd { font-size: 30px; line-height: 36px; font-weight: 600; }
+  .map { flex: none; border-radius: 24px; border: 1px solid var(--line); background: var(--land); }
+</style>

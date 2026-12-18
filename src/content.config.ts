@@ -31,6 +31,7 @@ const races = defineCollection({
       turnKm: z.number().optional(),
       plannedStart: z.string(), // ISO 8601 UTC, default when Supabase has no value yet
       targetSec: z.number().int().positive(),
+      runner: z.string().min(1), // first name, shown in status line, description and share texts
       bib: z.string().optional(),
       block: z.string().optional(),
       result: z.object({ netSec: z.number().int().positive() }).optional(),
@@ -40,6 +41,8 @@ const races = defineCollection({
         km: z.array(z.number()).min(2), // cumulative km per route point, same length as route
         landmarks: z.array(landmark),
         waterKm: z.array(z.number()).default([]),
+        // Stretches within 300 m of the OSM coastline, [from, to] in km (scripts/sea-km.ts, Paket 035)
+        seaKm: z.array(z.tuple([z.number(), z.number()])).default([]),
         bounds: z.object({ w: z.number(), e: z.number(), n: z.number(), s: z.number() }),
         features: z
           .object({

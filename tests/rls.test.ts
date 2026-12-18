@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { fromOpenMeteo, toRows } from "../src/lib/live/weather";
 
 const ADMIN = "11111111-1111-1111-1111-111111111111";
 const GUEST = "22222222-2222-2222-2222-222222222222";
@@ -43,7 +44,9 @@ beforeAll(async () => {
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     create publication supabase_realtime;
-    insert into auth.users values ('${ADMIN}'), ('${GUEST}'), ('${OTHER}'), ('${CREW}'), ('${NOPROFILE}');`);
+    insert into auth.users values ('${ADMIN}'), ('${GUEST}'), ('${OTHER}'), ('${CREW}'), ('${NOPROFILE}');
+    -- Like Supabase: every new function in public is executable by anon and authenticated directly, not only via PUBLIC.
+    alter default privileges in schema public grant execute on functions to anon, authenticated;`);
   const dir = new URL("../supabase/migrations/", import.meta.url);
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
   // Supabase grants table privileges to these roles by default, RLS does the filtering.
@@ -228,6 +231,26 @@ describe("spot limit", () => {
     expect(await as("authenticated", GUEST, "insert into public.spots(race_slug, name, km) values ('berlin-2027', 'Anderes Rennen', 7)")).toBe("ok");
     for (const km of [1, 2, 3, 4]) expect(await as("authenticated", ADMIN, `insert into public.spots(race_slug, name, km) values ('hamburg-2026', 'Admin ${km}', ${km})`)).toBe("ok");
   });
+
+  it("lets the owner change name and km only, so moving or backdating cannot get around the limits", async () => {
+    const own = "where name = 'Spot 5' and race_slug = 'hamburg-2026'";
+    expect(await as("authenticated", GUEST, `update public.spots set race_slug = 'berlin-2027' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_at = '2000-01-01' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_by = '${OTHER}' ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set created_by = null ${own}`)).toMatch(/denied/);
+    expect(await as("authenticated", GUEST, `update public.spots set name = 'Spot fünf', km = 5.5 ${own}`)).toBe("ok");
+    const r = await db.query<{ s: string; km: string }>("select race_slug s, km::text km from public.spots where name = 'Spot fünf'");
+    expect(r.rows).toEqual([{ s: "hamburg-2026", km: expect.stringMatching(/^5\.5/) }]);
+  });
+
+  it("still lets an account with spots be deleted, the spot stays without owner", async () => {
+    const gone = "77777777-7777-7777-7777-777777777777";
+    await db.exec(`insert into auth.users values ('${gone}'); insert into public.profiles (id, display_name) values ('${gone}', 'Weg')`);
+    expect(await as("authenticated", gone, "insert into public.spots(race_slug, name, km) values ('hamburg-2026', 'Bleibt stehen', 3)")).toBe("ok");
+    await db.exec(`delete from auth.users where id = '${gone}'`);
+    const r = await db.query<{ c: string | null }>("select created_by c from public.spots where name = 'Bleibt stehen'");
+    expect(r.rows).toEqual([{ c: null }]);
+  });
 });
 
 describe("crew", () => {
@@ -310,5 +333,68 @@ describe("crew rate limit", () => {
     let last = "";
     for (let i = 0; i < 11; i++) last = await as("authenticated", CREW, `insert into public.checkpoints(race_slug, km, src) values ('hamburg-2026', ${11 + i * 0.1}, 'seen')`);
     expect(last).toBe("ok");
+  });
+});
+
+describe("function privileges", () => {
+  // Supabase advisor "Public Can Execute SECURITY DEFINER Function": revoking from PUBLIC is not enough there.
+  const can = async (role: string, fn: string) =>
+    (await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', '${fn}', 'execute') ok`)).rows[0].ok;
+  const rpc = ["public.set_livetrack_link(text, text)", "public.livetrack_link_status(text)", "public.set_official_split(text, numeric, integer)", "public.set_race_times(text, timestamptz, timestamptz)"];
+  const helpers = ["public.is_admin()", "public.is_crew(text)"];
+  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.touch_updated_at()"];
+
+  it("Gäste ohne Login rufen keine Funktion auf", async () => {
+    for (const fn of [...rpc, ...helpers, ...triggers]) expect(await can("anon", fn), fn).toBe(false);
+    expect(await as("anon", null, "select public.set_race_times('hamburg-2026', now(), null)")).toMatch(/permission denied for function/);
+  });
+
+  it("Angemeldete rufen die RPCs und Helfer auf, aber keine Trigger-Funktion", async () => {
+    for (const fn of [...rpc, ...helpers]) expect(await can("authenticated", fn), fn).toBe(true);
+    for (const fn of triggers) expect(await can("authenticated", fn), fn).toBe(false);
+  });
+
+  it("Trigger laufen weiter, obwohl niemand ihre Funktion aufrufen darf", async () => {
+    // Crew: no rate limit in their own race, other users used theirs up in the tests above.
+    expect(await as("authenticated", CREW, "insert into public.messages(race_slug, body) values ('hamburg-2026', 'Trigger laufen')")).toBe("ok");
+    const row = (await db.query<{ author_name: string }>("select author_name from public.messages where body = 'Trigger laufen'")).rows[0];
+    expect(row.author_name).toBe("Carla");
+  });
+});
+describe("weather", () => {
+  // Written only by the Edge Function with the service role (bypasses RLS). Nobody writes through the API (031).
+  const row = "(race_slug, valid_at, model, temp, code, is_day) values ('hamburg-2026', '2026-10-25T08:45Z', 'icon_seamless', 11.2, 3, true)";
+  it("everyone reads, nobody writes, not even the admin", async () => {
+    await db.exec(`insert into public.weather ${row}`);
+    expect(await rowsAs("anon", null, "select temp from public.weather")).toEqual([{ temp: 11.2 }]);
+    for (const [role, uid] of [["anon", null], ["authenticated", GUEST], ["authenticated", ADMIN]] as const) {
+      expect(await as(role, uid, `insert into public.weather ${row.replace("08:45", "09:00")}`), `${role} ${uid}`).toMatch(/denied/);
+      expect(await as(role, uid, "update public.weather set temp = 30")).toBe("ok");
+      expect(await as(role, uid, "delete from public.weather")).toBe("ok");
+    }
+    expect(await count("weather")).toBe(1);
+    expect((await db.query<{ temp: number }>("select temp from public.weather")).rows[0].temp).toBe(11.2);
+  });
+
+  it("keeps one row per race and step, values in range", async () => {
+    expect(await as("anon", null, "select 1")).toBe("ok");
+    await expect(db.exec(`insert into public.weather ${row}`)).rejects.toThrow(/duplicate key/);
+    await expect(db.exec("insert into public.weather (race_slug, valid_at, model, temp) values ('hamburg-2026', now(), 'x', 99)")).rejects.toThrow(/check constraint/);
+  });
+
+  it("races carry the point the weather is fetched for, only admins set it", async () => {
+    expect(await as("authenticated", GUEST, "update public.races set weather_lat = 1 where slug = 'hamburg-2026'")).toBe("ok");
+    expect((await db.query<{ lat: number | null }>("select weather_lat lat from public.races where slug = 'hamburg-2026'")).rows[0].lat).toBeNull();
+    expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 53.5645, weather_lng = 9.969 where slug = 'hamburg-2026'")).toBe("ok");
+    expect(await as("authenticated", ADMIN, "update public.races set weather_lat = 91 where slug = 'hamburg-2026'")).toMatch(/check constraint/);
+  });
+
+  it("takes the rows the Edge Function builds from a real Open-Meteo answer (best_match, Barcelona, 25.11.)", async () => {
+    const raw = JSON.parse(readFileSync(new URL("./fixtures/open-meteo-barcelona-best-match-2026-11-25.json", import.meta.url), "utf8"));
+    const rows = toRows(fromOpenMeteo(raw, { model: "best_match" }), "hamburg-2026", "2026-11-25T10:00:00Z");
+    const json = JSON.stringify(rows).replace(/'/g, "''");
+    await db.exec(`insert into public.weather select * from json_populate_recordset(null::public.weather, '${json}')`);
+    const r = await db.query<{ n: number }>("select count(*)::int n from public.weather where model = 'best_match'");
+    expect(r.rows[0].n).toBe(96);
   });
 });

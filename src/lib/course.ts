@@ -77,3 +77,37 @@ export function landmarkNear(c: CourseData, km: number): string | null {
   }
   return best && best.d < 0.5 ? best.l.name.replace(/^Start |^Ziel /, "") : null;
 }
+
+/**
+ * Stretches of the course that come within `maxM` metres of any of the lines, as [fromKm, toKm] rounded to 10 m.
+ * For the stretch by the sea (docs/tasks/035-claude-meer-budget.md): the lines are the raw OSM coastline ways,
+ * not the sea area of the scene, which is closed along the edge of the load area.
+ */
+export function kmNearLines(c: CourseData, lines: LatLng[][], maxM: number, stepKm = 0.01): [number, number][] {
+  const lat0 = ((c.bounds.n + c.bounds.s) / 2) * (Math.PI / 180);
+  // Local plane in metres, good enough over a city and a few hundred metres.
+  const xy = ([lat, lng]: LatLng): [number, number] => [lng * 111_320 * Math.cos(lat0), lat * 110_574];
+  const segs = lines.flatMap((l) => l.slice(1).map((p, i) => [xy(l[i]), xy(p)] as const));
+  const near = (p: [number, number]) =>
+    segs.some(([a, b]) => {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) <= maxM;
+    });
+  const last = c.km[c.km.length - 1];
+  const out: [number, number][] = [];
+  let from: number | null = null;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  for (let i = 0; i * stepKm <= last + 1e-9; i++) {
+    const k = Math.min(last, i * stepKm);
+    const hit = near(xy(latLngAt(c, k)));
+    if (hit && from == null) from = k;
+    if (!hit && from != null) {
+      out.push([r(from), r(k - stepKm)]);
+      from = null;
+    }
+  }
+  if (from != null) out.push([r(from), r(last)]);
+  return out;
+}
