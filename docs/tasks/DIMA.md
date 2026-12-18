@@ -19,7 +19,35 @@ So gehst du damit um:
 ```
 
 ## Einträge
-Die ersten fünf stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
+Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
+
+### 18.12.2026 `phase-2` zu GitLab pushen
+- Was: `git -C "~/Desktop/Dev/Race Tracker" push gitlab phase-2`, nach jedem Merge. Solange dieser Eintrag offen ist, kommt kein zweiter
+- Warum: Der Schlüssel für GitLab fehlt in der Shell der Agenten (`Permission denied (publickey)`, am 18.12. geprüft). Zu GitHub pusht der Integrator selbst
+- Optionen mit Empfehlung: A, du pushst von Hand. B, du stellst den Remote `gitlab` auf HTTPS mit einem Token im Schlüsselbund, dann pusht der Integrator beide. Empfehlung: B, wenn die CI dort nach jedem Paket laufen soll. Das Token legst du an
+- Hängt an Paket: jedes
+- Antwort:
+
+### 18.12.2026 Farbskala für die eingefärbte Strecke
+- Was: Welche Farben bekommt die Strecke auf der Ergebnisseite, eingefärbt nach Puls oder Pace in fünf Stufen
+- Warum: Geschmack. Aus `docs/DESIGN.md` lässt es sich nur zum Teil ableiten
+- Optionen mit Empfehlung: A, Routenblau in fünf Helligkeiten. B, von Blau nach Orange. C, Mischungen ohne neue Tokens. D, fünf Farbtöne wie die Pulszonen einer Sportuhr. Empfehlung: A. Ein Farbton, die mittlere Stufe ist das Blau der Route, die schwächste Stufe hält 3:1 gegen den Kartengrund. Die Begründungen stehen in `docs/tasks/080-claude-ergebnis-ansicht.md` unter "Rückfragen"
+- Hängt an Paket: 080
+- Antwort:
+
+### 18.12.2026 GPX der Strecke im Repo
+- Was: `Zurich Marató Barcelona1792749708470.gpx` ist eingecheckt, mit eigener Ausnahme in `.gitignore`. `scripts/new-race.ts` sagt, GPX bleiben draußen
+- Warum: Die Rechte an Strecken der Veranstalter sind ungeklärt. Eine Datei aus dem Repo nehmen ist Löschen, das bleibt bei dir
+- Optionen mit Empfehlung: A, GPX bleiben draußen und die eine Datei kommt aus dem Repo. B, GPX gehören ins Repo neben die Konfig. Empfehlung: A, die Regel steht schon im Code
+- Hängt an Paket: 078, hält es nicht auf
+- Antwort:
+
+### 18.12.2026 OSM-Cache für das nächste Rennen
+- Was: Darf ein Rennen-Paket mit `OSM_CACHE` in den Cache des Hauptordners schreiben (`.cache/osm/`, heute 42 und 37 MB für Barcelona und Hamburg)
+- Warum: Laut `AGENTS.md` legt ein Agent außerhalb seines Ordners nichts an. Die Ausnahme musst du geben
+- Optionen mit Empfehlung: A, ja, als Ausnahme im jeweiligen Rennen-Paket. Ein Abruf pro Rennen, danach entsteht die Szene ohne Netz neu. B, der Cache bleibt im Worktree und geht mit ihm verloren. Empfehlung: A
+- Hängt an Paket: das Paket des nächsten Rennens, 078 hält es nicht auf
+- Antwort:
 
 ### 18.12.2026 Avatar im HUD
 - Was: Bekommt der Läufer im HUD ein Bild? Wenn ja, woher kommt es?

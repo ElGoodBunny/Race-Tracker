@@ -148,3 +148,6 @@ Roadmap: <Phase und Schritt>
 - 075 Tor-Skript (Arbeitsweise, `docs/decisions/2026-12-18-agentensystem.md`): claude, erledigt, `docs/tasks/075-claude-tor-skript.md`
 - 076 Rollen und Vorlage (Arbeitsweise): claude, erledigt, `docs/tasks/076-claude-rollen.md`
 - 077 Probelauf mit drei Paketen (Arbeitsweise): claude, offen, `docs/tasks/077-claude-probelauf.md`
+- 078 Neues Rennen anlegen (Phase 3): claude, offen, `docs/tasks/078-claude-neues-rennen.md`
+- 079 Ergebnisseite: Abschnitte und Stufen (VISION 5): claude, offen, `docs/tasks/079-claude-ergebnis-logik.md`
+- 080 Ergebnisseite: eingefärbte Strecke (VISION 5, nach 079): claude, offen, `docs/tasks/080-claude-ergebnis-ansicht.md`

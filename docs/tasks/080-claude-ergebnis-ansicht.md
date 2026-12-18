@@ -2,7 +2,7 @@
 Besitzer: claude
 Status: offen
 Branch: claude/080-ergebnis-ansicht (von `phase-2`)
-Roadmap: VISION 5, Ergebnisseite
+Roadmap: VISION 5, Ergebnisseite. Klasse Oberfläche, Risiko normal
 
 ## Worum es geht
 Nach dem Ziel zeigt die Rennseite heute "Im Ziel", die Tabelle der Zwischenzeiten und das Replay in 3D (Fundstellen in Paket 079). Was fehlt, ist die Strecke, eingefärbt nach Puls oder Pace (`docs/VISION.md`, Abschnitt 5). Dieses Paket baut die Ansicht dafür: eine Karte im Abschnitt `#ergebnis` mit Umschalter, Legende, einem Satz mit der Kernaussage und einer Tabelle mit denselben Werten.

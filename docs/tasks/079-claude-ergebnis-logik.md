@@ -2,7 +2,7 @@
 Besitzer: claude
 Status: offen
 Branch: claude/079-ergebnis-logik (von `phase-2`)
-Roadmap: VISION 5, Ergebnisseite
+Roadmap: VISION 5, Ergebnisseite. Klasse Logik, Risiko normal
 
 ## Worum es geht
 `docs/VISION.md`, Abschnitt 5, verlangt nach dem Rennen: "Strecke eingefärbt nach Puls oder Pace, Splits, Replay". Dieses Paket baut nur die Rechnung dafür: Aus den Messpunkten einer Aufzeichnung wird pro km ein Wert für Pace und Puls und daraus eine Stufe von 0 bis 4. Farben, Markup und der Einbau in die Seite kommen in Paket 080.

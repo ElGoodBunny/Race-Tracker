@@ -18,5 +18,9 @@ Korrekturen von Dima stehen mit Datum und Begründung unter der Tabelle. Ein Pro
 
 | Paket | Datum | Klasse | Risiko | Modell | Tor-Runden | Review-Runden | Befunde | geparkt weil | Fehler nach dem Merge |
 |---|---|---|---|---|---|---|---|---|---|
+| 075 | 18.12.2026 | Logik | hoch | Sonnet | 3, alle grün | 2 und eine Nachprüfung | 3 Umgehungen mit echten Commits, 4 Mutationen ohne roten Test, 1 Fehler aus dem Umbau, 1 Fehlalarm der Regel | | |
+| 076 | 18.12.2026 | Doku | hoch | Fable | 3, alle grün | 2 und eine Nachprüfung | 15 in Runde 1 (gefälschte Abnahme möglich, Probealarm ohne Sperre, Paketdatei ungeschützt), 3 in Runde 2 am Paket-Merge | | |
+
+Zu 075 und 076: Beide liefen am 18.12. mit der Hauptsitzung als Disponent, bevor es die Rollendateien gab. Umsetzer und Gegenleser waren eigene Agenten mit frischem Kontext.
 
 ## Korrekturen von Dima

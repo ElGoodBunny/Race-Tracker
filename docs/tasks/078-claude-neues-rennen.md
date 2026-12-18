@@ -2,7 +2,7 @@
 Besitzer: claude
 Status: offen
 Branch: claude/078-neues-rennen (von `phase-2`)
-Roadmap: Phase 3, "Neues Rennen in 10 Minuten"
+Roadmap: Phase 3, "Neues Rennen in 10 Minuten". Klasse Daten, Risiko hoch
 
 ## Worum es geht
 Dima hat am 18.12. entschieden, dass "neues Rennen anlegen" ein fester Ablauf wird (`docs/decisions/2026-12-18-agentensystem.md`, "Übernommen", Punkt 6). Die Werkzeuge dafür gibt es fast alle. Was fehlt, ist die feste Reihenfolge, eine Prüfung vor dem Schreiben und ein Bericht am Ende. Dieses Paket baut den Ablauf. Es legt kein neues Rennen an.
@@ -130,7 +130,7 @@ node -e 'fetch("https://beispiel.invalid/interpreter").catch(e=>console.log(e.me
 ```
 Erwartet: `Overpass gesperrt`. So war es am 18.12., auch aus einem Kindprozess, eine `data:`-Adresse ging durch. `NODE_OPTIONS` trennt an Leerzeichen und liest doppelte Anführungszeichen selbst, deshalb steht im Wert keins von beiden. Vor Prüfpunkt 2 setzen und die Probe laufen lassen, nach Prüfpunkt 6 `unset NODE_OPTIONS`. Versucht ein Lauf trotzdem eine Anfrage, wartet `fetch-osm.ts` in seinen Wiederholungen (30, 60 und 120 s je Server): abbrechen, das ist rot.
 
-1. Erst rote Tests in `tests/add-race.test.ts`, dann der Code. Außer `vitest` und `node:`-Modulen importiert der Test nur `scripts/lib/add-race.ts`. Konfig, Rennen, Szenen und die GPX liest er mit `readFileSync`. Mindestens diese Fälle:
+1. Erst rote Tests in `tests/add-race.test.ts`, dann der Code. Außer `vitest` und `node:`-Modulen importiert der Test nur `scripts/lib/add-race.ts`. Konfig, Rennen und Szenen liest er mit `readFileSync`. GPX liest er nur aus `tests/fixtures/`, nie aus `.cache/`: Der Ordner fehlt in frischen Worktrees und in der CI. Mindestens diese Fälle:
    - `checkConfig`: `scripts/races/barcelona-2027.json` ergibt `[]`. Je ein Fehler, der das Feld nennt, bei Slug `Barcelona 2027`, `targetSec` 300, `bib` mit 13 Zeichen, fehlendem `runner`, `waterKm` `[5, 4]`, `waterKm` `[43]` bei 42,195 km, `at: "mitte"`. Ebenso bei `distanceKm` als Text `"42.195"`, `distanceKm` `NaN`, `targetSec` `Infinity`, `bib` als Zahl `14821`, `at` `[41.4, "2.17"]`. `date` `2027-03-15` zu `plannedStart` `2027-03-14T07:30:00Z` ist ein Fehler. `plannedStart` `2027-03-13T23:30:00Z` mit `Europe/Madrid` und `date` `2027-03-14` ist keiner. `checkConfig(null)` wirft nicht
    - `checkScale`: 42,737 und 42,329 km zu 42,195 ergeben `null` (0,9873 und 0,9968). 21,1 km zu 42,195 ergibt einen Satz mit `1,9998`. Die Grenze: `checkScale(100, 97)` ergibt `null`, `checkScale(100, 96.9)` einen Satz
    - `checkGpx`: `tests/fixtures/mini.gpx` ergibt `null`. Derselbe Text mit verdoppeltem `<trk>`-Block ergibt einen Satz, ebenso ein `<trk>` und ein `<rte>` zusammen. Ein `<rte>` allein ergibt `null`, zwei `<trkseg>` in einem `<trk>` auch
@@ -240,3 +240,12 @@ Dazu die Hinweise des Leads: Schlüssel in `routesModule`, Kindprozesse ohne She
 Abweichungen vom Urteil:
 - Ist `strecke` rot, ist auch `budget` `ausgelassen`, nicht nur die vier genannten Schritte (Begründung unter Annahmen)
 - Die Sperre hat eine andere Form als der Vorschlag. Der Vorschlag endete mit `SyntaxError: Unexpected end of input`, weil `NODE_OPTIONS` am Leerzeichen hinter `const` trennt
+
+### Vor dem Bau (18.12.): abgenommen
+Derselbe Gegenleser, zweiter Durchgang auf der Fassung `a33b5b4`. Alle sieben Punkte sind behoben. Die Sperre für Overpass hat er mit dem Wert aus dem Paket selbst ausprobiert (Node 22, nur Adressen auf `.invalid`): "Overpass gesperrt" kommt auch im Kindprozess, `localhost` geht durch. Die erwarteten Zustände in den Gegenproben passen zu den Regeln im Ablauf.
+
+Sein einer Wunsch ist eingetragen (Prüfpunkt 1: GPX in Tests nur aus `tests/fixtures/`). Die Kopfzeile nennt jetzt Klasse und Risiko.
+
+Hinweis für den Umsetzer: Die Sperre prüft `String(u)`. `scripts/fetch-osm.ts` übergibt heute einen Text, damit wirkt sie. Ein `Request`-Objekt ginge durch.
+
+Nicht geprüft: die 9.034 m aus Prüfpunkt 7, das Verhalten von `NODE_OPTIONS` bei `astro build` und Playwright im Schritt `bild`.
