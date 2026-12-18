@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: offen
+Status: in Arbeit
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
