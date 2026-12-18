@@ -26,6 +26,8 @@ Eine Seite pro Rennen. Nachfolger des Artifacts "Dima läuft Hamburg" (Code lieg
 - `docs/VISION.md` Zielbild (Video München) mit prüfbaren Kriterien, Standbilder in `docs/reference/munich-video/`
 - `scripts/` Datenwerkzeuge: `new-race.ts` (GPX und Konfig aus `scripts/races/` werden Rennseite), `course-from-track.ts` (GPS-Spur wird Strecke), `streams-to-replay.ts` (Replay), `fetch-osm.ts` (3D-Szene, nur am Mac)
 - `AGENTS.md` Teamregeln für Claude und Gemini, Arbeitspakete in `docs/tasks/`
+- `docs/agents/` Aufträge an die sieben Rollen, die ein Paket ohne Dima bis zum Merge bringen. Ablauf in `AGENTS.md` unter "Ablauf ohne Dima"
+- `scripts/gate.ts` Tor-Skript: prüft den Branch eines Pakets in elf Toren, von der Liste "Erlaubte Dateien" bis gitleaks. Reine Funktionen in `scripts/lib/gate.ts`
 - `docs/ROADMAP.md` Phasen und aktueller Stand, `docs/ARCHITECTURE.md` Entscheidungen, `docs/ADVISOR.md` wann Fable 5.2 drüberschaut
 
 ## Arbeitsregeln
