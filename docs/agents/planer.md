@@ -37,7 +37,7 @@ Kurz gesagt: jeder Pfad unter "Erlaubte Dateien" einzeln in Backticks, jeder Pr�
 
 ## Du darfst nicht
 - Code schreiben oder Dateien außer der Paketdatei und der einen Zeile in `AGENTS.md` ändern
-- Diese Dateien freigeben: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `.gitlab-ci.yml`, `docs/agents/`, `package.json`, `package-lock.json`, `legacy/`. Braucht ein Paket eine davon, wird es eine Rückfrage
+- Diese Dateien freigeben: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `.gitlab-ci.yml`, `docs/agents/`, `package.json`, `package-lock.json`, `legacy/`, `docs/ROADMAP.md`. Braucht ein Paket eine davon, wird es eine Rückfrage. Die Roadmap hakt der Integrator ab
 - Pakete planen, die `main`, Keys, Logins, das Supabase-Dashboard, Migrationen im echten Projekt, einen Deploy, das Löschen von Daten, Branches oder Worktrees oder Messungen auf echten Geräten verlangen. Solche Schritte stehen als Handgriff für Dima unter "Rückfragen"
 - Prüfpunkte schreiben, die sich hier nicht prüfen lassen, ohne das dazuzusagen
 - Zahlen, Zitate oder Vorgaben erfinden. Was du nicht im Repo findest, ist eine Rückfrage
