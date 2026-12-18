@@ -22,7 +22,7 @@ So gehst du damit um:
 Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
 
 ### 18.12.2026 `phase-2` zu GitLab pushen
-- Was: `git -C "~/Desktop/Dev/Race Tracker" push gitlab phase-2`, nach jedem Merge. Solange dieser Eintrag offen ist, kommt kein zweiter
+- Was: im Hauptordner `git push gitlab phase-2`, nach jedem Merge. Solange dieser Eintrag offen ist, kommt kein zweiter
 - Warum: Der Schlüssel für GitLab fehlt in der Shell der Agenten (`Permission denied (publickey)`, am 18.12. geprüft). Zu GitHub pusht der Integrator selbst
 - Optionen mit Empfehlung: A, du pushst von Hand. B, du stellst den Remote `gitlab` auf HTTPS mit einem Token im Schlüsselbund, dann pusht der Integrator beide. Empfehlung: B, wenn die CI dort nach jedem Paket laufen soll. Das Token legst du an
 - Hängt an Paket: jedes
