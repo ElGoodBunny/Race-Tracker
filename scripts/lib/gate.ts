@@ -16,8 +16,9 @@ export interface GateResult {
 /** A test file: lives under tests/ or e2e/, or is named like one. */
 export const isTestFile = (p: string) => p.startsWith("tests/") || p.startsWith("e2e/") || /\.(test|spec|e2e)\.[cm]?[jt]sx?$/.test(p);
 const TEST_LINE = /^\s*(it|test)(\.each\(.*\))?\(/;
-// Every way to switch a test off: skip, only, todo, skipIf, runIf, fails, and the x prefixed forms.
-const SKIP_LINE = /\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/;
+// Every way to switch a test off: skip, only, todo, skipIf, runIf, fails on it, test, describe or suite (also chained,
+// like describe.concurrent.skip), and the x prefixed forms. A bare property such as opts.skip is no switch.
+const SKIP_LINE = /\b(it|test|describe|suite)(\.\w+)*\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/;
 
 /** Every backticked path of the section "## Erlaubte Dateien", up to the next "## " heading. */
 export function parseAllowedFiles(task: string): string[] {
