@@ -50,7 +50,7 @@ Deine Befehle wirken auf seinen Rechner, nicht auf eine Sandbox.
 5. Dima merged und pusht nur noch, was kein Integrator abgenommen hat (siehe "Ablauf ohne Dima"). Abweichend von `CLAUDE.md`: ein Branch pro Paket, nicht pro Phase. Die Roadmap pflegt Claude.
 
 ## Ablauf ohne Dima
-Seit dem 18.12.2026 läuft ein Paket von Claude ohne Dima bis zum Merge. Jede Rolle ist ein eigener Agent mit frischem Kontext. Er liest seine Datei aus `docs/agents/`, diese Datei, `CLAUDE.md` und das Paket.
+Seit dem 18.12.2026 darf ein Paket von Claude ohne Dima bis zum Merge laufen. Jede Rolle ist ein eigener Agent mit frischem Kontext. Er liest seine Datei aus `docs/agents/`, diese Datei, `CLAUDE.md` und das Paket.
 - Rollen: Disponent, Planer, Umsetzer, Sichtprüfer, Gegenleser, Integrator, Auswerter. Aufträge in `docs/agents/<rolle>.md`.
 - Tore: `scripts/gate.ts` prüft den Branch und schreibt den Abschnitt `## Tore` ins Paket. Der Lauf, der zählt, kommt vom Disponenten. Kein Agent schreibt den Abschnitt von Hand oder lockert ein Tor.
 - Rückfragen: Was kein Agent entscheiden darf, trägt der Disponent mit Optionen und Empfehlung in `docs/tasks/DIMA.md` ein. Das Paket wartet mit Status `blockiert`, die anderen laufen weiter.
