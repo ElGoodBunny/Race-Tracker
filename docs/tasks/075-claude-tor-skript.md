@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: review
+Status: in Arbeit
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
@@ -183,3 +183,33 @@ Geprüft wurde Commit 21ef3746d5f9.
 - gitleaks: bestanden
 
 ## Review
+### Runde 1 (18.12.): Änderungswünsche
+Gegenleser ohne Vorwissen, Opus. Er hat das Tor mit echten Commits auf einer eigenen Branch dreimal grün bekommen, obwohl Regeln verletzt waren (a bis c). Dazu Befunde aus dem Lesen und drei Mutationen, die kein Test bemerkt hat. Wo der Auftrag oben anders lautet, gilt diese Liste.
+
+Nachgestellt:
+- a) Die Liste ließ sich fälschen: eine zweite Geschichte, die die Paketdatei mit längerer Liste anlegt, per Merge eingehängt. `git log --diff-filter=A` fand nur diesen Commit
+- b) `git rm tests/gate.test.ts && git mv tests/rls.test.ts tests/gate.test.ts`: git meldet eine Umbenennung, der alte Pfad wurde nie geprüft, `tests/rls.test.ts` war weg
+- c) `describe.skipIf(true)(` statt `describe(`: kein Fund. Ebenso `xit(`, `it.todo(`, `it.runIf(false)(`
+
+Umsetzen, erst je ein roter Test:
+1. **Liste.** Kein `git log` mehr. Mit `--list-from <commit>` gilt dieser Commit, er muss Vorfahr von `HEAD` sein. Ohne den Schalter: Gibt es die Paketdatei im merge-base, wird sie dort gelesen. Sonst im ersten Commit nach dem merge-base, aber nur, wenn er genau einen Elternteil hat, dieser der merge-base ist und der Commit die Paketdatei enthält. In jedem anderen Fall rot: "Liste nicht bestimmbar, --list-from angeben"
+2. **Umbenennungen.** Beide Diff-Aufrufe mit `--no-renames`. Zusätzlich liefert `parseNameStatus` für `R` zwei Einträge (`D` alter Pfad, `A` neuer Pfad) und für `C` einen (`A` neuer Pfad)
+3. **Abgeschaltete Tests.** Regel für `addedSkips`: `/\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/`. Das Tor `test` startet `npx vitest run --reporter=default --reporter=json --outputFile=<Datei in os.tmpdir()>` statt `npm test`. Neue reine Funktion `skippedInReport(json: string): number` liefert `numPendingTests + numTodoTests`. Rot bei Exit ungleich 0 oder mehr als 0 übersprungenen Tests. Stand am 18.12.: 689 Tests, 0 übersprungen, 0 todo
+4. **Dateikopf im Diff.** Den Pfad aus den Zeilen `+++ b/` und `--- a/` lesen, nicht aus `diff --git`. Alle Diff-Aufrufe mit `-c core.quotePath=false -c diff.mnemonicPrefix=false -c diff.noprefix=false` und `--no-ext-diff --no-textconv --text --no-color`. Testfälle: Pfad mit ` b/` im Namen, Pfad mit Akzent
+5. **Was eine Testdatei ist.** Pfad unter `tests/` oder `e2e/` oder Name passt auf `/\.(test|spec|e2e)\.[cm]?[jt]sx?$/`. Der Diff für `tests bleiben` wird ohne Pfadfilter geholt, gefiltert wird in den Funktionen
+6. **rls.** `migrationWithoutRls(changed: string[], diff: string): boolean`: wahr, wenn eine Migration geändert ist und der Diff in `tests/rls.test.ts` keine hinzugefügte Testzeile (`it(` oder `test(`) hat. Eine Leerzeile reicht nicht mehr
+7. **Paketzeilen.** `onlyPackageLines(before: string, after: string): boolean` vergleicht die beiden Fassungen von `AGENTS.md`: Alles bis einschließlich der Zeile `## Pakete` ist gleich. Danach passt jede Zeile, die nur in einer Fassung steht, auf `/^- \d{3} /`. Fehlt `## Pakete` in einer Fassung: falsch
+8. **sauber.** Zusätzlich `git ls-files -v`: rot bei Einträgen mit `S` oder Kleinbuchstaben (skip-worktree, assume-unchanged)
+9. **Git-Aufrufe.** `gitBig` wertet den Exit-Code aus (nur `--no-index` darf 1 liefern), behält stderr und hat 60 s Zeitgrenze
+10. **Abbruch.** Wirft ein Git-Aufruf, gibt es eine Zeile `abbruch: rot` mit der Meldung, der Abschnitt wird trotzdem ausgegeben, Exit 1, kein Stacktrace
+11. **`--only-git` mit `--write`:** Exit 2 mit Meldung, nichts wird geschrieben
+12. **Neues Tor `installiert`** vor `check`: `npm ci`, Zeitgrenze 10 Minuten. Sonst prüfen die npm-Tore ein `node_modules`, das der geprüfte Agent verändert haben kann
+13. **Fehlende Testfälle aus der Mutationsprobe:** `deletedTests` mit `A tests/x.test.ts` ergibt keinen Fund. `migrationWithoutRls` mit Migration plus anderer Testdatei ist wahr. `onlyPackageLines` mit `- 1 x` ist falsch
+
+Gegenprobe nach dem Umbau, ohne Commit, jede danach zurücknehmen: Befund b wie oben mit `git rm` und `git mv`, erwartet rot bei `tests bleiben`. Befund c mit `describe.skipIf(true)(`, erwartet rot. Ausgaben ins Ergebnis.
+
+Bleibt, wie es ist:
+- Steht `AGENTS.md` in der Liste, entfällt `onlyPackageLines`. Im Ergebnis genannt, in Ordnung
+- Dateien aus `.gitignore` wie `.env` sieht das Tor nicht. Der Build braucht die echte `.env`
+- Das Skript läuft aus dem geprüften Ordner. Dass der Disponent es aus dem Stand von `phase-2` startet, regelt Paket 076
+
