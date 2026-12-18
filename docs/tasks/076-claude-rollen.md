@@ -326,3 +326,15 @@ Für den Probelauf, kein Änderungswunsch:
 - Bei Risiko normal liest vor dem Paket-Merge niemand die Liste der erlaubten Dateien
 
 Nach dieser Runde folgt kein dritter Durchgang des Gegenlesers. Die drei Punkte prüft der Disponent selbst nach, wie bei Paket 075.
+
+### Runde 3 (18.12., Commit 52e4d86): abgenommen
+Nachprüfung durch die Hauptsitzung als Disponent, kein weiterer Durchgang des Gegenlesers. Die drei Punkte aus Runde 2 selbst gelesen:
+- `docs/agents/integrator.md`, Paket-Merge, Schritt 1: genau eine neue Paketdatei mit der Nummer aus dem Auftrag, in `AGENTS.md` genau eine neue Zeile, bei erweiterter Liste nur Zeilen im Abschnitt "Erlaubte Dateien"
+- `docs/agents/integrator.md`, Paket-Merge, Schritt 2: Status `offen`, bei Risiko hoch das Urteil `abgenommen` vor dem Bau. Derselbe Satz steht in `docs/agents/disponent.md`, Ablauf 7
+- `docs/agents/disponent.md`, Ablauf 2: Der Status wird auf dem Branch gelesen
+
+Die Tore liefen auf `52e4d86` alle bestanden, gestartet aus dem Hauptordner. Seitdem ist nur diese Datei geändert.
+
+Nicht geprüft, das zeigt erst Paket 077: Keine Rolle ist bisher mit ihrer Datei als einzigem Auftrag gelaufen. Paket-Merge, Sperre und `git restore` in der Mutationsprobe sind nur gelesen. Der Integrator sucht das Risiko in der Kopfzeile "Roadmap", in Paket 078 steht es unter "Worum es geht".
+
+Für das Logbuch: Klasse Doku, Risiko hoch, Umsetzer Fable in eigener Sitzung, Gegenleser Opus. Drei Tor-Läufe, alle grün. Zwei Review-Runden plus diese Nachprüfung. Befunde: 15 in Runde 1, darunter gefälschte Abnahme und Probealarm ohne Sperre, 3 in Runde 2. Dima musste nicht eingreifen.
