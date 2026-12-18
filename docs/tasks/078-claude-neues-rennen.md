@@ -24,14 +24,14 @@ So läuft es heute, gelesen am 18.12. (Stand `f1f469e`, Tor-Skript auf `phase-2`
    - Drei Browser-Checks nennen die Rennen fest: `e2e/race-page.e2e.ts` Zeile 5, `e2e/bundle.e2e.ts` Zeile 37, `e2e/privacy.e2e.ts` Zeile 3. Ein neues Rennen prüfen sie nicht
    - Die Dreiecke im Folgemodus misst nur `e2e/follow-budget.e2e.ts` und nur an vier Stellen in Barcelona (Zeilen 24 und 31)
 9. **Sichtprüfung:** Kontrollbild `/dev/scene` (Roadmap, Schritt 4b) und die Rennseite hell und dunkel, Desktop und Handy (`CLAUDE.md`). Von Hand
-10. **Nur Dima:** Zeile in `public.races` (`README.md`, "Neues Rennen", `distance_km` ist Pflicht seit `20261113000000_phase1.sql` Zeilen 30 bis 32). Wetterpunkt setzen (Paket 031, "Für Dima", Schritt 2). Edge Function `phone` neu deployen, weil sie die Streckenkopie mitnimmt (`docs/decisions/2026-12-02-handy-quelle.md`, "Einrichten", Schritt 3). Merge und Push macht der Integrator
+10. **Nur Dima:** Zeile in `public.races` (`README.md`, "Neues Rennen", `distance_km` ist Pflicht seit `20261113000000_phase1.sql` Zeilen 30 bis 32). Wetterpunkt setzen (Paket 031, "Für Dima", Schritt 2). Edge Function `phone` neu deployen, weil sie die Streckenkopie mitnimmt (`docs/decisions/2026-12-02-handy-quelle.md`, "Einrichten", Schritt 3). In Overland den Receiver Endpoint auf das neue Rennen stellen, der Slug steht dort in der Adresse (dieselbe Notiz, Schritt 5). Merge und Push macht der Integrator
 
 Nicht Teil des Anlegens, weil erst nach dem Rennen möglich: `scripts/fetch-weather.ts` (Wetter vom Renntag), `scripts/streams-to-replay.ts` und `scripts/course-from-track.ts` (Aufzeichnung).
 
 Gemessen am 18.12. im Worktree, mit GPX und OSM-Cache aus dem Hauptordner kopiert, ohne Netz:
 - `node scripts/new-race.ts scripts/races/barcelona-2027.json`: 773 auf 200 Punkte, GPX 42,737 km, Skalierung 0,9873, Sagrada Família 59 m und Fòrum 146 m neben der Strecke. `git status --short` danach leer
 - `node scripts/fetch-osm.ts` für beide Rennen: alles aus dem Cache, 2,3 s und 1,7 s, `git status --short` leer
-- `node scripts/og-images.ts`: 4 s, beide Bilder bytegleich
+- `node scripts/og-images.ts`: 4 s, beide Bilder bytegleich. Das ist eine Beobachtung mit dem heute installierten Chrome, keine Zusage
 - `OSM_CACHE=… node scripts/sea-km.ts barcelona-2027`: `[[23.38,24.75],[26.93,30.1],[38.57,39.12]]`, gleich der Konfig
 - gzip wie im Wächter (`gzipSync`): Barcelona `scene.json` 449.966 Bytes, `trees.json` 139.223. Hamburg 263.473 und 89.878
 - Dreiecke der Stadt, gezählt wie in `tests/geometry.test.ts` Zeilen 200 bis 205: Barcelona 378.236, Hamburg 201.256
@@ -69,8 +69,9 @@ Aufruf: `node scripts/add-race.ts <konfig.json> [--fetch]`. Ohne `--fetch` stell
   on conflict (slug) do nothing;
   update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug = 'barcelona-2027';
   ```
-- `reportText(r: { slug: string; steps: StepResult[]; budget: { name: string; value: string; limit: string; ok: boolean }[]; sql: string; routesChanged: boolean; waterCount: number }): string`: Markdown mit den Überschriften `## Bericht <slug>`, `### Schritte`, `### Budgets`, `### Für Dima`, `### Nicht geprüft`. `StepResult` ist `{ name: string; state: "bestanden" | "rot" | "ausgelassen"; detail: string }`. Pro Schritt eine Zeile, bei `rot` darunter `detail` als Codeblock
-  - "Für Dima": das SQL mit dem Hinweis, dass die zweite Anweisung die Migration `20261125000000_weather.sql` braucht. Bei `routesChanged` die Zeile, dass die Edge Function `phone` neu deployt werden muss (ohne JWT-Prüfung, Verweis auf `docs/decisions/2026-12-02-handy-quelle.md`). Bei `waterCount` 0 die Zeile "Wasserstellen: keine in der Konfig"
+- `reportText(r: { slug: string; steps: StepResult[]; files: { path: string; exists: boolean }[]; budget: { name: string; value: string; limit: string; ok: boolean }[]; sql: string; routesChanged: boolean; waterCount: number }): string`: Markdown mit den Überschriften `## Bericht <slug>`, `### Schritte`, `### Erzeugt`, `### Budgets`, `### Für Dima`, `### Nicht geprüft`. `StepResult` ist `{ name: string; state: "bestanden" | "rot" | "ausgelassen"; detail: string }`. Pro Schritt eine Zeile, bei `rot` darunter `detail` als Codeblock
+  - "Erzeugt": eine Zeile pro Pfad in `files`, bei `exists` falsch mit dem Zusatz "fehlt". Die Liste ist die Dateiliste für das Paket des Rennens
+  - "Für Dima": das SQL mit dem Hinweis, dass die zweite Anweisung die Migration `20261125000000_weather.sql` braucht. Bei `routesChanged` die Zeile, dass die Edge Function `phone` neu deployt werden muss (ohne JWT-Prüfung, Verweis auf `docs/decisions/2026-12-02-handy-quelle.md`). Immer die Zeile, dass der Receiver Endpoint in Overland auf `?race=<slug>` enden muss (dieselbe Notiz, Schritt 5). Bei `waterCount` 0 die Zeile "Wasserstellen: keine in der Konfig"
   - "Nicht geprüft", immer dieselben vier Zeilen: Dreiecke im Folgemodus (Grenze 120.000, `e2e/follow-budget.e2e.ts` kennt nur Barcelona), 60 Bilder pro Sekunde auf Dimas Handy, Sichtprüfung von `/dev/scene` und der Rennseite, Vorschau in WhatsApp nach dem Deploy
 
 ### Ablauf (`scripts/add-race.ts`)
@@ -83,10 +84,10 @@ Sieben Schritte. Ist `konfig` rot, wird nichts geschrieben und der Rest ist `aus
 6. `bild`: `node scripts/og-images.ts <slug>`
 7. `budget`: Größen mit `gzipSync` wie in `tests/scene-budget.test.ts` Zeile 44, `cityTriangles` aus der entpackten Szene, dann `budgetLines`. Rot, sobald eine Zeile nicht `ok` ist
 
-Am Ende `reportText` auf stdout. Exit-Code 1, sobald ein Schritt rot ist.
+Am Ende `reportText` auf stdout. `files` sind diese fünf Pfade, geprüft mit `existsSync`: `src/content/races/<slug>.json`, `public/data/<slug>/scene.json`, `public/data/<slug>/trees.json`, `public/og/<slug>.png`, `supabase/functions/phone/routes.ts`. Exit-Code 1, sobald ein Schritt rot ist.
 
 ### Änderungen an Vorhandenem
-- `scripts/fetch-osm.ts`: Die Cache-Wurzel kommt aus `OSM_CACHE`, sonst `.cache/osm`, wie in `scripts/sea-km.ts` Zeile 16. Neuer Schalter `--offline`: keine Anfrage, was nicht im Cache liegt, landet in `missing` und der vorhandene Abbruch greift (Zeilen 57 bis 60). Ohne Schalter verhält sich das Skript wie bisher
+- `scripts/fetch-osm.ts`: Die Cache-Wurzel kommt aus `OSM_CACHE`, sonst `.cache/osm`, wie in `scripts/sea-km.ts` Zeile 16. Neuer Schalter `--offline`: keine Anfrage, was nicht im Cache liegt, landet in `missing` und der vorhandene Abbruch greift (Zeilen 57 bis 60). `--offline` darf an jeder Stelle stehen und wird nicht als Korridor gelesen: Heute nimmt Zeile 11 das zweite Argument als Korridor, aus `--offline` würde `NaN`, die Bounds passten zu keinem Cache und das Skript fragte Overpass. Ohne Schalter verhält sich das Skript wie bisher
 - `scripts/og-images.ts`: optionales Argument `<slug>`, dann nur dieses Bild. Unbekannter Slug: Meldung und Exit 1 vor dem Build. Ohne Argument wie bisher
 - `supabase/functions/phone/routes.ts`: einmal mit dem Ablauf erzeugen. Es ändert sich nur Zeile 3
 - `e2e/race-page.e2e.ts`, `e2e/bundle.e2e.ts`, `e2e/privacy.e2e.ts`: Die Rennen kommen aus `src/content/races/` wie in `e2e/og.e2e.ts` Zeilen 8 bis 10. Sonst keine Änderung an den Checks
@@ -123,30 +124,36 @@ Kein Prüfpunkt stellt eine Anfrage an Overpass. `<Hauptordner>` ist `~/Desktop/
    - `cityTriangles`: Barcelona 378.236, Hamburg 201.256. Dazu für jede `scene.json` unter `public/data/` unter 380.000
    - `budgetLines`: 800 × 1024 Bytes ist `ok`, ein Byte mehr nicht. 300 × 1024 Bytes beim Bild ist nicht `ok`. 380.000 Dreiecke sind nicht `ok`, 379.999 schon. `null` ergibt `"fehlt"` und nicht `ok`. 449.966 Bytes ergeben `"439,4 kB"`
    - `raceRowSql`: Barcelona ergibt den Text aus dem Auftrag. Läufer `O'Brien` ergibt `'O''Brien'`. Hamburg ergibt `'14821'`, `'B'`, `53.5645` und `9.969`
-   - `reportText`: ein roter Schritt zeigt sein Detail, `routesChanged` falsch lässt die Zeile zum Deploy weg, `waterCount` 0 zeigt die Zeile zu den Wasserstellen, die vier Zeilen unter "Nicht geprüft" stehen immer da
-2. Basislauf Barcelona, nach dem Commit aller Änderungen:
+   - `reportText`: ein roter Schritt zeigt sein Detail, ein Pfad mit `exists` falsch trägt "fehlt", `routesChanged` falsch lässt die Zeile zum Deploy weg, `waterCount` 0 zeigt die Zeile zu den Wasserstellen, die vier Zeilen unter "Nicht geprüft" stehen immer da
+2. Schalter ohne Netz, vor jedem Lauf des Ablaufs:
+   ```bash
+   OSM_CACHE=.cache/leer node scripts/fetch-osm.ts barcelona-2027 --offline > .cache/offline.txt 2>&1; echo "exit $?"
+   grep -c interpreter .cache/offline.txt
+   ```
+   Erwartet: `exit 1` und 0. Die Adressen der Overpass-Server enthalten alle `interpreter` (`scripts/fetch-osm.ts` Zeile 20), jede Anfrage schreibt ihre Adresse (Zeile 39)
+3. Basislauf Barcelona, nach dem Commit aller Änderungen:
    ```bash
    mkdir -p .cache/courses .cache/osm
    cp "<Hauptordner>/.cache/courses/barcelona-strava.gpx" .cache/courses/
    cp -R "<Hauptordner>/.cache/osm/barcelona-2027" .cache/osm/
    node scripts/add-race.ts scripts/races/barcelona-2027.json; echo "exit $?"
-   git status --short
+   git status --short -- . ':!public/og'
    ```
-   Erwartet: `exit 0`, sieben Schritte `bestanden`, `handy` "unverändert". Budgets: `scene.json` 439,4 kB von 800, `trees.json` 136,0 kB von 200, Vorschaubild 57,3 kB von 300, Stadt 378.236 von 380.000. `git status --short` ist leer. Der Bericht kommt ganz ins Ergebnis
-3. Gegenprobe falsche Länge:
+   Erwartet: `exit 0`, sieben Schritte `bestanden`, `handy` "unverändert", unter "Erzeugt" fünf Pfade ohne "fehlt". Budgets: `scene.json` 439,4 kB von 800, `trees.json` 136,0 kB von 200, Stadt 378.236 von 380.000, Vorschaubild unter 300 kB (am 18.12. 57,3 kB). `git status` ist ohne `public/og/` leer. Für die Bilder gilt `tests/og.test.ts`: Ändert ein neuer Chrome ihre Bytes, ist das kein Fehler, dann `git checkout -- public/og` und im Ergebnis vermerken. Der Bericht kommt ganz ins Ergebnis
+4. Gegenprobe falsche Länge:
    ```bash
    sed 's/"distanceKm": 42.195/"distanceKm": 21.0975/' scripts/races/barcelona-2027.json > .cache/rot-laenge.json
    node scripts/add-race.ts .cache/rot-laenge.json; echo "exit $?"
    git status --short
    ```
    Erwartet: `exit 1`, `konfig` rot, im Detail die Skalierung `0,4937` (dazu `waterKm` und `seaKm` jenseits der Distanz), sechs Schritte `ausgelassen`, `git status --short` leer
-4. Gegenprobe Slug: dasselbe mit `sed 's/"slug": "barcelona-2027"/"slug": "Barcelona 2027"/'`. Erwartet: `exit 1`, `konfig` rot und nennt `race.slug`, `git status --short` leer
-5. Gegenprobe leerer Cache: `OSM_CACHE=.cache/leer node scripts/add-race.ts scripts/races/barcelona-2027.json > .cache/leer.txt; echo "exit $?"`. Erwartet: `exit 1`, `szene` und `meer` rot, `grep -c interpreter .cache/leer.txt` ergibt 0, `git status --short` leer
-6. `git diff phase-2 --stat -- supabase/functions/phone/routes.ts`: 1 Zeile dazu, 1 Zeile weg
-7. `node scripts/og-images.ts hamburg-2026 | grep -c "^public/og/"` ergibt 1, `git status --short` leer. `node scripts/og-images.ts nix-2027; echo $?` ergibt 1
-8. `grep -c barcelona-2027 e2e/race-page.e2e.ts e2e/bundle.e2e.ts e2e/privacy.e2e.ts` ergibt dreimal 0. `npm run e2e`: 23 bestanden wie auf `phase-2`
-9. `npm run check` 0 Fehler, `npm test` grün (Ausgangslage auf `phase-2`: 721 Tests in 54 Dateien), `npm run build` grün
-10. Tore durch den Disponenten: `node scripts/gate.ts docs/tasks/078-claude-neues-rennen.md --list-from <Commit, der dieses Paket angelegt hat> --write`, alle bestanden
+5. Gegenprobe Slug: dasselbe mit `sed 's/"slug": "barcelona-2027"/"slug": "Barcelona 2027"/'`. Erwartet: `exit 1`, `konfig` rot und nennt `race.slug`, `git status --short` leer
+6. Gegenprobe leerer Cache: `OSM_CACHE=.cache/leer node scripts/add-race.ts scripts/races/barcelona-2027.json; echo "exit $?"`. Erwartet: `exit 1`, `szene` und `meer` rot, die anderen fünf `bestanden`, `git status --short -- . ':!public/og'` leer
+7. `git diff phase-2 --stat -- supabase/functions/phone/routes.ts`: 1 Zeile dazu, 1 Zeile weg
+8. `node scripts/og-images.ts hamburg-2026 | grep -c "^public/og/"` ergibt 1. `node scripts/og-images.ts nix-2027; echo $?` ergibt 1
+9. `grep -c barcelona-2027 e2e/race-page.e2e.ts e2e/bundle.e2e.ts e2e/privacy.e2e.ts` ergibt dreimal 0. `npm run e2e`: 23 bestanden (am 18.12. mit `npx playwright test --list` gezählt)
+10. `npm run check` 0 Fehler, `npm test` grün, `npm run build` grün. Ausgangslage: 655 Tests in 53 Dateien auf `f1f469e`, laut Ergebnis von Paket 075 auf `phase-2` 721 in 54 Dateien
+11. Tore durch den Disponenten: `node scripts/gate.ts docs/tasks/078-claude-neues-rennen.md --list-from <Commit, der dieses Paket zuletzt geändert hat> --write`, alle bestanden
 
 ## Nicht Teil des Pakets
 - Ein neues Rennen. Das nächste Rennen bekommt ein eigenes Paket und nutzt diesen Ablauf
