@@ -68,12 +68,21 @@ Agenten-Dateien in `.claude/agents/`, ein Workflow-Skript, eine geplante Aufgabe
 - Der Befund des Sichtprüfers steht unter "Review" mit der Zwischenüberschrift "Sichtprüfung", weil der Gegenleser "Ergebnis" nicht liest. Die Bilder liegen in einem Ordner, den der Planer freigibt. Anderer Weg: ein eigener Abschnitt in der Vorlage
 - Nach jedem Commit, der mehr als die Paketdatei ändert, laufen die Tore neu. Das trifft die Bilder des Sichtprüfers und das Hereinholen von `phase-2`. Der Integrator prüft das vor dem Merge mit `git diff --name-only`
 - Modell des Auswerters: Sonnet, mittlerer Aufwand. Der Entwurf nennt keines, das ist Dimas Standard für alles außer Sicherheit, Migrationen und Architektur
-- Erste Einträge in `DIMA.md`: Wörtlich passt "Offen: … (Dima)" nur auf eine Zeile der Roadmap (Limit pro IP, Paket 024). Ich habe alle Vermerke "Offen: …" genommen, die auf einen Handgriff oder eine Entscheidung von Dima warten. Daraus sind fünf Einträge geworden. Anderer Weg: nur die eine Zeile
+- Erste Einträge in `DIMA.md`: Wörtlich passt "Offen: … (Dima)" nur auf eine Zeile der Roadmap (Limit pro IP, Paket 024). Ich habe alle Vermerke "Offen: …" genommen, die auf einen Handgriff oder eine Entscheidung von Dima warten. Daraus sind fünf Einträge geworden. Nicht aufgenommen: "Offen: Kadenz-Einheit aus LiveTrack" (hängt an Paket 037 von Gemini, nicht direkt an Dima), "Deploy, Secret und Einrichtung offen" bei Paket 072 (kein Vermerk mit "Offen:") und die offenen Kästchen selbst wie Domain oder die Messung auf dem Handy. Anderer Weg: nur die eine Zeile
+- Kennt der Disponent in einem neuen Lauf den Commit des Planers nicht mehr, sucht er ihn nicht im Branch. Das Paket wird `blockiert`. Jeder Commit im Branch kann vom Umsetzer stammen, genau diese Lücke hat das Review von 075 zweimal gefunden. Anderer Weg: den Commit an einer Stelle festhalten, die der Umsetzer nicht schreiben kann, siehe "Offen" im Ergebnis
 
 ## Rückfragen
 
 ## Ergebnis
 Stand 18.12., Umsetzer auf Branch `claude/076-rollen-2738fc`.
+
+Zuerst ein Befund, der den Integrator betrifft: Im Hauptordner ist `git status --short` heute nicht leer. Nur lesend geprüft mit `git -C "<Hauptordner>" status --short`:
+```
+?? .claude/
+?? "Claude outputs/"
+?? brag-output/
+```
+`git check-ignore -v` kennt nur `.claude/worktrees/` (aus `.git/info/exclude`), die beiden anderen Ordner und der Rest von `.claude/` sind nicht ignoriert. Der feste Wert "nur, wenn `git status --short` dort leer ist" steht wörtlich im Integrator. So wie der Hauptordner jetzt aussieht, endet damit jeder Lauf des Integrators bei `blockiert`. Optionen: A) drei Zeilen in `.git/info/exclude` des Hauptordners (`.claude/`, `Claude outputs/`, `brag-output/`), das ändert keine Datei im Repo. B) dieselben Zeilen in `.gitignore` über ein Paket. C) die Bedingung auf `git status --short --untracked-files=no` lockern. Empfehlung: A, weil die Bedingung dann streng bleibt. Ich habe nichts davon getan, der Hauptordner ist nicht mein Ordner.
 
 Erledigt:
 - Sieben Rollendateien in `docs/agents/`, jede mit den sieben Überschriften in der verlangten Reihenfolge und einem Absatz davor, der das System in fünf Sätzen erklärt
@@ -111,7 +120,7 @@ Prüfpunkt 2, je Zeile `grep -cF -e '<Wert>' docs/agents/<rolle>.md`, Ausgabe al
 1  planer  Trag das neue Paket unter `## Pakete` in `AGENTS.md` ein
 1  planer  Sonst änderst du dort nichts
 1  planer  jeder Pfad unter "Erlaubte Dateien" einzeln in Backticks, jeder Prüfpunkt ein Befehl oder ein Messwert
-1  umsetzer  `npm ci`, dann `npm test`. Beides muss grün sein vor der ersten Änderung
+1  umsetzer  `npm ci` und `npm test` grün vor der ersten Änderung
 1  umsetzer  Roter Test zuerst
 1  umsetzer  `node scripts/gate.ts <paketdatei>` ohne `--write` zur eigenen Kontrolle (`--only-git` für die schnellen Tore)
 1  umsetzer  höchstens drei Runden
@@ -146,16 +155,16 @@ Prüfpunkt 3, selbst Zeile für Zeile gegen "Grenzen" und "Auf Dimas Mac" gelese
 5. Disponent: schreibt und committet `docs/tasks/DIMA.md` und `docs/tasks/LOG.md` auf `phase-2`, ohne dass ein Paket sie freigibt. Er committet auch Dimas Antworten, wenn die Datei offen im Hauptordner liegt. Das ist meine Annahme, nicht der Auftrag
 6. Disponent: legt Worktrees unter `.claude/worktrees/` im Hauptordner an und setzt im Paket den Status `blockiert`
 7. Gegenleser: ändert für die Mutationsprobe kurz Dateien aus dem Diff, ohne Commit. Danach nimmt er sie zurück
-8. Planer: darf Tabu-Dateien freigeben, wenn das Paket ohne sie nicht geht. Zwölf Einträge darf er nie freigeben (Regeldateien, Tor-Skript, Konfiguration der Tests, `package.json`, `legacy/`, Roadmap)
+8. Planer: darf Tabu-Dateien freigeben, wenn das Paket ohne sie nicht geht. 13 Einträge darf er nie freigeben (Regeldateien, Tor-Skript, Konfiguration der Tests, `package.json`, `legacy/`, Roadmap)
 
-Prüfpunkt 4 gehört dem Disponenten. Zur eigenen Kontrolle: `node "<Worktree c3e22b>/scripts/gate.ts" docs/tasks/076-claude-rollen.md --only-git --base claude/race-tracker-multi-agent-c3e22b`, Exit 0, geprüft wurde Commit 3efda11175b3: `sauber`, `dateien`, `tests bleiben`, `rls` bestanden. Danach hat sich nur noch diese Paketdatei geändert.
+Prüfpunkt 4 gehört dem Disponenten. Zur eigenen Kontrolle: `node "<Worktree c3e22b>/scripts/gate.ts" docs/tasks/076-claude-rollen.md --only-git --base claude/race-tracker-multi-agent-c3e22b`, Exit 0, geprüft wurde Commit 5f73b4755994: `sauber`, `dateien`, `tests bleiben`, `rls` bestanden. Danach hat sich nur noch diese Paketdatei geändert.
 
 Prüfpunkt 5, auf den hinzugefügten Zeilen (`git diff f1f469e -- docs/agents docs/tasks/DIMA.md docs/tasks/LOG.md AGENTS.md CLAUDE.md | grep '^+'`):
 - `grep -cE '[–—]'`: 0
 - `grep -cE ', (und|oder) '`: 0
 - `grep -c '!'`: 0
 - `grep -rn 'Entwurf\|agentensystem' docs/agents/`: kein Treffer
-- `DIMA.md` zusätzlich gegen die Muster aus dem Skill human gelesen, kein Fund
+- `DIMA.md` Satz für Satz gegen den Musterkatalog aus dem Skill human gehalten: keine Dreierreihe, kein Slogan, kein Wort aus den Wortlisten. Ein Fund: "Keine Wahl, ein Handgriff" steht viermal. Ich habe es gelassen, es ist der feste Wert im Feld "Optionen mit Empfehlung" bei Einträgen ohne Wahl
 
 Abweichungen vom Auftrag und vom Entwurf:
 - Der Branch heißt `claude/076-rollen-2738fc` und zweigt von `claude/race-tracker-multi-agent-c3e22b` ab, nicht von `phase-2` nach dem Merge von 075
@@ -165,18 +174,19 @@ Abweichungen vom Auftrag und vom Entwurf:
 - "Tore auf `phase-2`" nach dem Merge fehlt. Das Tor `dateien` ist rot, wenn es keinen Unterschied zur Basis gibt. Weil der Branch `phase-2` vor dem Merge schon enthält, ist der Stand danach derselbe wie der geprüfte
 - Der Satz aus dem Entwurf, in `docs/VISION.md` sei kein Kästchen abgehakt, stimmt nicht (`grep -c` ergibt 1 von 28). Im Disponenten steht deshalb nur, dass er sich auf die Kästchen nicht verlassen soll
 - `LOG.md` hat unter der Tabelle einen Abschnitt für Dimas Korrekturen, weil sie nicht in die zehn Spalten passen
-- Im Tor-Skript gilt der Stand aus dem Review von 075: elf Tore mit `installiert`, `--only-git` mit `--write` ergibt Exit 2
+- Im Tor-Skript gilt der Stand, mit dem 075 nach `phase-2` gemerged wurde (`431b189`, Review Runde 2), nicht der Auftrag von 075: elf Tore mit `installiert`, `--only-git` mit `--write` ergibt Exit 2, ohne `--list-from` kommt die Liste nur noch aus dem merge-base. Daraus stammen auch zwei Sätze in den Rollen: die umbenannte Testdatei beim Planer und das `return` am Anfang eines Tests beim Gegenleser
 
 Nicht geprüft:
 - Kein Subagent hat eine der Dateien bekommen. Ob die Aufträge reichen, zeigt erst Paket 077
-- `scripts/gate.ts` liegt auf diesem Branch noch nicht. Die Zeile in `CLAUDE.md` und der Aufruf im Umsetzer zeigen bis zum Merge von 075 ins Leere. Den vollen Lauf mit `npm`-Toren habe ich nicht gestartet
-- `--list-from`, der Fall "erster Commit des Branches" und der Befehl `git worktree add … phase-2` aus dem Disponenten sind nicht ausprobiert
+- `scripts/gate.ts` liegt auf diesem Branch nicht, auf `phase-2` seit `431b189` schon. Dieser Branch enthält `phase-2` nicht (`git rev-list --count HEAD..phase-2` ergibt 23). `git merge-tree --write-tree HEAD phase-2` meldet keinen Konflikt. Gemerged habe ich nichts. Den vollen Lauf mit den `npm`-Toren habe ich nicht gestartet
+- `--list-from` und der Befehl `git worktree add … phase-2` aus dem Disponenten sind nicht ausprobiert
 - Ob ein Subagent Browser-Werkzeuge für die Sichtprüfung hat und ob die Mitteilung aufs Handy aus der Sitzung des Disponenten geht
 - Ob die fünf Einträge in `DIMA.md` noch offen sind. Sie geben die Roadmap wieder. Beim Login steht im Eintrag, dass Dima sich laut Paket 032 am 25.11. schon angemeldet hat
 
 Offen, nicht Teil des Auftrags:
 - `AGENTS.md`, "Wer was macht": "Dima: einziger, der … GitLab, GitHub und Zahlungen anfasst" passt nicht mehr zum Push des Integrators. Die Zeile war nicht freigegeben
 - Laufen zwei Pakete parallel, hängen beide Planer eine Zeile ans Ende von "Pakete". Das gibt beim Hereinholen von `phase-2` einen Konflikt in `AGENTS.md`, den der Umsetzer nicht lösen darf. Paket 077 läuft ohne parallele Pakete
+- Ein neuer Lauf des Disponenten findet drei Dinge nirgends wieder: den Commit des Planers, die Zahl der Tor-Runden (der Abschnitt "Tore" wird bei jedem Lauf ersetzt) sowie Klasse und Risiko älterer Pakete. Vorschlag für Paket 077: eine zweite Tabelle "Laufende Pakete" in `LOG.md` auf `phase-2`, dort kann der Umsetzer nicht schreiben
 - Jeder Commit des Disponenten auf `phase-2` bewegt `phase-2`. Ein Paket, das danach zum Integrator kommt, muss `phase-2` erst hereinholen und noch einmal durch die Tore
 
 ## Tore
