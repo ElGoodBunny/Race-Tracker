@@ -249,7 +249,7 @@ Abweichungen vom Review in Runde 2:
 Nicht geprüft in Runde 2: Der Paket-Merge ist weiter nicht ausprobiert, auch nicht `git diff --name-status` gegen einen echten Planer-Branch. Die Liste "Für den Probelauf" habe ich nicht angefasst.
 
 ## Tore
-Geprüft wurde Commit b0e3b51bb98a.
+Geprüft wurde Commit 52e4d862c1d6.
 
 - sauber: bestanden
 - dateien: bestanden
