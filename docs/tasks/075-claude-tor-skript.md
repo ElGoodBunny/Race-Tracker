@@ -225,7 +225,7 @@ Bekannte Grenzen:
 Nicht geprüft: ein ungültiger Commit bei `--list-from` (endet mit Abbruch statt Zeile im Tor), `it["skip"](` (die Regel trifft es nicht, nur der echte Vitest Bericht), ein rotes `installiert`, `test`, `build`, `e2e` oder `audit`, Zeitgrenzen und Wiederholungen, "gitleaks fehlt".
 
 ## Tore
-Geprüft wurde Commit c5b771e3e6e6.
+Geprüft wurde Commit 2fa2ab2f6545.
 
 - sauber: bestanden
 - dateien: bestanden
