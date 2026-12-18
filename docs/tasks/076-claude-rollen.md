@@ -1,6 +1,6 @@
 # 076 Rollen und Vorlage
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/076-rollen (von `phase-2`, nach dem Merge von 075)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitte "Die Rollen", "Übergabe", "Was nie automatisch läuft")
 
