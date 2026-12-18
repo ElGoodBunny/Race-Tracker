@@ -168,4 +168,18 @@ Sperre gegen zwei Läufe gleichzeitig (kommt mit parallelen Paketen), das Tor f�
 
 ## Ergebnis
 
+## Tore
+Geprüft wurde Commit 21ef3746d5f9.
+
+- sauber: bestanden
+- dateien: bestanden
+- tests bleiben: bestanden
+- rls: bestanden
+- check: bestanden
+- test: bestanden
+- build: bestanden
+- e2e: bestanden
+- audit: bestanden
+- gitleaks: bestanden
+
 ## Review
