@@ -1,6 +1,6 @@
 # 076 Rollen und Vorlage
 Besitzer: claude
-Status: review
+Status: in Arbeit
 Branch: claude/076-rollen (von `phase-2`, nach dem Merge von 075)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitte "Die Rollen", "Übergabe", "Was nie automatisch läuft")
 
@@ -17,7 +17,7 @@ Lies vorher:
 ## Auftrag
 1. Ordner `docs/agents/` mit einer Datei pro Rolle: `disponent.md`, `planer.md`, `umsetzer.md`, `sichtpruefer.md`, `gegenleser.md`, `integrator.md`, `auswerter.md`. Jede Datei hat dieselben Überschriften in dieser Reihenfolge: `## Modell`, `## Du bekommst`, `## Du entscheidest`, `## Ablauf`, `## Du gibst weiter`, `## Du darfst nicht`, `## Wann du aufhörst`. Inhalt aus dem Entwurf, in du-Form, ohne Verweis auf den Entwurf: Der Subagent liest nur seine Datei, `AGENTS.md`, `CLAUDE.md` und das Paket
 2. Feste Werte, die in den Dateien stehen müssen:
-   - Disponent: keine Pakete außerhalb von `docs/ROADMAP.md` und `docs/VISION.md`, vor jedem neuen Paket im Code prüfen, ob der Punkt erledigt ist. Keine Obergrenze pro Lauf (Dima, 18.12.): Der Lauf endet, wenn alles Übrige blockiert ist. Er merkt sich den Commit, mit dem der Planer das Paket angelegt hat. Nach Status `review` startet er das Tor-Skript aus dem Hauptordner (Stand `phase-2`) mit dem Worktree des Pakets als Arbeitsordner: `node "<Hauptordner>/scripts/gate.ts" <paketdatei> --list-from <Commit des Planers> --write`. Den Abschnitt committet er. Die Tore laufen nie zweimal gleichzeitig (Port 4331). Ausnahme: Ändert ein Paket das Tor-Skript selbst, läuft die Fassung des Pakets und zwei Gegenleser prüfen. Am Ende jedes Laufs genau eine Mitteilung auf Dimas Handy
+   - Disponent: keine Pakete außerhalb von `docs/ROADMAP.md` und `docs/VISION.md`, vor jedem neuen Paket im Code prüfen, ob der Punkt erledigt ist. Keine Obergrenze pro Lauf (Dima, 18.12.): Der Lauf endet, wenn alles Übrige blockiert ist. Nach Status `review` startet er das Tor-Skript aus dem Hauptordner (Stand `phase-2`) mit dem Worktree des Pakets als Arbeitsordner: `node "<Hauptordner>/scripts/gate.ts" <paketdatei> --write`. Die Liste der erlaubten Dateien liest das Skript aus dem Stand auf `phase-2`, dorthin kommt die Paketdatei vor dem Bau (Review, Runde 1, Entscheidung A). Den Abschnitt committet er. Die Tore laufen nie zweimal gleichzeitig (Port 4331). Ausnahme: Ändert ein Paket das Tor-Skript selbst, läuft die Fassung des Pakets und zwei Gegenleser prüfen. Am Ende jedes Laufs genau eine Mitteilung auf Dimas Handy
    - Planer: trägt das neue Paket unter `## Pakete` in `AGENTS.md` ein, sonst ändert er dort nichts
    - Planer: jeder Pfad unter "Erlaubte Dateien" einzeln in Backticks, jeder Prüfpunkt ein Befehl oder ein Messwert
    - Umsetzer: `npm ci` und `npm test` grün vor der ersten Änderung, roter Test zuerst, am Ende `node scripts/gate.ts <paketdatei>` ohne `--write` zur eigenen Kontrolle (`--only-git` für die schnellen Tore), höchstens drei Runden. Den Abschnitt `## Tore` schreibt er nie selbst. Schreibt er in einem Test über das Abschalten von Tests, zerlegt er Wörter wie skip im Testtext, sonst schlägt das Tor `tests bleiben` an
@@ -294,3 +294,20 @@ Eine Entscheidung vorweg, sie erledigt mehrere Befunde auf einmal.
 - Nach einem Änderungswunsch bei Klasse Oberfläche läuft keine neue Sichtprüfung
 - Ob ein Subagent einen Browser bekommt und ob die Mitteilung aufs Handy aus der Sitzung des Disponenten geht
 - `onlyPackageLines` lässt jede Zeile `- <drei Ziffern> ` durch, also auch die Zeile eines fremden Pakets
+
+### Runde 2 (18.12., Commit b0e3b51): Änderungswünsche
+Derselbe Gegenleser, nur gelesen. Die Tore sind auf `b0e3b51` alle bestanden. Von den 15 Punkten aus Runde 1 sind 14 behoben, Punkt 8 zum Teil: Wer den Branch `probe/…` baut, klärt der Probelauf. A1, A4, A5 und A6 sind behoben, die fünf Zeilen in `AGENTS.md` stehen im freigegebenen Wortlaut. Die vier Abweichungen des Umsetzers sind in Ordnung. Neue Widersprüche zwischen den Dateien: keine. Den Satz mit `--list-from` im Auftrag habe ich als Lead selbst ersetzt.
+
+Drei Ergänzungen am Paket-Merge fehlen:
+1. `integrator.md`, Paket-Merge: Die Bedingung ist zu weit. Neuer Wortlaut: "Neues Paket: `git diff --name-status phase-2...<branch>` zeigt genau `A docs/tasks/<nr>-…md` mit der Nummer aus dem Auftrag des Disponenten und `M AGENTS.md`. In `AGENTS.md` ist genau eine Zeile hinzugekommen, sie beginnt mit `- <nr> `, keine Zeile ist entfernt. Erweiterte Liste: genau `M <paketdatei>`, und `git diff phase-2...<branch> -- <paketdatei>` ändert nur Zeilen im Abschnitt "Erlaubte Dateien". Kein neuer Eintrag steht auf der Tabu-Liste." Ein Planer mit mehreren Paketen in einem Auftrag bekommt für jedes einen eigenen Branch
+2. `integrator.md`, Paket-Merge: "Der Status im Paket ist `offen`. Bei Risiko hoch lautet die letzte Überschrift unter "Review" `### Vor dem Bau (<Datum>): abgenommen`. Sonst zurück an den Disponenten." Passend dazu in `gegenleser.md`: Sind seine Änderungswünsche vor dem Bau eingearbeitet, liest er noch einmal und schreibt die Überschrift neu
+3. `disponent.md`, Ablauf 1: "Den Status eines Pakets liest du auf seinem Branch, nicht auf `phase-2`. Dort steht nach dem Paket-Merge bis zur Abnahme `offen`."
+
+Dazu im Ergebnis die Tabelle der festen Werte nachziehen (Zeile mit `--list-from`).
+
+Für den Probelauf, kein Änderungswunsch:
+- Der Gegenleser nach dem Hereinholen von `phase-2` "zählt nicht als Runde" (`disponent.md`), `gegenleser.md` kennt die Ausnahme nicht
+- `git merge phase-2` in den Bau-Branch nach einer erweiterten Liste läuft, ohne dass jemand prüft, ob der Worktree des Umsetzers sauber ist
+- Bei Risiko normal liest vor dem Paket-Merge niemand die Liste der erlaubten Dateien
+
+Nach dieser Runde folgt kein dritter Durchgang des Gegenlesers. Die drei Punkte prüft der Disponent selbst nach, wie bei Paket 075.
