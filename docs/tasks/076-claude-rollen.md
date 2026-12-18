@@ -189,7 +189,7 @@ Offen, nicht Teil des Auftrags:
 - Ein neuer Lauf des Disponenten findet drei Dinge nirgends wieder: den Commit des Planers, die Zahl der Tor-Runden (der Abschnitt "Tore" wird bei jedem Lauf ersetzt) sowie Klasse und Risiko älterer Pakete. Vorschlag für Paket 077: eine zweite Tabelle "Laufende Pakete" in `LOG.md` auf `phase-2`, dort kann der Umsetzer nicht schreiben
 - Jeder Commit des Disponenten auf `phase-2` bewegt `phase-2`. Ein Paket, das danach zum Integrator kommt, muss `phase-2` erst hereinholen und noch einmal durch die Tore
 
-Runde 1 (18.12.), Änderungswünsche aus dem Review umgesetzt. Commits: `27d9280` (Disponent, Integrator), `703e5cc` (Planer, Umsetzer, Gegenleser, Auswerter), `a2b4208` (`DIMA.md`), `d673b0e` (`AGENTS.md`), `cc19245` (Integrator, Schritt 3 des Paket-Merges), danach der Commit mit diesem Absatz.
+Runde 1 (18.12.), Änderungswünsche aus dem Review umgesetzt. Commits: `27d9280` (Disponent, Integrator), `703e5cc` (Planer, Umsetzer, Gegenleser, Auswerter), `a2b4208` (`DIMA.md`), `d673b0e` (`AGENTS.md`), `cc19245` und `aac0649` (Paket-Merge Schritt 3, Umsetzer und Paketdatei), dazu die beiden Commits mit diesem Absatz.
 - A1 erledigt: `planer.md`, Ablauf 8, "Du gibst weiter"
 - A2 erledigt: `disponent.md`, Ablauf 6, `gegenleser.md`, Absatz "Paket vor dem Bau"
 - A3 erledigt: `integrator.md`, "Paket-Merge vor dem Bau" Schritte 1 bis 3, `disponent.md`, Ablauf 7
@@ -225,6 +225,9 @@ Belege nach Runde 1:
 Abweichungen vom Review:
 - Punkt 1: In `umsetzer.md` steht weiter der Satz aus dem Auftrag (`node scripts/gate.ts <paketdatei>` ohne `--write`), weil Prüfpunkt 2 ihn als festen Wert verlangt. Direkt dahinter steht der Aufruf aus dem Review mit dem Skript aus dem Hauptordner
 - A6: Der Befehl zeigt auch den Abschnitt "Ergebnis", den der Gegenleser nicht lesen soll. Im Auftrag steht deshalb, dass ihn dort nur interessiert, welche Abschnitte sich geändert haben
+- Über A3 hinaus: Der Integrator holt `phase-2` nach jedem Paket-Merge in den Bau-Branch, nicht nur bei einer erweiterten Liste. Grund: Nach `git merge --no-ff` liegt `phase-2` einen Commit vor dem Branch. `git merge-base --is-ancestor phase-2 HEAD` scheitert dann bei jeder Abnahme einmal. In einem Wegwerf-Repo nachgestellt: Exit 1 ohne das Nachziehen, Exit 0 mit. Bei einem neuen Paket spult der Merge nur vor
+- Ohne Auftrag ergänzt: `umsetzer.md` sagt jetzt, dass der Umsetzer in der Paketdatei nur Status, "Rückfragen" und "Ergebnis" schreibt. Sonst bekäme er nach A6 für jede eigene Annahme einen Änderungswunsch
+- Der Befehl aus A6 auf diesem Paket zeigt Änderungen in Status, "Annahmen", "Ergebnis" und "Review". Unter "Annahmen" stehen acht Punkte von mir aus Runde 0, vor dieser Regel geschrieben
 - Ohne Auftrag ergänzt: Der Umsetzer verwirft fremde offene Änderungen auch nicht. Ein Ordner-Eintrag reicht dem Gegenleser nicht als Freigabe einer Tabu-Datei. `git clean` steht auch beim Integrator unter "Du darfst nicht"
 - Die Annahme zum Commit des Planers (letzter Punkt unter "Annahmen") ist durch A überholt. Ich habe sie stehen lassen, weil sich nach A6 außer Status, Rückfragen, Ergebnis, Tore und Review nichts ändern soll
 
