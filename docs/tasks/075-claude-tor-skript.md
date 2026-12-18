@@ -1,6 +1,6 @@
 # 075 Tor-Skript
 Besitzer: claude
-Status: review
+Status: in Arbeit
 Branch: claude/075-tor-skript (von `phase-2`)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Tore")
 
@@ -246,3 +246,18 @@ Bleibt, wie es ist:
 - Dateien aus `.gitignore` wie `.env` sieht das Tor nicht. Der Build braucht die echte `.env`
 - Das Skript läuft aus dem geprüften Ordner. Dass der Disponent es aus dem Stand von `phase-2` startet, regelt Paket 076
 
+### Runde 2 (18.12.): Änderungswünsche
+Derselbe Gegenleser. Die Befunde a, b, c und die versteckten Dateien werden jetzt rot, nachgestellt mit echten Commits. Der echte Vitest-Lauf meldet auch `it["skip"](`, das die Regel im Diff nicht trifft. Drei Punkte bleiben:
+
+1. **Zweig "erster Commit nach dem merge-base" streichen.** Heute bricht er immer ab, weil `git cat-file -e` bei fehlendem Pfad mit 128 endet und nicht mit 1. Repariert man nur das, lässt sich die Liste wieder fälschen: ein Seiten-Commit vom merge-base mit längerer Liste, per `commit-tree` als erster Elternteil eingehängt. Nachgestellt mit einer gepatchten Kopie. Der Zweig vertraut immer einem Commit, den der geprüfte Agent selbst schreibt. Neu gilt: Die Liste kommt aus `--list-from`, sonst aus dem merge-base. Fehlt die Paketdatei dort: rot mit "Liste nicht bestimmbar, --list-from angeben", als Zeile im Tor `dateien` und nicht als Abbruch. `--list-from` muss weiter Vorfahr von `HEAD` sein
+2. **Regel für abgeschaltete Tests enger.** `/\.(skip|only|todo|…)\b/` trifft auch Eigenschaften wie `ink.todo.band` in `tests/scene.test.ts:56` und macht ein ehrliches Paket rot. Neu: `/\b(it|test|describe|suite)(\.\w+)*\.(skip|only|todo|skipIf|runIf|fails)\b|\bx(it|test|describe)\(/`. Testfälle: `expect(ink.todo.band)` kein Fund, `opts.skip` kein Fund, `describe.concurrent.skip(` ein Fund
+3. **Fehlender Testfall:** `migrationWithoutRls` mit Migration und nur einer entfernten Testzeile in `tests/rls.test.ts` ist wahr
+
+Bekannte Grenzen, bitte wörtlich unter "Ergebnis" aufnehmen:
+- Eine zu Recht umbenannte Testdatei ist rot ("Testdatei gelöscht"). So ein Paket braucht eine Entscheidung des Planers
+- Ein `return` am Anfang eines Testkörpers zählt als bestanden. Das findet nur der Gegenleser
+- Bei Sparse-Checkout ist `sauber` rot
+- `installiert` braucht Netz
+- Der Zusatz "mit offenen Änderungen" zählt keine vor Git versteckten Dateien, `sauber` ist dann trotzdem rot
+
+Die Grenze von zwei Review-Runden aus dem Entwurf ist damit erreicht. Sie gilt für Fälle, in denen Umsetzer und Gegenleser sich nicht einig werden. Hier gibt es keinen Streit, deshalb folgt nach dem Umbau nur noch eine Nachprüfung dieser drei Punkte.
