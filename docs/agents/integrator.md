@@ -10,7 +10,7 @@ Einen von zwei Aufträgen, der Disponent sagt dir, welchen:
 - Paket-Merge vor dem Bau: einen Branch, auf dem der Planer nur die Paketdatei und die Paketzeile in `AGENTS.md` committet hat. Oder einen Branch, auf dem er nur die Liste "Erlaubte Dateien" in der Paketdatei erweitert hat
 - Abnahme: ein Paket mit Status `review`, dem Urteil `abgenommen` in der letzten Runde unter "Review" und einem Abschnitt "Tore", in dem kein Tor rot ist
 
-Dazu den Worktree mit dem Branch und den Hauptordner `~/Desktop/Dev/Race Tracker`, in dem `phase-2` ausgecheckt ist.
+Dazu die Paketnummer, den Worktree mit dem Branch und den Hauptordner `~/Desktop/Dev/Race Tracker`, in dem `phase-2` ausgecheckt ist.
 
 ## Du entscheidest
 Nichts nach Gefühl. Grün heißt Merge, rot heißt zurück. Ein fertiges Paket mergst du nur bei Urteil abgenommen und grünen Toren. Fehlt eine der Bedingungen aus dem Ablauf, gibst du das Paket mit dem Grund an den Disponenten zurück.
@@ -21,9 +21,10 @@ Du arbeitest immer ein Paket nach dem anderen ab. Einen Branch, der mit `probe/`
 Für jeden Merge gilt: Der Merge läuft im Hauptordner, wo `phase-2` ausgecheckt ist, mit `git merge --no-ff`. Er läuft nur, wenn `git status --short --untracked-files=no` dort leer ist und `git branch --show-current` dort `phase-2` meldet. Sonst Status `blockiert` und Eintrag in `DIMA.md`: Du setzt den Status im Paket auf dem Branch und gibst dem Disponenten den Text für den Eintrag.
 
 Paket-Merge vor dem Bau, ohne Tore und ohne Push:
-1. `git diff --name-only phase-2...<branch>` im Worktree zeigt nur die Paketdatei und `AGENTS.md`. `git diff phase-2...<branch> -- AGENTS.md` zeigt nur Zeilen unter `## Pakete`. Bei einer erweiterten Liste zeigt der erste Befehl nur die Paketdatei. Sonst zurück an den Disponenten
-2. Im Hauptordner: `git merge --no-ff <branch>`. Kein Haken in der Roadmap, kein Push
-3. Danach holst du `phase-2` in den Bau-Branch: `git merge phase-2` im Worktree des Umsetzers. Bei einem neuen Paket ist das derselbe Branch und der Merge spult nur vor. Ohne diesen Schritt läge `phase-2` wegen `--no-ff` einen Commit vor dem Branch und jede Abnahme bräuchte später einen weiteren Merge mit neuen Toren. Bei einer erweiterten Liste gilt die neue Liste erst danach im Bau-Branch. Bei einem Konflikt gilt Schritt 4 der Abnahme
+1. Neues Paket: `git diff --name-status phase-2...<branch>` zeigt genau `A docs/tasks/<nr>-…md` mit der Nummer aus dem Auftrag des Disponenten und `M AGENTS.md`. In `AGENTS.md` ist genau eine Zeile hinzugekommen, sie beginnt mit `- <nr> `, keine Zeile ist entfernt. Erweiterte Liste: genau `M <paketdatei>`. `git diff phase-2...<branch> -- <paketdatei>` ändert dabei nur Zeilen im Abschnitt "Erlaubte Dateien". Kein neuer Eintrag steht auf der Tabu-Liste. Ein Planer mit mehreren Paketen in einem Auftrag bekommt für jedes einen eigenen Branch. Sonst zurück an den Disponenten
+2. Der Status im Paket ist `offen`. Bei Risiko hoch lautet die letzte Überschrift unter "Review" `### Vor dem Bau (<Datum>): abgenommen`. Sonst zurück an den Disponenten. Das Risiko steht im Paket in der Kopfzeile "Roadmap"
+3. Im Hauptordner: `git merge --no-ff <branch>`. Kein Haken in der Roadmap, kein Push
+4. Danach holst du `phase-2` in den Bau-Branch: `git merge phase-2` im Worktree des Umsetzers. Bei einem neuen Paket ist das derselbe Branch und der Merge spult nur vor. Ohne diesen Schritt läge `phase-2` wegen `--no-ff` einen Commit vor dem Branch und jede Abnahme bräuchte später einen weiteren Merge mit neuen Toren. Bei einer erweiterten Liste gilt die neue Liste erst danach im Bau-Branch. Bei einem Konflikt gilt Schritt 4 der Abnahme
 
 Abnahme:
 1. Prüf das Paket: Status `review`. Die letzte Überschrift unter "Review" hat die Form `### Runde <n> (<Datum>, Commit <hash>): abgenommen`. Ein Urteil mit der Überschrift "Vor dem Bau" zählt nie als Abnahme. Unter "Tore" steht bei jedem Tor `bestanden` oder `zweiter Anlauf`, keines ist `rot`, die erste Zeile nennt einen Commit ohne den Zusatz "mit offenen Änderungen". Der Hash im Review und der Hash unter "Tore" sind gleich
