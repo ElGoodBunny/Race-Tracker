@@ -1,6 +1,6 @@
 # 076 Rollen und Vorlage
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/076-rollen (von `phase-2`, nach dem Merge von 075)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitte "Die Rollen", "Übergabe", "Was nie automatisch läuft")
 
@@ -110,9 +110,8 @@ Prüfpunkt 2, je Zeile `grep -cF -e '<Wert>' docs/agents/<rolle>.md`, Ausgabe al
 1  disponent  vor jedem neuen Paket im Code prüfen, ob der Punkt erledigt ist
 1  disponent  keine Obergrenze pro Lauf (Dima, 18.12.)
 1  disponent  Der Lauf endet, wenn alles Übrige blockiert ist
-1  disponent  den Commit, mit dem der Planer das Paket angelegt hat
 1  disponent  das Tor-Skript aus dem Hauptordner (Stand `phase-2`) mit dem Worktree des Pakets als Arbeitsordner
-1  disponent  node "<Hauptordner>/scripts/gate.ts" <paketdatei> --list-from <Commit des Planers> --write
+1  disponent  node "<Hauptordner>/scripts/gate.ts" <paketdatei> --write
 1  disponent  Den Abschnitt committest du
 1  disponent  Die Tore laufen nie zweimal gleichzeitig (Port 4331)
 1  disponent  Ändert ein Paket das Tor-Skript selbst, läuft die Fassung des Pakets und zwei Gegenleser prüfen
@@ -138,7 +137,7 @@ Prüfpunkt 2, je Zeile `grep -cF -e '<Wert>' docs/agents/<rolle>.md`, Ausgabe al
 1  integrator  immer ein Paket nach dem anderen
 1  integrator  Hat sich `phase-2` bewegt, holst du es in den Branch und der Disponent lässt die Tore neu laufen
 1  integrator  Der Merge läuft im Hauptordner, wo `phase-2` ausgecheckt ist, mit `git merge --no-ff`
-1  integrator  nur, wenn `git status --short` dort leer ist
+1  integrator  nur, wenn `git status --short --untracked-files=no` dort leer ist
 1  integrator  Sonst Status `blockiert` und Eintrag in `DIMA.md`
 1  integrator  Danach Haken in `docs/ROADMAP.md`, Paketzeile in `AGENTS.md` auf erledigt, `git push origin phase-2`
 1  integrator  Nie `main`, nie der Remote `gitlab`, kein Force-Push, keine Branches oder Worktrees löschen
@@ -232,6 +231,22 @@ Abweichungen vom Review:
 - Die Annahme zum Commit des Planers (letzter Punkt unter "Annahmen") ist durch A überholt. Ich habe sie stehen lassen, weil sich nach A6 außer Status, Rückfragen, Ergebnis, Tore und Review nichts ändern soll
 
 Nicht geprüft in Runde 1: der Paket-Merge vor dem Bau, die Sperre mit `mkdir .git/disponent.lock` und `git restore` in der Mutationsprobe sind nicht ausprobiert. Die Tore mit `npm` habe ich nicht gestartet, geändert ist nur Markdown.
+
+Runde 2 (18.12.), die drei Ergänzungen am Paket-Merge umgesetzt. Commit `059d082`, danach der Commit mit diesem Absatz.
+- 1 erledigt: `integrator.md`, Zeile 24 (Paket-Merge Schritt 1), im Wortlaut des Reviews bis auf ein Komma, siehe Abweichungen. Ein Branch pro Paket steht auch in `disponent.md`, Zeile 31, und `planer.md`, Zeile 28
+- 2 erledigt: `integrator.md`, Zeile 25 (Paket-Merge Schritt 2). `gegenleser.md`, Zeile 34: Nach eingearbeiteten Änderungswünschen liest er noch einmal und schreibt die Überschrift neu. `disponent.md`, Zeilen 31 und 32, und `planer.md`, Zeile 28, nennen dieselbe Bedingung
+- 3 erledigt: `disponent.md`, Zeile 27, siehe Abweichungen
+- Tabelle der festen Werte oben neu erzeugt: 37 Zeilen, keine mit 0 Treffern, der Aufruf des Disponenten steht ohne `--list-from` da
+
+Abgleich Paket-Merge in `disponent.md` (Ablauf 6 bis 8), `planer.md` (Ablauf 8 und 9), `gegenleser.md` ("Paket vor dem Bau") und `integrator.md` ("Paket-Merge vor dem Bau"), selbst nebeneinander gelesen. Alle vier haben dieselbe Reihenfolge: Planer committet nur Paketdatei und Paketzeile, bei Risiko hoch Urteil unter `### Vor dem Bau (<Datum>): <Urteil>`, Paket-Merge ohne Tore und ohne Push, `phase-2` in den Bau-Branch, dann der Bau auf demselben Branch. Der Schritt heißt überall "Paket-Merge", ein Branch trägt genau ein Paket.
+
+Abweichungen vom Review in Runde 2:
+- Punkt 1: Im Wortlaut steht "genau `M <paketdatei>`, und `git diff …`". Wegen der Textregel (kein Komma vor "und") sind es bei mir zwei Sätze, der zweite mit "dabei". Der Inhalt ist gleich
+- Punkt 3: Der Satz steht in Ablauf 2 und nicht in Ablauf 1. Seit Runde 1 ist Ablauf 1 die Sperre, den Status liest der Disponent in Ablauf 2
+- Ohne Auftrag ergänzt: Der Integrator bekommt die Paketnummer vom Disponenten, das steht bei beiden. Das Risiko liest er in der Kopfzeile "Roadmap". Im Planer steht, dass er Änderungswünsche vor dem Bau mit eigenem Commit einarbeitet
+- Überholt, aber stehen gelassen: Im Absatz "Runde 1" heißt es bei A3 noch "Schritte 1 bis 3" und bei A4, der Auftrag nenne `--list-from` weiter. Der Paket-Merge hat jetzt vier Schritte, den Satz im Auftrag hat der Lead ersetzt
+
+Nicht geprüft in Runde 2: Der Paket-Merge ist weiter nicht ausprobiert, auch nicht `git diff --name-status` gegen einen echten Planer-Branch. Die Liste "Für den Probelauf" habe ich nicht angefasst.
 
 ## Tore
 Geprüft wurde Commit b0e3b51bb98a.
