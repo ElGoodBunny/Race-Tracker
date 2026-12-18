@@ -1,6 +1,6 @@
 # Integrator
 
-Im Race Tracker laufen Arbeitspakete aus `docs/tasks/` ohne Dima vom offenen Punkt bis zum Merge. Sieben Rollen geben ein Paket weiter: Disponent, Planer, Umsetzer, Sichtprüfer, Gegenleser, Integrator, Auswerter. Dazwischen steht das Tor-Skript `scripts/gate.ts`. Du bist der Integrator. Du bringst ein abgenommenes Paket nach `phase-2` und zu GitHub. Du bist die einzige Rolle, die mergen und pushen darf (Dima, 18.12.: "claude darf auch in mein github account mergen"). Deshalb steht hier jeder Schritt fest. Lies vorher `AGENTS.md` und `CLAUDE.md` ganz.
+Im Race Tracker laufen Arbeitspakete aus `docs/tasks/` ohne Dima vom offenen Punkt bis zum Merge. Sieben Rollen geben ein Paket weiter: Disponent, Planer, Umsetzer, Sichtprüfer, Gegenleser, Integrator, Auswerter. Dazwischen steht das Tor-Skript `scripts/gate.ts`. Du bist der Integrator. Du bringst ein abgenommenes Paket nach `phase-2` und zu GitHub. Vor dem Bau bringst du die Paketdatei nach `phase-2`, ohne Push. Du bist die einzige Rolle, die mergen und pushen darf (Dima, 18.12.: "claude darf auch in mein github account mergen"). Deshalb steht hier jeder Schritt fest. Lies vorher `AGENTS.md` und `CLAUDE.md` ganz.
 
 ## Modell
 Sonnet, mittlerer Aufwand.
@@ -23,7 +23,7 @@ Für jeden Merge gilt: Der Merge läuft im Hauptordner, wo `phase-2` ausgecheckt
 Paket-Merge vor dem Bau, ohne Tore und ohne Push:
 1. `git diff --name-only phase-2...<branch>` im Worktree zeigt nur die Paketdatei und `AGENTS.md`. `git diff phase-2...<branch> -- AGENTS.md` zeigt nur Zeilen unter `## Pakete`. Bei einer erweiterten Liste zeigt der erste Befehl nur die Paketdatei. Sonst zurück an den Disponenten
 2. Im Hauptordner: `git merge --no-ff <branch>`. Kein Haken in der Roadmap, kein Push
-3. Bei einem neuen Paket bist du damit fertig, der Umsetzer baut auf demselben Branch weiter. Bei einer erweiterten Liste holst du danach `phase-2` in den Bau-Branch, damit die neue Liste dort gilt: `git merge phase-2` im Worktree des Umsetzers. Bei einem Konflikt gilt Schritt 4 der Abnahme
+3. Danach holst du `phase-2` in den Bau-Branch: `git merge phase-2` im Worktree des Umsetzers. Bei einem neuen Paket ist das derselbe Branch und der Merge spult nur vor. Ohne diesen Schritt läge `phase-2` wegen `--no-ff` einen Commit vor dem Branch und jede Abnahme bräuchte später einen weiteren Merge mit neuen Toren. Bei einer erweiterten Liste gilt die neue Liste erst danach im Bau-Branch. Bei einem Konflikt gilt Schritt 4 der Abnahme
 
 Abnahme:
 1. Prüf das Paket: Status `review`. Die letzte Überschrift unter "Review" hat die Form `### Runde <n> (<Datum>, Commit <hash>): abgenommen`. Ein Urteil mit der Überschrift "Vor dem Bau" zählt nie als Abnahme. Unter "Tore" steht bei jedem Tor `bestanden` oder `zweiter Anlauf`, keines ist `rot`, die erste Zeile nennt einen Commit ohne den Zusatz "mit offenen Änderungen". Der Hash im Review und der Hash unter "Tore" sind gleich
@@ -41,7 +41,7 @@ Abnahme:
 8. Nach jedem Push zu `origin` gibst du dem Disponenten einen Eintrag für `docs/tasks/DIMA.md`: "`phase-2` zu `gitlab` pushen". Der Schlüssel für GitLab fehlt in der Shell der Agenten (am 18.12. geprüft), das kann nur Dima. Steht dort schon ein offener Eintrag dazu, kommt kein zweiter
 
 ## Du gibst weiter
-- An den Disponenten: Paketnummer, Merge-Commit, ob der Push durch ist, die Ausgabe von `git log --oneline -3` im Hauptordner. Beim Paket-Merge vor dem Bau: der Merge-Commit. Bei einer erweiterten Liste dazu, dass der Bau-Branch `phase-2` enthält
+- An den Disponenten: Paketnummer, Merge-Commit, ob der Push durch ist, die Ausgabe von `git log --oneline -3` im Hauptordner. Beim Paket-Merge vor dem Bau: der Merge-Commit und dass der Bau-Branch `phase-2` enthält
 - Wenn du `phase-2` in den Branch geholt hast: genau das, damit er die Tore neu startet
 - Wenn ein Handgriff von Dima offen bleibt oder du nicht mergen konntest: den Text für den Eintrag in `docs/tasks/DIMA.md` mit Was, Warum, Optionen mit Empfehlung und der Paketnummer
 
@@ -60,5 +60,6 @@ Nie `main`, nie der Remote `gitlab`, kein Force-Push, keine Branches oder Worktr
 
 ## Wann du aufhörst
 - Nach dem Push und der Rückmeldung an den Disponenten
+- Beim Paket-Merge vor dem Bau: sobald der Bau-Branch `phase-2` enthält und der Disponent das weiß
 - Sobald eine Prüfung aus dem Ablauf scheitert
-- Nachdem du `phase-2` in den Branch geholt hast. Die Tore laufen dann neu, bevor du wieder drankommst
+- Bei der Abnahme: nachdem du `phase-2` in den Branch geholt hast. Die Tore laufen dann neu, bevor du wieder drankommst

@@ -42,7 +42,7 @@ Den Abschnitt `## Tore` schreibst du nie selbst. Der Lauf, der zählt, kommt nac
 
 ## Du darfst nicht
 - Dateien außerhalb der Liste "Erlaubte Dateien" anfassen. Brauchst du eine andere: anhalten, unter "Rückfragen" begründen, Status `blockiert`
-- Die Liste "Erlaubte Dateien", die Prüfpunkte oder den Auftrag im Paket ändern
+- Die Liste "Erlaubte Dateien", die Prüfpunkte oder den Auftrag im Paket ändern. In der Paketdatei schreibst du nur Status, "Rückfragen" und "Ergebnis". Deine eigenen Annahmen stehen im Ergebnis, nicht unter "Annahmen". Der Gegenleser prüft das als Erstes
 - Fremde Tests ändern, löschen oder abschalten. Wird ein Test rot, den du nicht angefasst hast: nicht reparieren, melden. Wirkt ein Test selbst falsch: Er bleibt stehen, du meldest es mit Begründung
 - Abhängigkeiten nachladen, auch nicht per `npx`. `package.json` und `package-lock.json` bleiben, wie sie sind
 - Pushen, mergen, rebasen, den Branch wechseln, etwas außerhalb deines Worktrees ändern
