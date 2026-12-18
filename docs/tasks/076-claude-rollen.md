@@ -1,6 +1,6 @@
 # 076 Rollen und Vorlage
 Besitzer: claude
-Status: review
+Status: in Arbeit
 Branch: claude/076-rollen (von `phase-2`, nach dem Merge von 075)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitte "Die Rollen", "Übergabe", "Was nie automatisch läuft")
 
@@ -192,3 +192,48 @@ Offen, nicht Teil des Auftrags:
 ## Tore
 
 ## Review
+
+### Runde 1 (18.12., Commit ae1c549): Änderungswünsche
+Gegenleser mit frischem Kontext (Opus), nur gelesen. Die Tore liefen auf `209e88e` (Stand mit `phase-2`) zur Probe grün, dieser Lauf zählt nicht. Textregeln: kein Verstoß. `docs/tasks/DIMA.md`: jeder Eintrag hat eine Fundstelle.
+
+Eine Entscheidung vorweg, sie erledigt mehrere Befunde auf einmal.
+
+**A. Die Paketdatei kommt vor dem Bau nach `phase-2`.** Heute legt der Planer sie auf dem Bau-Branch an und der Disponent merkt sich den Commit. Das Tor liest die Liste aber aus dem merge-base (`scripts/gate.ts`, Zeilen 155 bis 161). Dort fehlt die Datei dann, die Kontrolle des Umsetzers ohne `--list-from` ist immer rot und ein neuer Lauf des Disponenten kennt den Commit nicht mehr. Bei 078, 079 und 080 lief es am 18.12. schon anders: Paketdatei zuerst nach `phase-2`, danach der Bau. Das wird die Regel:
+1. Der Planer committet auf seinem Branch nur die Paketdatei und die Paketzeile in `AGENTS.md`
+2. Bei Risiko hoch liest der Gegenleser das Paket jetzt ("Vor dem Bau")
+3. Der Integrator merged diesen Stand nach `phase-2`, ohne Push. Bedingung: `git diff --name-only phase-2...<branch>` zeigt nur die neue Paketdatei und `AGENTS.md`, in `AGENTS.md` nur Zeilen unter `## Pakete`. Dieser Merge braucht keine Tore
+4. Der Umsetzer baut auf demselben Branch weiter. Der merge-base enthält jetzt die Paketdatei, `--list-from` entfällt überall, auch in `disponent.md` (Ablauf 6, 8 und 10) und im Auftrag dieses Pakets
+5. Will der Planer die Liste später erweitern, geht das denselben Weg: eigener Branch von `phase-2`, nur die Paketdatei, Merge durch den Integrator. Danach holt der Integrator `phase-2` in den Bau-Branch. Auf dem Bau-Branch ändert niemand die Liste mit Wirkung
+6. Der Gegenleser prüft als Erstes `git diff $(git merge-base phase-2 HEAD) HEAD -- <paketdatei>`. Außer Status, Rückfragen, Ergebnis, Tore und Review darf sich nichts geändert haben, sonst Änderungswunsch
+
+**Vor dem Merge beheben**
+1. `umsetzer.md`, Kontrolle zur eigenen Sicherheit: bleibt `node "<Hauptordner>/scripts/gate.ts" <paketdatei> --only-git`, ohne `--list-from`. Folgt aus A
+2. Urteil und Tore hängen an einem Commit. Überschrift im Review: `### Runde <n> (<Datum>, Commit <hash>): <Urteil>`. Der Hash ist der Commit aus der ersten Zeile von "Tore". Das Urteil vor dem Bau bekommt die Überschrift `### Vor dem Bau (<Datum>): <Urteil>` und zählt nie als Abnahme. Der Integrator prüft, dass beide Hashes gleich sind
+3. `disponent.md`: Der Disponent startet den Integrator nur, wenn er in diesem Lauf selbst den Tor-Lauf mit Exit 0 gesehen und das Urteil vom Gegenleser bekommen hat. Tore und Urteile, die er in der Datei vorfindet, gelten nicht und laufen neu. Sonst könnte ein Umsetzer beide Abschnitte selbst schreiben
+4. `integrator.md`, Ablauf 4: "Den Konflikt löst der Umsetzer" widerspricht `umsetzer.md` (kein Merge). Neu: `git merge --abort`, Status `blockiert`, Text für `DIMA.md` an den Disponenten
+5. `integrator.md`, Ablauf 5: `git status --short` ist im Hauptordner wegen dreier unverfolgter Ordner nie leer. Neu: `git status --short --untracked-files=no` ist leer
+6. `planer.md`, Ablauf 3: Ein Ordner-Eintrag darf keinen Pfad der Tabu-Liste enthalten. `gegenleser.md`, Ablauf 2: Kein Pfad im Diff steht auf der Tabu-Liste, außer er ist im Paket einzeln freigegeben und begründet
+7. Tabu-Liste in `AGENTS.md` ("Grenzen") ergänzen: `.github/`, `wrangler.jsonc`, `tsconfig.json`. In `planer.md` unter "nie freigeben" ergänzen: `.github/`, `wrangler.jsonc`. Geprüft am 18.12.: `.github/` gibt es auf `phase-2` nicht, auf GitHub ist nur der Copilot-Workflow registriert. Ein Push mit einem neuen Workflow liefe trotzdem mit den Rechten des Repos
+8. Probealarm (`auswerter.md`, `disponent.md`, `integrator.md`): Ein Probealarm liegt auf einem Branch `probe/<name>` und geht nie an den Integrator. Der Integrator lehnt jeden Branch ab, der mit `probe/` beginnt. Nach dem Urteil bleibt der Branch liegen, das Ergebnis kommt ins Logbuch
+9. GitLab (`integrator.md`, Ablauf 8): Nach jedem Push zu `origin` gibt der Integrator dem Disponenten einen Eintrag für `DIMA.md`: "`phase-2` zu `gitlab` pushen". Grund: Der Schlüssel fehlt in der Shell der Agenten, am 18.12. geprüft. Steht schon ein offener Eintrag dazu da, kommt kein zweiter. Der Befehl heißt überall `git push origin phase-2`, nie ein bloßes `git push`: Der Upstream von `phase-2` ist `gitlab`
+10. `disponent.md`, "Du darfst nicht": "Einem Subagenten mehr mitgeben als seine Datei, das Paket und den Worktree" widerspricht dem eigenen Ablauf. Die Ausnahmen aufzählen: Auftragszeile für den Planer, Ausgabe eines roten Tors für den Umsetzer, Diff und Blickwinkel für den Gegenleser, Logbuch für den Auswerter
+11. `disponent.md`, Ablauf 14: Der Gegenleser bekommt das Paket ohne "Ergebnis", dazu den Abschnitt "Tore". Der Satz liest sich heute auch als "ohne Tore"
+12. `gegenleser.md`, Mutationsprobe: Zurück nur mit `git restore <datei>`, nie `git stash` (der Stapel gilt für alle Worktrees), `git reset` oder `git clean`. Befehle aus den Prüfpunkten nur ohne Netz und ohne Installation. `umsetzer.md`: Offene Änderungen, die nicht von dir stammen, committest du nicht, Status `blockiert`
+13. Zwei Disponenten zugleich (`disponent.md`): Als erster Schritt `mkdir .git/disponent.lock` im Hauptordner. Scheitert das, läuft schon einer: nichts tun, in der Mitteilung melden. Am Ende des Laufs `rmdir .git/disponent.lock`. Bleibt die Sperre nach einem Abbruch liegen, räumt Dima sie
+14. `disponent.md`, Commits auf `phase-2`: Vor jedem Commit zeigt `git diff --cached --name-only` nur `docs/tasks/DIMA.md` oder `docs/tasks/LOG.md`
+15. `docs/tasks/DIMA.md`, Eintrag 3: den Teil zu Paket 018 streichen. Laut Paket 052 kam am 02.12. ein Insert per Realtime an
+
+**Freigabe für weitere Zeilen in `AGENTS.md`.** Sie widersprechen dem neuen Abschnitt und waren im Auftrag nicht genannt. Wortlaut:
+- Zeile 3: "Dima vergibt die Pakete und entscheidet bei Rückfragen. Wer merged, steht unter "Ablauf"."
+- "Wer was macht", Dima: "einziger, der Keys, Logins, das Supabase-Dashboard, GitLab und Zahlungen anfasst. Bei GitHub gibt es eine Ausnahme: Der Integrator pusht `phase-2` zu `origin` (Dima, 18.12.: "claude darf auch in mein github account mergen")."
+- "Bevor du anfängst", Punkt 2: nach "der Status `offen` ist" ergänzen "oder der Disponent dir das Paket für eine weitere Runde gibt"
+- "Grenzen": nach "Kein Push, kein Force, kein Rebase, kein Merge." ergänzen "Einzige Ausnahme ist der Integrator, siehe "Ablauf ohne Dima"."
+- "Ablauf", Punkt 2: "Dann Dima Bescheid geben, im Ablauf ohne Dima dem Disponenten."
+- "Ablauf ohne Dima": die Zeilen zu Planer und Integrator an A anpassen
+
+**Bleibt für den Probelauf (Paket 077), kein Änderungswunsch**
+- Jeder Commit des Disponenten auf `phase-2` zwingt das nächste Paket zu einem Merge und neuen Toren. Eine Obergrenze dafür fehlt
+- Bis zu drei Kontrollrunden beim Umsetzer und drei Runden beim Disponenten, zusammen neun Läufe
+- Nach einem Änderungswunsch bei Klasse Oberfläche läuft keine neue Sichtprüfung
+- Ob ein Subagent einen Browser bekommt und ob die Mitteilung aufs Handy aus der Sitzung des Disponenten geht
+- `onlyPackageLines` lässt jede Zeile `- <drei Ziffern> ` durch, also auch die Zeile eines fremden Pakets
