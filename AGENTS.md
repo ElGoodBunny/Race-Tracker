@@ -1,13 +1,13 @@
 # Teamregeln für Agenten
 
-An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pakete, entscheidet bei Rückfragen und merged. Lies diese Datei ganz, bevor du etwas tust.
+An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pakete und entscheidet bei Rückfragen. Wer merged, steht unter "Ablauf". Lies diese Datei ganz, bevor du etwas tust.
 
 ## Wer was macht
 - **Claude** (Claude Code): Lead. Plant, schreibt die Pakete in `docs/tasks/`, entscheidet Architektur und Design. Besitzt die Kernmodule in `src/lib/`, Supabase, RLS und Security sowie die schwierigen 3D-Teile. Reviewt jedes Paket, bevor es gemerged wird.
 - **Gemini** (Gemini 4 Hydrogen in Antigravity): Sichtprüfungen im Browser, Messungen, Skripte am Mac laufen lassen (OSM, Garmin LiveTrack). Ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich. Zusätzliche Regeln in `GEMINI.md`.
 - **Codex** (OpenAI Codex): Tests und Prüfskripte, die Regeln aus der Roadmap festnageln (Datenschutz, Budget, Farben). Schreibt nur Testcode in `tests/` und `e2e/`, ändert keinen Code in `src/`, außer das Paket erlaubt es ausdrücklich.
 - Gemini und Codex treffen keine Architektur- oder Designentscheidungen und haben höchstens ein Paket gleichzeitig.
-- **Dima**: einziger, der Keys, Logins, das Supabase-Dashboard, GitLab, GitHub und Zahlungen anfasst.
+- **Dima**: einziger, der Keys, Logins, das Supabase-Dashboard, GitLab und Zahlungen anfasst. Bei GitHub gibt es eine Ausnahme: Der Integrator pusht `phase-2` zu `origin` (Dima, 18.12.: "claude darf auch in mein github account mergen").
 
 ## Wo du arbeitest
 - Basis ist der Branch `phase-2`. `main` ist veraltet: nie davon abzweigen, nie dorthin mergen.
@@ -20,16 +20,16 @@ An diesem Repo arbeiten zwei Agenten, beide auf Dimas Mac. Dima vergibt die Pake
 
 ## Bevor du anfängst
 1. Lies `CLAUDE.md`. Alle Regeln dort gelten für dich genauso (Arbeitsregeln, Design und Texte, Sicherheit). Wo diese Datei abweicht, steht es hier unter "Ablauf".
-2. Lies dein Paket in `docs/tasks/`. Arbeite nur an Paketen, bei denen du Besitzer bist und der Status `offen` ist. Setz den Status auf `in Arbeit` und committe das. Unter "Erlaubte Dateien" steht jeder Pfad einzeln in Backticks, weil `scripts/gate.ts` nur diese liest.
+2. Lies dein Paket in `docs/tasks/`. Arbeite nur an Paketen, bei denen du Besitzer bist und der Status `offen` ist oder der Disponent dir das Paket für eine weitere Runde gibt. Setz den Status auf `in Arbeit` und committe das. Unter "Erlaubte Dateien" steht jeder Pfad einzeln in Backticks, weil `scripts/gate.ts` nur diese liest.
 3. Prüf, ob Teile des Pakets im Code schon erledigt sind. Dann nicht nochmal bauen, sondern im Ergebnis vermerken.
 4. Einmal `npm ci` in deinem Ordner, dann `npm test`. Alles muss grün sein, bevor du etwas änderst. Ist es das nicht: anhalten und melden.
 
 ## Grenzen
 - Ändere nur Dateien, die im Paket unter "Erlaubte Dateien" stehen. Brauchst du eine andere: anhalten, unter "Rückfragen" begründen, Status `blockiert`.
-- Ohne Freigabe im Paket tabu: bestehende Dateien in `src/lib/`, `supabase/migrations/`, `tests/rls.test.ts`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/ARCHITECTURE.md`, `docs/VISION.md`, `docs/ROADMAP.md`, `legacy/`, `package.json`, `package-lock.json`, `.gitlab-ci.yml`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `docs/agents/`.
+- Ohne Freigabe im Paket tabu: bestehende Dateien in `src/lib/`, `supabase/migrations/`, `tests/rls.test.ts`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/ARCHITECTURE.md`, `docs/VISION.md`, `docs/ROADMAP.md`, `legacy/`, `package.json`, `package-lock.json`, `.gitlab-ci.yml`, `.github/`, `wrangler.jsonc`, `tsconfig.json`, `scripts/gate.ts`, `scripts/lib/gate.ts`, `vitest.config.ts`, `playwright.config.ts`, `docs/agents/`.
 - Keine neuen Abhängigkeiten, auch keine Werkzeuge per `npx` nachladen, außer das Paket sagt es.
 - Keine Secrets, Keys oder Logins anfassen oder anfordern. Braucht ein Schritt so etwas: anhalten und Dima fragen.
-- Kein `git add -A` oder `git add .`, nur die eigenen Dateien gezielt stagen. Kein Push, kein Force, kein Rebase, kein Merge.
+- Kein `git add -A` oder `git add .`, nur die eigenen Dateien gezielt stagen. Kein Push, kein Force, kein Rebase, kein Merge. Einzige Ausnahme ist der Integrator, siehe "Ablauf ohne Dima".
 - Wird ein Test rot, den du nicht angefasst hast: nicht reparieren, sondern melden.
 - Nichts erfinden. Kannst du einen Prüfpunkt nicht selbst prüfen, schreib das ins Ergebnis, statt ihn als erfüllt zu melden.
 
@@ -44,7 +44,7 @@ Deine Befehle wirken auf seinen Rechner, nicht auf eine Sandbox.
 
 ## Ablauf
 1. Kleine Commits auf deinem Branch. Commit-Nachrichten wie im Repo üblich: `feat: …`, `fix: …`, `test: …`, `docs: …`, auf Deutsch. Vor jedem Commit, der Code betrifft, `npm run check` und `npm test`.
-2. Am Ende im Paket den Abschnitt "Ergebnis" ausfüllen: was erledigt ist, wie geprüft (Befehle und Ausgabe in Kurzform), was offen ist, wo du vom Auftrag abgewichen bist. Status `review`, committen. Dann Dima Bescheid geben.
+2. Am Ende im Paket den Abschnitt "Ergebnis" ausfüllen: was erledigt ist, wie geprüft (Befehle und Ausgabe in Kurzform), was offen ist, wo du vom Auftrag abgewichen bist. Status `review`, committen. Dann Dima Bescheid geben, im Ablauf ohne Dima dem Disponenten.
 3. Nicht pushen, keinen Merge Request öffnen. Claude reviewt deinen Branch direkt im gemeinsamen Repo (`git diff phase-2...<dein-branch>`).
 4. Änderungswünsche stehen danach im Paket unter "Review". Im selben Branch umsetzen, wieder Status `review`.
 5. Dima merged und pusht nur noch, was kein Integrator abgenommen hat (siehe "Ablauf ohne Dima"). Abweichend von `CLAUDE.md`: ein Branch pro Paket, nicht pro Phase. Die Roadmap pflegt Claude.
@@ -54,8 +54,9 @@ Seit dem 18.12.2026 darf ein Paket von Claude ohne Dima bis zum Merge laufen. Je
 - Rollen: Disponent, Planer, Umsetzer, Sichtprüfer, Gegenleser, Integrator, Auswerter. Aufträge in `docs/agents/<rolle>.md`.
 - Tore: `scripts/gate.ts` prüft den Branch und schreibt den Abschnitt `## Tore` ins Paket. Der Lauf, der zählt, kommt vom Disponenten. Kein Agent schreibt den Abschnitt von Hand oder lockert ein Tor.
 - Rückfragen: Was kein Agent entscheiden darf, trägt der Disponent mit Optionen und Empfehlung in `docs/tasks/DIMA.md` ein. Das Paket wartet mit Status `blockiert`, die anderen laufen weiter.
-- Der Planer trägt ein neues Paket unter `## Pakete` ein. Sonst ändert er hier nichts.
-- Der Integrator holt `phase-2` in den Branch und merged abgenommene Pakete mit grünen Toren nach `phase-2`. Er hakt in `docs/ROADMAP.md` ab, setzt die Paketzeile hier auf erledigt und pusht `phase-2` zu `origin` (Dima, 18.12.).
+- Der Planer trägt ein neues Paket unter `## Pakete` ein. Sonst ändert er hier nichts. Auf seinem Branch stehen nur die Paketdatei und diese Zeile.
+- Vor dem Bau merged der Integrator diesen Stand nach `phase-2`, ohne Tore und ohne Push. Die Liste "Erlaubte Dateien" gilt so, wie sie auf `phase-2` steht. Erweitert wird sie auf demselben Weg.
+- Der Integrator holt `phase-2` in den Branch und merged abgenommene Pakete mit grünen Toren nach `phase-2`. Er hakt in `docs/ROADMAP.md` ab, setzt die Paketzeile hier auf erledigt und pusht mit `git push origin phase-2` (Dima, 18.12.).
 - Der Disponent schreibt `docs/tasks/DIMA.md` und `docs/tasks/LOG.md` auf `phase-2`, ohne Push.
 - Für alle anderen Rollen gelten "Kein Push, kein Merge" und die Tabu-Liste unter "Grenzen" weiter. `main`, der Remote `gitlab`, Force-Push und das Löschen von Branches oder Worktrees bleiben bei Dima.
 
