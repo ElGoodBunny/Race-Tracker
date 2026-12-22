@@ -18,6 +18,11 @@ Die Seite ist öffentlich erreichbar und nimmt Namen und Nachrichten von Gästen
 - Auftragsverarbeitung und Übermittlung: https://www.cloudflare.com/trust-hub/gdpr/, https://supabase.com/legal/customer-resources/data-processing-addendum, https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
 - Impressum: https://lfk.de/impressumspflicht. Rein private Seiten brauchen keines. Diese ist für alle offen und nimmt Beiträge an, deshalb vorsichtshalber mit allen Angaben
 
+## Meldungen und Google (Paket 081)
+- Die Texte aus `2026-12-22-gaeste-push.md` stehen auf `/datenschutz`, sobald `PUBLIC_VAPID_KEY` oder `PUBLIC_GOOGLE_LOGIN` gesetzt ist. Dieselben Variablen schalten den Abschnitt auf der Rennseite ein, Text und Funktion können also nicht auseinanderlaufen
+- Gegen den Code geprüft und ergänzt: Google übermittelt auch die Kennung des Kontos. Ausschalten löscht die Zeile in `push_subscriptions` samt `push_sent`, das kleine Programm bleibt im Browser. Turnstile läuft auch vor dem Einschalten
+- Konten über Google fallen unter dieselbe Löschfrist wie Gastkonten
+
 ## Gegengelesen
 Fable 5.2 hat Texte und Code am 22.12. abgeglichen. Danach ergänzt: IP-Adresse und Browserkennung der Sitzung (`auth.sessions`), Turnstile und § 25 TDDDG, Löschen der Crewkonten, genauere Angabe zu Supabase. Die Telefonnummer ist freiwillig.
 
