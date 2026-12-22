@@ -162,10 +162,11 @@ export async function startSettings(root: HTMLElement): Promise<void> {
       loginForm.hidden = false;
       return;
     }
-    show(fromLink);
     loginForm.hidden = true;
     signedIn.hidden = false;
     role = await loadRole(db, slug);
+    // Guests with a Google account have a session too, the section is not for them (docs/tasks/081-claude-gaeste-push.md).
+    if (role.admin || role.crew) show(fromLink);
     // Pinboard and spots show the same person.
     loadGuest(db).then((g) => g && guestStore(db).set(g));
     const email = user.email ?? "";

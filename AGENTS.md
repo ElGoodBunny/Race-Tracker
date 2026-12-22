@@ -151,3 +151,4 @@ Roadmap: <Phase und Schritt>
 - 078 Neues Rennen anlegen (Phase 3): claude, offen, `docs/tasks/078-claude-neues-rennen.md`
 - 079 Ergebnisseite: Abschnitte und Stufen (VISION 5): claude, offen, `docs/tasks/079-claude-ergebnis-logik.md`
 - 080 Ergebnisseite: eingefärbte Strecke (VISION 5, nach 079): claude, offen, `docs/tasks/080-claude-ergebnis-ansicht.md`
+- 081 Google-Anmeldung und Meldungen bei Meilensteinen (Phase 4): claude, review, `docs/tasks/081-claude-gaeste-push.md`

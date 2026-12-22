@@ -50,15 +50,20 @@ export function captchaHint(s: { siteKey?: string; signedIn: boolean; widget: bo
   return s.widget ? "Bestätig kurz unten, dass du kein Bot bist." : "Die Prüfung gegen Bots lädt noch. Tipp gleich nochmal.";
 }
 
+/** The id of the session, signs in anonymously if there is none yet. */
+export async function ensureSession(client: SupabaseClient, captchaToken?: string): Promise<{ id: string } | { error: string }> {
+  const { data } = await client.auth.getSession();
+  if (data.session) return { id: data.session.user.id };
+  const res = await client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined);
+  if (res.error || !res.data.session) return { error: errorText(res.error) };
+  return { id: res.data.session.user.id };
+}
+
 /** Signs in anonymously if there is no session yet, then saves the name. */
 export async function becomeGuest(client: SupabaseClient, name: string, captchaToken?: string): Promise<{ guest: Guest } | { error: string }> {
-  const { data } = await client.auth.getSession();
-  let id = data.session?.user.id;
-  if (!id) {
-    const res = await client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined);
-    if (res.error || !res.data.session) return { error: errorText(res.error) };
-    id = res.data.session.user.id;
-  }
+  const session = await ensureSession(client, captchaToken);
+  if ("error" in session) return session;
+  const { id } = session;
   const { error } = await client.from("profiles").upsert({ id, display_name: name });
   if (error) return { error: errorText(error) };
   return { guest: { id, name } };

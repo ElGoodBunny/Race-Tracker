@@ -1,0 +1,66 @@
+---
+// Push messages at milestones and the voluntary Google sign-in (docs/tasks/081-claude-gaeste-push.md).
+// Each part shows only once it is set up: without its variable at build time it is not on the page.
+interface Props {
+  slug: string;
+  runner: string;
+}
+const { slug, runner } = Astro.props;
+const vapidKey = import.meta.env.PUBLIC_VAPID_KEY;
+const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
+---
+
+{(vapidKey || google) && (
+  <section class="wrap live-sec aside follow" id="dabei" aria-labelledby="follow-h" data-slug={slug} data-runner={runner} data-key={vapidKey}>
+    <div class="section-head">
+      <h2 id="follow-h" class="heading-2">Verpass nichts vom Rennen</h2>
+    </div>
+    <div class="tiles">
+      {vapidKey && (
+        <div class="card part" id="push-card">
+          <h3 class="title-1">Meldungen aufs Handy</h3>
+          <p class="body-5" id="push-text">Beim Start, alle 5 km und im Ziel. Du brauchst dafür kein Konto.</p>
+          <ol class="steps body-5" id="push-ios" hidden>
+            <li>Tipp in Safari auf das Teilen-Symbol.</li>
+            <li>Wähl „Zum Home-Bildschirm“.</li>
+            <li>Öffne die Seite über das neue Symbol und schalte die Meldungen hier ein.</li>
+          </ol>
+          <div class="captcha" id="push-captcha"></div>
+          <div><button class="btn primary button-md" type="button" id="push-btn" hidden>Meldungen einschalten</button></div>
+          <p class="hint body-6" id="push-hint" role="status"></p>
+        </div>
+      )}
+      {google && (
+        <div class="card part" id="google-card">
+          <h3 class="title-1">Einträge behalten</h3>
+          <p class="body-5" id="google-text">Mit einer Anmeldung kannst du deine Einträge auch auf anderen Geräten löschen. Schreiben geht weiter ohne.</p>
+          <div><button class="btn button-md" type="button" id="google-btn" hidden>Mit Google anmelden</button></div>
+          <p class="hint body-6" id="google-hint" role="status"></p>
+        </div>
+      )}
+      <p class="body-6 muted">Was dabei gespeichert wird, steht unter <a href="/datenschutz">Datenschutz</a>.</p>
+    </div>
+  </section>
+)}
+
+<script>
+  import { googleReturn } from "../lib/live/google";
+  import { loadSupabase } from "../lib/supabase";
+  const root = document.getElementById("dabei");
+  if (root) {
+    // supabase-js clears the address when it loads, so read it first. The rest comes after the load event (bundle budget).
+    const back = googleReturn(location);
+    loadSupabase().then(async (client) => {
+      if (client) (await import("./follow")).startFollow(root, client, back);
+      else root.hidden = true;
+    });
+  }
+</script>
+
+<style>
+  .tiles { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; }
+  .part { display: flex; flex-direction: column; gap: var(--s200); }
+  .part h3, .part p { margin: 0; }
+  .part .captcha:empty, .part .hint:empty, .part div:has(> .btn[hidden]) { display: none; }
+  .steps { margin: 0; padding-left: var(--s300); display: grid; gap: var(--s75); }
+</style>
