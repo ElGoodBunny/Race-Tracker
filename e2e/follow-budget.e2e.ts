@@ -28,8 +28,9 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
     L.pause();
     L.view.setMode("follow");
   });
+  // The last four are zoomed out (1.6 is one tap on the button, further taps end at 400 m): the most city in view.
   // With details.json also the narrow old town (24.3) and the open sea (27.6), where the camera is flat and sees far.
-  for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [24.3, 1], [27.6, 1], [21.0, 2]]) {
+  for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [24.3, 1], [27.6, 1], [21.0, 1.6], [23.7, 1.6], [33.0, 1.6], [13.83, 1.6]]) {
     await seekKm(page, km);
     await page.evaluate((z) => (window as any).__live.view.zoom(z), zoom);
     // The camera glides after the jump, in the landmark moment out to about 380 m.

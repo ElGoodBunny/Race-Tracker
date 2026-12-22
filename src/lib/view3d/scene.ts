@@ -5,7 +5,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene,
 } from "three";
-import { sceneKey, type Details } from "../details";
+import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
 import {
@@ -65,7 +65,7 @@ export interface City {
   dispose(): void;
 }
 
-/** details: close up, some buildings are drawn by their parts instead of one block (docs/decisions/2026-12-22-kartendetails.md). */
+/** details must belong to this scene (detailsFor). Close up, some buildings are drawn by their parts instead of one block (docs/decisions/2026-12-22-kartendetails.md). */
 export function createCity(data: SceneData, details?: Details): City {
   const group = new Group();
 
@@ -95,10 +95,8 @@ export function createCity(data: SceneData, details?: Details): City {
       fine.add(cm);
     }
   };
-  // The parts belong to one scene.json. With another one the indexes would hit the wrong houses, so leave them out.
-  const parts = details && details.scene === sceneKey(data.buildings) ? details : null;
-  const replaced = new Set(parts?.replaced.map((i) => data.buildings[i]));
-  const partTiles = new Map(groupTiles(parts?.blocks ?? []).map((t) => [`${t.ix},${t.iy}`, t.buildings]));
+  const replaced = new Set(details?.replaced.map((i) => data.buildings[i]));
+  const partTiles = new Map(groupTiles(details?.blocks ?? []).map((t) => [`${t.ix},${t.iy}`, t.buildings]));
   for (const t of tiles) {
     const { mesh: m, cells } = cellMesh(t.buildings);
     triangles += m.indices.length / 3;

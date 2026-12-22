@@ -3,16 +3,20 @@
 // Which trees and how they vary comes from geometry.ts (nearestTrees, treeLook), so it is tested without WebGL.
 
 import {
-  BufferAttribute, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion,
-  Vector3, BufferGeometry,
+  BufferAttribute, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, FrontSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion,
+  Vector3, BufferGeometry, type Side,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FOLLOW_MAX_M } from "./camera";
 import { TREE_MAX, TREE_RADIUS_M, nearestTrees, treeGrid, treeLook } from "./geometry";
 import type { Layer } from "./layer";
 import { toThree } from "./world";
 
-/** Trees show up to this camera distance (m). The follow mode is at 230 m, zoomed out to 400 m the city alone fills the budget (km 33: 125,000 triangles with trees). */
-const TREES_UNTIL_M = 300;
+/** Trees show up to this camera distance (m): as far as the follow mode zooms out. */
+const TREES_UNTIL_M = FOLLOW_MAX_M;
+/** From this distance on the city fills most of the triangle budget, so only the FAR_MAX nearest trees are drawn. */
+const FAR_M = 300;
+const FAR_MAX = 600;
 /** The set of trees is looked up again when the camera target has moved this far (m). */
 const REFILL_M = 30;
 
@@ -56,12 +60,12 @@ function palmGeometry(): { geometry: BufferGeometry; crownVertices: number } {
 
 /** All trees as one layer: the ones in `palms` (details.json, same points as in trees) as palms, the others with a round crown. */
 export function createTrees(trees: readonly number[], palms: readonly number[] = []): Layer {
-  if (!palms.length) return createKind(trees, treeGeometry());
+  if (!palms.length) return createKind(trees, treeGeometry(), FrontSide);
   const isPalm = new Set<string>();
   for (let i = 0; i < palms.length; i += 2) isPalm.add(`${palms[i]},${palms[i + 1]}`);
   const rest: number[] = [];
   for (let i = 0; i < trees.length; i += 2) if (!isPalm.has(`${trees[i]},${trees[i + 1]}`)) rest.push(trees[i], trees[i + 1]);
-  const kinds = [createKind(rest, treeGeometry()), createKind(palms, palmGeometry())];
+  const kinds = [createKind(rest, treeGeometry(), FrontSide), createKind(palms, palmGeometry(), DoubleSide)];
   const group = new Group();
   group.add(...kinds.map((k) => k.object!));
   return {
@@ -72,9 +76,9 @@ export function createTrees(trees: readonly number[], palms: readonly number[] =
   };
 }
 
-function createKind(trees: readonly number[], { geometry, crownVertices }: ReturnType<typeof treeGeometry>): Layer {
+function createKind(trees: readonly number[], { geometry, crownVertices }: ReturnType<typeof treeGeometry>, side: Side): Layer {
   const grid = treeGrid(trees);
-  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
+  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
   const mesh = new InstancedMesh(geometry, material, TREE_MAX);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.count = 0;
@@ -89,6 +93,7 @@ function createKind(trees: readonly number[], { geometry, crownVertices }: Retur
   const pos = new Vector3();
   const size = new Vector3();
   const shade = new Color();
+  let filled = 0;
   let filledAt: { x: number; y: number } | null = null;
 
   function fill(x: number, y: number) {
@@ -102,7 +107,7 @@ function createKind(trees: readonly number[], { geometry, crownVertices }: Retur
       mesh.setMatrixAt(i, m.compose(pos, q, size));
       mesh.setColorAt(i, shade.setScalar(look.shade));
     }
-    mesh.count = near.length / 2;
+    filled = near.length / 2;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     filledAt = { x, y };
@@ -114,6 +119,8 @@ function createKind(trees: readonly number[], { geometry, crownVertices }: Retur
       mesh.visible = f.pose.dist <= TREES_UNTIL_M && trees.length > 0;
       if (!mesh.visible) return;
       if (!filledAt || Math.hypot(f.pose.x - filledAt.x, f.pose.y - filledAt.y) > REFILL_M) fill(f.pose.x, f.pose.y);
+      // Sorted by distance, so a lower count leaves out the farthest.
+      mesh.count = f.pose.dist > FAR_M ? Math.min(filled, FAR_MAX) : filled;
     },
     setColors(t) {
       const colors = geometry.getAttribute("color") as BufferAttribute;

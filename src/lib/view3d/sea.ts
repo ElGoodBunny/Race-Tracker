@@ -107,6 +107,8 @@ const EASE_STEPS = 4;
 /** Line of sight: from the hips of the runner (m above the ground) back to the camera, over houses up to this far away. */
 const HIP_M = 6;
 const SIGHT_M = 140;
+/** Houses are looked up by one corner, so a bit farther out than the line of sight. */
+const HOUSES_M = SIGHT_M + 150;
 
 function insideRing(r: readonly number[], x: number, y: number): boolean {
   let hit = false;
@@ -134,9 +136,13 @@ export function seaLooks(track: Track, scene: Pick<SceneData, "water" | "buildin
     }
     if (!sx && !sy) return [];
     const bearing = Math.atan2(sy, sx);
+    // Once per stretch, the whole city is long: only houses near its points can stand in the way.
+    const [x0, x1] = [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))];
+    const [y0, y1] = [Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))];
+    const near = scene.buildings.filter(({ ring: [x, y] }) => x > x0 - HOUSES_M && x < x1 + HOUSES_M && y > y0 - HOUSES_M && y < y1 + HOUSES_M);
     const clear = points.map((p) => {
       const heading = seaHeading(headingOf(p), bearing, 1);
-      const houses = scene.buildings.filter((b) => Math.hypot(b.ring[0] - p.x, b.ring[1] - p.y) < SIGHT_M + 150);
+      const houses = near.filter((b) => Math.hypot(b.ring[0] - p.x, b.ring[1] - p.y) < HOUSES_M);
       for (let d = 6; d <= SIGHT_M; d += 4) {
         const [x, y] = [p.x - Math.cos(heading) * d, p.y - Math.sin(heading) * d];
         const sight = HIP_M + d * Math.tan(SEA_TILT);
@@ -267,6 +273,7 @@ export function createSea(data: SceneData, sand: readonly number[][]): Layer | n
 
   const runs = coasts.flatMap((c) => (c ? beachCoast(c, sand) : []));
   const surf = new Mesh(surfGeometry(runs), new MeshBasicMaterial({ depthWrite: false, transparent: true, vertexColors: true }));
+  // See-through, so three.js draws it after everything solid, also over the sand. The strips lie on the water side.
   surf.renderOrder = 2.05;
   surf.visible = runs.length > 0;
   if (runs.length) group.add(surf);

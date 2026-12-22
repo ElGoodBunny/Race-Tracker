@@ -8,7 +8,7 @@ import { createSpotTracker, type Spot } from "../lib/live/events";
 import { upcomingSpots } from "../lib/live/upcoming";
 import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample } from "../lib/live/source";
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
-import { unpackDetails, type PackedDetails } from "../lib/details";
+import { detailsFor, type PackedDetails } from "../lib/details";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
 import { createLabels, type Labels } from "../lib/view3d/labels";
@@ -28,9 +28,9 @@ type Race = { slug: string; city: string; note: string; targetSec: number; plann
 const el = (id: string) => document.getElementById(id)!;
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 /** Like json, but null when the file is missing or broken: optional data must not stop the view. */
-const maybeJson = async <T,>(url: string) => {
+const maybeJson = async <T,>(url: string, signal?: AbortSignal) => {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
@@ -51,8 +51,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const [packed, trees, details, replay] = await Promise.all([
     json<PackedScene>(`/data/${race.slug}/scene.json`),
     json<number[]>(`/data/${race.slug}/trees.json`),
-    // Only decoration: a race without the file, or a failed load, still gets its city.
-    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`),
+    // Only decoration: a race without the file, a failed or a stuck load still gets its city.
+    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`, AbortSignal.timeout(10_000)),
     json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
   ]);
   // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
@@ -388,10 +388,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let bibFont = false;
   const sceneData = unpackScene(packed, trees);
   const track = makeTrack(race.course, makeLocal(sceneData.origin));
+  const extras = detailsFor(details, sceneData.buildings);
   const mount = () => {
     const v = createView(canvas, {
       scene: sceneData,
-      details: details && unpackDetails(details),
+      details: extras,
       course: race.course,
       tokens: () => {
         const cs = getComputedStyle(root);

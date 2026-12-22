@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { coverage, osmToDetails, packDetails, sceneKey, simplifyLine, streetWidth, unpackDetails, type PackedDetails } from "../src/lib/details";
+import { coverage, osmToDetails, packDetails, detailsFor, sceneKey, simplifyLine, streetWidth, unpackDetails, type PackedDetails } from "../src/lib/details";
 import { unpackScene, type OverpassElement } from "../src/lib/osm";
 import { cellMesh, streetMesh } from "../src/lib/view3d/geometry";
 import { createCity } from "../src/lib/view3d/scene";
@@ -100,7 +100,7 @@ describe("Geometrie der Details", () => {
     expect(Math.min(...ys)).toBe(20);
   });
 
-  it("die Stadt nutzt Gebäudeteile nur nah dran und nur mit der passenden scene.json", () => {
+  it("die Stadt nutzt Gebäudeteile nur nah dran", () => {
     const scene = { origin: O, buildings: [building], parks: [], water: [], trees: [] };
     const d = make([way(1, { "building:part": "yes", height: "5" }, box(20, 20, 40, 60)), way(2, { "building:part": "yes", height: "25" }, box(40, 20, 60, 60))]);
     const index = (city: ReturnType<typeof createCity>) => {
@@ -110,7 +110,7 @@ describe("Geometrie der Details", () => {
     };
     const [one, two] = index(createCity(scene, d));
     expect(two).toBe(2 * one);
-    expect(index(createCity(scene, { ...d, scene: 1 }))).toEqual([one, one]);
+    expect(index(createCity(scene))).toEqual([one, one]);
   });
 });
 
@@ -170,6 +170,16 @@ describe("Meer", () => {
 });
 
 describe("details.json", () => {
+  it("defekt oder zu einer anderen Szene: die Stadt kommt ohne Details", () => {
+    const scene = unpackScene(JSON.parse(readFileSync("public/data/hamburg-2026/scene.json", "utf8")));
+    const good = JSON.parse(readFileSync("public/data/hamburg-2026/details.json", "utf8")) as PackedDetails;
+    expect(detailsFor(good, scene.buildings)?.streets.length).toBeGreaterThan(0);
+    for (const bad of [null, {}, [], "x", { error: "x" }, { ...good, format: 2 }, { ...good, streets: undefined }]) {
+      expect(detailsFor(bad as unknown as PackedDetails, scene.buildings)).toBeNull();
+    }
+    expect(detailsFor(good, scene.buildings.slice(1))).toBeNull();
+  });
+
   for (const slug of ["barcelona-2027", "hamburg-2026"]) {
     const file = `public/data/${slug}/details.json`;
     it(`${slug}: gehört zur scene.json und bleibt unter 260 kB gzip`, () => {

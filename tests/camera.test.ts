@@ -294,6 +294,13 @@ describe("createRig, stretches at the sea", () => {
     const look = { x: 100, y: 0, weight: 1 };
     expect(settle(createRig(overview, { mode: "follow" }), { ...east, look, sea }).heading).toBeCloseTo(0, 6);
   });
+
+  it("goes over from the sea to a landmark without a jump", () => {
+    const sea = { bearing: -Math.PI / 2, weight: 1 };
+    const pose = (weight: number) => settle(createRig(overview, { mode: "follow" }), { ...east, sea, look: { x: 100, y: 0, weight } });
+    expect(Math.abs(pose(0.001).tilt - pose(0).tilt)).toBeLessThan(0.001);
+    expect(Math.abs(pose(0.001).heading - pose(0).heading)).toBeLessThan(0.01);
+  });
 });
 
 describe("createRig, zoom and 2D (step 8)", () => {

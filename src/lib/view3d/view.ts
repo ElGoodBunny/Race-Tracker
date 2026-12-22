@@ -12,7 +12,7 @@ import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -299,7 +299,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     }
     // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
     // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
-    city.setDistance(camera, scene, pose.lift ? Math.min(pose.dist, MOMENT_DEPTH_M) : pose.dist);
+    // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
+    // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
+    const depth = pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    city.setDistance(camera, scene, Math.min(pose.dist, depth));
     camera.updateMatrixWorld();
 
     const f: Frame = {

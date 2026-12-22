@@ -310,3 +310,12 @@ function mapDetails(d: Details, line: (l: number[]) => number[], ring: (r: numbe
 }
 export const packDetails = (d: Details): PackedDetails => ({ format: 1, ...mapDetails(d, pack, packRing) });
 export const unpackDetails = (p: PackedDetails): Details => mapDetails(p, unpack, unpackRing);
+
+/** Details for this scene, or null when the file is missing, broken or made for another scene.json: then the city is drawn without them. */
+export function detailsFor(p: PackedDetails | null, buildings: SceneData["buildings"]): Details | null {
+  try {
+    return p?.format === 1 && p.scene === sceneKey(buildings) ? unpackDetails(p) : null;
+  } catch {
+    return null;
+  }
+}

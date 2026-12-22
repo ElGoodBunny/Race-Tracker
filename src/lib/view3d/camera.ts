@@ -272,26 +272,24 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
 
   /** Weight of the landmark now: only while following in 3D with motion. */
   const weightOf = (a: Anchor) => (cut || flat || mode !== "follow" || !a.look ? 0 : a.look.weight);
-  /** Weight of the sea now. A landmark goes first. Also with reduced motion: there the view stays, only the way to it is a cut. */
-  const seaWeight = (a: Anchor) => (flat || mode !== "follow" || !a.sea || weightOf(a) > 0 ? 0 : cut ? Math.round(a.sea.weight) : a.sea.weight);
-  /** Direction the follow camera turns to: the runner's, swung towards the landmark by its weight. */
+  /** Weight of the sea now. Also with reduced motion: there the view stays, only the way to it is a cut. */
+  const seaWeight = (a: Anchor) => (flat || mode !== "follow" || !a.sea ? 0 : cut ? Math.round(a.sea.weight) : a.sea.weight);
+  /** Direction the follow camera turns to: the runner's, swung towards the sea, and from there towards the landmark by its weight. */
   const headingFor = (a: Anchor) => {
     const w = weightOf(a);
-    if (w <= 0) return a.sea ? seaHeading(a.heading, a.sea.bearing, seaWeight(a)) : a.heading;
-    return a.heading + angleDelta(a.heading, Math.atan2(a.look!.y - a.y, a.look!.x - a.x)) * w;
+    const base = a.sea ? seaHeading(a.heading, a.sea.bearing, seaWeight(a)) : a.heading;
+    return w <= 0 ? base : base + angleDelta(base, Math.atan2(a.look!.y - a.y, a.look!.x - a.x)) * w;
   };
   const goal = (a: Anchor): Pose => {
     if (mode === "overview") return flat ? flatOverview : overview;
-    const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt: flat ? FLAT_TILT : followTilt, heading: camHeading ?? a.heading };
+    const tilt = flat ? FLAT_TILT : followTilt + (Math.min(followTilt, SEA_TILT) - followTilt) * seaWeight(a);
+    const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt, heading: camHeading ?? a.heading };
     const w = weightOf(a);
-    if (w <= 0) {
-      const s = seaWeight(a);
-      return s > 0 ? { ...pose, tilt: followTilt + (Math.min(followTilt, SEA_TILT) - followTilt) * s } : pose;
-    }
+    if (w <= 0) return pose;
     return {
       ...pose,
       dist: followDist + (Math.max(followDist, momentDist) - followDist) * w,
-      tilt: followTilt + (MOMENT_TILT - followTilt) * w,
+      tilt: tilt + (MOMENT_TILT - tilt) * w,
       lift: MOMENT_LIFT_M * w,
     };
   };
