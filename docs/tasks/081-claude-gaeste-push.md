@@ -1,6 +1,6 @@
 # 081 Google-Anmeldung und Meldungen bei Meilensteinen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/project-thread-fudwf3 (von `phase-2`)
 Roadmap: Phase 4
 
@@ -81,3 +81,4 @@ Erst wenn PR 7 (Datenschutz) gemergt und um den Text aus der Entscheidung ergän
 ## Tore
 
 ## Review
+Dima am 22.12.: "Passt für mich". Danach im Zusammenhang der ganzen Seite geprüft, hell und dunkel, Desktop und Handy: Abstände, Kacheln, Knöpfe und Schrift wie bei der Pinnwand darüber. Eine Änderung: Auf dem iPhone steht jetzt auch, wann Meldungen kommen. Eingerichtet ist noch nichts, siehe "Einrichten"

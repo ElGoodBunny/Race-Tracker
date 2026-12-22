@@ -41,7 +41,7 @@ function startPush(root: HTMLElement, db: SupabaseClient) {
     standalone: matchMedia("(display-mode: standalone)").matches,
   });
   if (support !== "ok") {
-    text.textContent = support === "homescreen" ? "Auf dem iPhone und iPad klappt das nur über den Home-Bildschirm:" : "Dein Browser kann keine Meldungen empfangen. Probier es mit einem anderen.";
+    text.textContent = support === "homescreen" ? "Beim Start, alle 5 km und im Ziel. Auf dem iPhone und iPad geht das nur über den Home-Bildschirm:" : "Dein Browser kann keine Meldungen empfangen. Probier es mit einem anderen.";
     $("push-ios").hidden = support !== "homescreen";
     return;
   }
