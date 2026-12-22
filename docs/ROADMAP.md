@@ -1,28 +1,31 @@
 # Roadmap
 
-Stand: 22.12.2026. Zielbild ist das Video aus München, Details und Kriterien in `docs/VISION.md`. Wann der Advisor gefragt wird: `docs/ADVISOR.md`. Was nur Dima erledigen kann, steht ausführlich in `docs/tasks/DIMA.md`.
+Stand: 22.12.2026. Zielbild ist das Video aus München, Details und Kriterien in `docs/VISION.md`. Wann der Advisor gefragt wird: `docs/ADVISOR.md`. Was nur Dima erledigen kann, steht ausführlich in `docs/tasks/DIMA.md` (Stand 18.12.). Wo die beiden abweichen, etwa bei Wetter und Login, gilt die Roadmap.
 
 ## Meilenstein: Zurich Marató Barcelona, 14.03.2027
 Marathon, 42,195 km, Start 8:30 an der Plaça de Catalunya. Erster echter Live-Einsatz mit Leuten an der Strecke.
-- Für den Live-Einsatz müssen Phase 1, 2, 2b, 3 und 4 fertig sein
-- Generalprobe mit Live-Daten bei einem langen Trainingslauf Anfang März 2027
+- Für den Live-Einsatz gilt der Plan unten. Offene Punkte in den Phasen, die dort nicht stehen, braucht Barcelona nicht
 
 ## Plan bis zum Rennen (Stand 22.12.)
-Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: im Simulator geprüft, draußen noch nie.
+Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: im Simulator bis zur Function geprüft, draußen noch nie. Eine Zeile der Uhr hat die Seite noch nie gezeigt.
 
 In dieser Reihenfolge:
 - [ ] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, geplant 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
-- [ ] Trainingslauf im Januar nach den Kriterien in Paket 073 (liegt in PR 4), iPhone gesperrt in der Tasche. Danach Verzögerung und Schwelle für "geschätzt" festlegen und PR 4 mergen
+- [ ] Trainingslauf im Januar nach den Kriterien in Paket 073 (liegt in PR 4), iPhone gesperrt in der Tasche. Danach Verzögerung und Schwelle für "geschätzt" festlegen und PR 4 mergen. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
 - [ ] Ersatz über das iPhone einrichten: Function `phone` deployen, Overland einstellen (Phase 2b)
+- [ ] Offene Fehler unten beheben
+- [ ] Vor dem Teilen des Links: Limit pro IP für Gäste prüfen, Seite auf dem iPhone ansehen und Bildrate messen, einen Split eintragen und wieder löschen (Dima)
 - [ ] Datenschutz und Impressum klären, bevor der Link breit geteilt wird (Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
-- [ ] Generalprobe mit Live-Daten Anfang März 2027. Vorher und nachher Start und Ziel zurücksetzen: Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
-- [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für Barcelona ankommen
+- [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` und `phone` neu deployen, sonst fehlen dort Live-Punkte
+- [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit Uhr und Overland, ausgewertet wie im Januar über Anzeige und Log
+- [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
-- [ ] Statuskachel und Spotzeiten rechnen ohne die Live-Daten der Uhr, die 3D-Ansicht mit ihnen. Im Versuch lagen sie 10 Minuten auseinander (PR 5). In Arbeit seit 22.12.
-- [ ] Nach einem Ladefehler holt `src/lib/live/supabase.ts` die Daten erst beim Neuladen der Seite nach (PR 5)
+- [ ] Statuskachel und Spotzeiten rechnen ohne die Live-Daten der Uhr, die 3D-Ansicht mit ihnen. Im Versuch lagen sie 10 Minuten auseinander. Ohne gedrückten Start zeigt die Kachel eine Schätzung, 3D den Probelauf (PR 5). In Arbeit seit 22.12.
+- [ ] Nach einem Ladefehler kommen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite (`src/lib/live/supabase.ts`). Die Telemetrie lädt von selbst neu (PR 5)
 - [ ] Die Spotliste wird alle 15 s neu gebaut, dabei geht der Tastaturfokus verloren (PR 5)
 
 ## Phase 0: Fundament (erledigt 12.11.)
@@ -45,7 +48,7 @@ Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar üb
     - [x] Turnstile bei Gast-Anmeldung und Login, Secret in Supabase, Site Key lokal und am Worker (Paket 024). Offen: Limit pro IP im Dashboard unter Authentication, Rate Limits prüfen (Dima)
 - [x] Migration: sieben Schema-Lücken aus Checkpoint A plus diese drei Entscheidungen, jede mit RLS-Test, beim LiveTrack-Link inklusive der Fälle fremder Host, Subdomain-Trick, `http`, Port und Zugangsdaten in der URL (`docs/decisions/2026-11-12-architektur.md`)
 - [x] Datenschicht `src/lib/live/supabase.ts`: races/spots/messages/checkpoints laden und per Realtime abonnieren
-  - [x] `subscribeRace` mit Tests gegen einen nachgebauten Client (Paket 018), gegen das echte Projekt geladen und abonniert. Realtime-Ereignis echt empfangen am 02.12. (Phase 2b)
+  - [x] `subscribeRace` mit Tests gegen einen nachgebauten Client (Paket 018), gegen das echte Projekt geladen und abonniert. Für `telemetry` kam am 02.12. ein Ereignis echt an (Phase 2b). Offen: dasselbe für Spots oder Pinnwand, zwei Fenster auf und eine Nachricht schreiben (Dima)
 - [x] Gast-Onboarding: anonym anmelden, Anzeigenamen setzen (ersetzt die Artifact-Profile) (Paket 024)
 - [x] Schwebende Navigation mit Abschnittsmarkierung, Vollbildmenü mobil (Paket 033)
 - [x] Hero mit Phase (vor dem Start, live, im Ziel) und phasenabhängiger Hauptaktion (Paket 029)
@@ -57,7 +60,7 @@ Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar üb
   - [x] Tabelle mit offiziell, geschätzt, Plan und Prognose (Paket 028). Eingabe siehe nächster Punkt
   - [x] Eingabe und Liste mit Löschen für Admin und Crew (Paket 032). Offen: einmal echt eintragen und wieder löschen (Dima)
 - [ ] Einstellungen (nur Dima): Start, Ziel, Zielzeit, Startnummer, Start/Ziel zurücksetzen. LiveTrack-Link nur setzen über `set_livetrack_link` (nur `https://livetrack.garmin.com`, Liste erlaubter Hosts in der Funktion), angezeigt wird über `livetrack_link_status` nur "hinterlegt ja/nein" mit Zeitpunkt, nie der Link (`docs/decisions/2026-11-12-architektur.md`)
-  - [x] Oberfläche mit Magic Link über den Footer (Paket 032). Redirect-URLs gesetzt, echter Login auf der Vorschau geht (Dima, 22.12.). Offen: Startnummer eintragen, sobald sie da ist, und dabei das Speichern prüfen. Der LiveTrack-Link wird nicht mehr gebraucht (Phase 2b)
+  - [x] Oberfläche mit Magic Link über den Footer (Paket 032). Redirect-URLs gesetzt, echter Login auf der Vorschau geht (Dima, 22.12.). Offen: Startnummer eintragen, sobald sie da ist, und dabei das Speichern prüfen. Der LiveTrack-Link wird nicht mehr gebraucht (Phase 2b), das Feld steht noch in den Einstellungen
 - [x] Simulation mit Geschwindigkeitsstufen: ersetzt durch das Replay mit 1×, 10× und 60× auf der Rennseite (Paket 017)
 - [x] FAQ, Abschluss, Footer mit Quellen (Paket 033)
 - [x] Fehlertexte aus dem Legacy übernehmen (Rate Limit, keine Rechte, offline)
@@ -122,7 +125,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [ ] Overland als Ersatz scharf schalten: Secret `PHONE_TOKEN`, Function `phone` deployen, App einrichten (`docs/decisions/2026-12-02-handy-quelle.md`)
   - [x] Puls und Splits bleiben über einen Quellenwechsel erhalten, auch nach dem Ziel: Die Statistik nimmt alle Quellen des Rennens, die Ansicht folgt weiter einer (Paket 074)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
-- Generalprobe: siehe Plan oben, Anfang März 2027
+- Generalprobe: siehe Plan oben
 
 ## Phase 3: Neues Rennen in 10 Minuten
 - [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Barcelona: 15 Stellen aus dem offiziellen Plan 2026 (Paket 061), Abgleich mit dem Racebook 2027 offen. Sichtbar als Tropfen auf der 2D-Karte und als Tische in 3D (Paket 064)
@@ -131,7 +134,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Folgemodus unter 120.000: zwei Kachelstufen, im Folgemodus bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen (Paket 036). 60 Bilder pro Sekunde siehe Schritt 15
 - [x] Strecke am Meer (km 27 bis 30, gemessen gegen OSM-Küstenlinie, Grenze 300 m) hervorheben (Sagrada Família siehe Schritt 14). Gemessen km 26,93 bis 30,10, dazu 23,38 bis 24,75 und 38,57 bis 39,12, im FAQ genannt (Paket 035, `docs/decisions/2026-11-25-meer-abschnitt.md`). Band als Säume in `--sea` in 3D und 2D (Paket 053)
 
-- [ ] Fester Ablauf für ein neues Rennen mit Prüfung vor dem Schreiben und Bericht am Ende (Paket 078, geplant)
+- [ ] Fester Ablauf für ein neues Rennen mit Prüfung vor dem Schreiben und Bericht am Ende (Paket 078, geplant). Für Barcelona nicht nötig
 
 ## Phase 4: Live gehen
 - [x] Neues Design: ruhiger, Vorbild apple.com, eigenes Blau, 3D-Ansicht randlos (PR 5, gemergt 22.12., `docs/decisions/2026-12-22-apple-look.md`). Offen: auf einem echten iPhone ansehen
