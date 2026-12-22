@@ -448,6 +448,13 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   el("hud").hidden = false;
   el("panel").hidden = false;
   el("note").textContent = race.note;
+  // The view fills the width of the race page, so a plain mouse wheel over it scrolls the page, like one finger on the
+  // phone. Zoom has its buttons, two fingers, and the wheel with Ctrl or Cmd (a pinch on the trackpad sends Ctrl).
+  if (stage.classList.contains("scrollable")) {
+    stage.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+    }, { capture: true, passive: true });
+  }
   el("grip").addEventListener("click", () => {
     const open = el("panel").classList.toggle("open");
     el("grip").setAttribute("aria-expanded", String(open));

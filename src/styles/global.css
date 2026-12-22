@@ -53,6 +53,6 @@
 @media (prefers-reduced-motion:reduce){.live-sec .pill.live .dot{animation:none}}
 @media (max-width:640px){.live-sec{padding-block:var(--s700)}.live-sec .card{padding:var(--s300)}.live-sec .section-head{margin-bottom:var(--s300)}}
 /* Windows contrast themes drop background colours, so shapes made of them need a system colour. */
-@media (forced-colors:active){.menu-toggle i,.bar .fill,.track .fill,.pill .dot{background:CanvasText!important}}
+@media (forced-colors:active){.menu-toggle i,.bar .fill,.track .fill,.grip span,.split-bar,.live-dot,.dot{background:CanvasText!important}.seg [aria-pressed="true"]{background:Highlight!important;color:HighlightText!important}.sw{forced-color-adjust:none}}
 /* Heading on the left, content on the right: pinboard, splits, FAQ, settings. */
 @media (min-width:1001px){.live-sec.aside{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);column-gap:var(--s700);align-items:start}.live-sec.aside .section-head{margin-bottom:0}}

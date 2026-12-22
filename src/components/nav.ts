@@ -11,7 +11,7 @@ export function startNav(): void {
     toggle!.setAttribute("aria-expanded", String(open));
     toggle!.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
     // The page behind the open menu takes no focus.
-    document.querySelectorAll("main, footer").forEach((n) => n.toggleAttribute("inert", open));
+    document.querySelectorAll(".skip, main, footer").forEach((n) => n.toggleAttribute("inert", open));
     if (open) {
       menu!.hidden = false;
       // Two frames, so the panel is in the layout before it fades in.
@@ -31,6 +31,7 @@ export function startNav(): void {
   menu.addEventListener("click", (e) => {
     if ((e.target as HTMLElement).closest("a")) setMenu(false);
   });
+  document.querySelector(".nav .brand")?.addEventListener("click", () => isOpen() && setMenu(false));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isOpen()) {
       setMenu(false);

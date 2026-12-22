@@ -39,6 +39,7 @@ Dima (22.12.) wollte vor dem Übernehmen alles noch einmal geprüft haben. Vier 
 - Countdown brach auf dem Handy um, die Kachel sprang. Die Einheit steht dort jetzt immer in einer eigenen Zeile
 - Schon vorher da, aber wichtig für den Renntag: Im echten Rennen verschwanden Folgen, Übersicht und Zentrieren, und im Panel stand weiter "Probelauf". Jetzt gehen nur Uhr und Hinweis weg (`e2e/hud.e2e.ts` hält das fest)
 - Ein Ladefehler sah aus wie eine leere Pinnwand oder Spotliste. Beide sagen jetzt, dass sie nicht erreichbar sind
+- Zweite Runde (Fable als Berater, Opus 5.6 auf die Änderungen): Das Mausrad blieb in der 3D-Ansicht hängen und zoomte, seit die Ansicht randlos ist, kam man kaum daran vorbei. Auf der Rennseite scrollt es jetzt die Seite, Zoom geht über die Knöpfe, zwei Finger und Strg oder Cmd mit dem Rad (`e2e/race-page.e2e.ts`). Im Querformat war der Läufer verdeckt
 - Skip-Link, Fokus hinter dem offenen Menü, weiches Scrollen trotz reduzierter Bewegung, Kontrastmodus von Windows
 
 ## Was gleich bleibt

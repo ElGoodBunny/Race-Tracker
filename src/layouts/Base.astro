@@ -54,12 +54,13 @@ const imageUrl = site && image && new URL(image, site).href;
     <footer class="wrap foot body-6 muted">
       {source && <span>Strecke: {source}. </span>}
       <span>Kartendaten © OpenStreetMap-Mitwirkende, ODbL.</span>
-      <slot name="foot" />
+      <div class="foot-links"><slot name="foot" /></div>
     </footer>
   </body>
 </html>
 
 <style is:global>
   .foot { padding-block: var(--s900) var(--s400); }
-  .foot a { display: inline-block; padding-block: var(--s100); }
+  .foot-links { display: flex; gap: var(--s300); }
+  .foot-links a { padding-block: var(--s100); }
 </style>

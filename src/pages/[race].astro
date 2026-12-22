@@ -113,8 +113,8 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 
   <Settings slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} bib={race.bib} block={race.block} />
 
-  <a slot="foot" class="signin" href="#einstellungen">Anmelden</a>
-  <a slot="foot" class="signin" href="#hero">Nach oben</a>
+  <a slot="foot" href="#einstellungen">Anmelden</a>
+  <a slot="foot" href="#hero">Nach oben</a>
 </Base>
 
 <script>
@@ -148,7 +148,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 </script>
 
 <style>
-  .hero { padding-block: calc(var(--s900) + var(--s600)) var(--s700); display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .hero { padding-block: calc(var(--s800) + var(--s300)) var(--s600); display: flex; flex-direction: column; align-items: center; text-align: center; }
   .hero .pill { font-size: 16px; line-height: 24px; }
   .hero h1 { max-width: 880px; margin-top: var(--s100); }
   .sub { text-wrap: balance; margin-top: var(--s200); color: var(--muted); font-weight: 400; max-width: 680px; }
@@ -156,11 +156,10 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   .more-link { display: inline-flex; align-items: center; gap: var(--s50); padding-block: var(--s75); text-decoration: none; }
   .more-link:hover { text-decoration: underline; }
   .proof { color: var(--muted); margin-top: var(--s200); }
-  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s300) var(--s700); margin: var(--s700) 0 0; }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s300) var(--s700); margin: var(--s600) 0 0; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
   .facts [hidden] { display: none; }
-  .signin { margin-left: var(--s75); }
   #live > .live { display: flex; flex-direction: column; gap: var(--s300); }
   /* The 3D view is the product picture: edge to edge, its cards stay in line with the page column (1220px with 24px inside). */
   #live > .live > :global(.stage) { --edge: max(var(--s300), calc(50% - 586px)); aspect-ratio: auto; height: clamp(560px, 80svh, 880px); border-radius: 0; }
@@ -179,8 +178,8 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
     #live > .live, #live > .map-wrap { order: 2; }
   }
   @media (max-width: 640px) {
-    .hero { padding-block: calc(var(--s800) + var(--s300)) var(--s600); }
-    .facts { margin-top: var(--s600); gap: var(--s200) var(--s500); }
+    .facts { gap: var(--s200) var(--s500); }
+    .facts:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, auto); }
     .facts dd { font-size: 24px; line-height: 32px; }
     #live { gap: var(--s300); padding-bottom: var(--s700); }
     #live > .live > :global(.stage) { --edge: var(--s200); aspect-ratio: 9 / 16; height: auto; max-height: 720px; }
