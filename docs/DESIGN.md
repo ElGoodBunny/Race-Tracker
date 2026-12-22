@@ -1,13 +1,13 @@
 # Designsystem
 
-Übernommen aus dem Artifact (Stand 03.11.2026). Grundlage ist der Skill landing-page-design (github.com/elayadesign/ai-design-skills, MIT), Teil A (Struktur) und Teil B (Regeln). Die Tokens stehen 1:1 in `src/styles/tokens.css`.
+Übernommen aus dem Artifact (Stand 03.11.2026). Grundlage ist der Skill landing-page-design (github.com/elayadesign/ai-design-skills, MIT), Teil A (Struktur) und Teil B (Regeln). Die Tokens stehen in `src/styles/tokens.css`. Seit dem 22.12.2026 gilt der ruhige Look nach dem Vorbild von apple.com: Weiß und Hellgrau, eine Aktionsfarbe, große Schrift, Flächen statt Rahmen. Begründung: `docs/decisions/2026-12-22-apple-look.md`.
 
 Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues Design muss sichtbar neu sein.
 
 ## Seitenaufbau einer Rennseite
-1. Schwebende Navigation mit Abschnittsmarkierung, Vollbildmenü auf dem Handy
-2. Hero: Status, H1, ein Satz, eine Hauptaktion, Hinweis zur Schätzung
-3. Live-Bereich: Karte links, Statuskarte rechts, mobil Status zuerst
+1. Schmale Navigationsleiste über die volle Breite mit Abschnittsmarkierung, Vollbildmenü auf dem Handy
+2. Hero, zentriert: Status, H1, ein Satz, eine Hauptaktion, Hinweis zur Schätzung, Eckdaten
+3. Live-Bereich: 3D-Ansicht über die volle Breite, darunter zwei Statuskacheln, mobil Status zuerst
 4. Tagline mit Wort-für-Wort-Einfärbung
 5. "So findest du mich unterwegs": 3 Schritte, Simulation, Spot, Cheering Spots
 6. Pinnwand
@@ -20,14 +20,16 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen" (#live), im Ziel "Zeiten ansehen" (#ergebnis).
 
 ## Regeln
-- Schrift: Geist, Geist Mono nur für Zahlen und Kartenbeschriftung, max. Gewicht 600, keine Kursive
+- Schrift: San Francisco auf Apple-Geräten (`-apple-system`), überall sonst Geist. Zahlen in derselben Schrift mit gleich breiten Ziffern (`.mono`), Geist Mono nur noch auf der Startnummer in 3D. Max. Gewicht 600, keine Kursive
 - Größen nur aus der Tailwind-Skala, jede Textart als benannter Stil (`heading-1` bis `caption-5`)
 - Abstände nur 2/4/8/12/16/24/32/40/48/64/80/96 px (`--s25` bis `--s900`), Radien nur Tailwind-Werte (Karten 24, Buttons rund)
-- Dunkelmodus: Flächen nur #000000, #181818, #1F1F1F, #272727, #313131, #131209
+- Dunkelmodus: Flächen nur #000000, #101012, #1D1D1F, #2C2C2E, #424245, #636366
+- Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen
+- Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
 - Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
-- Akzente: Blau für die Route, Orange als Signal. Hauptbutton in Textfarbe
+- Akzente: Blau `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
-- Hintergründe flach, Verlauf nur im H1-Text
+- Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
 - Icons: Phosphor als Inline-SVG
 - Texte ohne Bindestriche als Satzzeichen, Systemmeldungen ohne Ausrufezeichen, Formularfehler direkt am Feld
@@ -79,7 +81,7 @@ Ausgewählt aus dem Skill apple-design (github.com/dickwu/apple-design-skill), S
 ### Diagramme (Zwischenzeiten, Pace, Puls, Höhe)
 - Bekannte Formen: Linie für Verlauf über die Strecke, Balken für Abschnitte. Keine neuen Diagrammtypen
 - Jedes Diagramm hat einen Titel, der sagt, was man sieht, und einen Satz mit der Kernaussage in echten Zahlen
-- Alle Diagramme gleich aufgebaut: gleiche Achse für km, gleiche Farben, gleiche Schrift (Zahlen in Geist Mono)
+- Alle Diagramme gleich aufgebaut: gleiche Achse für km, gleiche Farben, gleiche Schrift (Zahlen mit gleich breiten Ziffern)
 - Balken starten bei null. Achsen mit runden Schritten (0, 5, 10 km), wenige Gitterlinien
 - Wichtiges ist ohne Hover oder Antippen sichtbar. Antippen zeigt nur Details
 - Barrierefrei: Text oder Tabelle mit denselben Werten als Alternative. Beschreibungen mit echten Werten statt "schnell" oder "fast", Datum und Einheiten ausgeschrieben

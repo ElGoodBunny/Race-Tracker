@@ -63,13 +63,13 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
 
 <style>
   /* Fixed 1200 x 630 at any viewport. Sizes from the Tailwind scale, larger than on the page because chats show the image small. */
-  .og { width: 1200px; height: 630px; background: var(--bg); display: flex; align-items: center; gap: var(--s600); padding: var(--s600); }
+  .og { font-family: "Geist Variable", sans-serif; width: 1200px; height: 630px; background: var(--bg); display: flex; align-items: center; gap: var(--s600); padding: var(--s600); }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s300); }
   .name { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--muted); }
-  .head { font-size: 72px; line-height: 72px; font-weight: 600; letter-spacing: -0.03em; background: linear-gradient(90deg, var(--head-from), var(--head-to)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-block-end: var(--s75); margin-block-end: calc(-1 * var(--s75)); }
+  .head { font-size: 72px; line-height: 72px; font-weight: 600; letter-spacing: -0.03em; }
   .sub { font-size: 30px; line-height: 36px; font-weight: 500; color: var(--muted); }
   .facts { display: flex; flex-wrap: wrap; gap: var(--s300) var(--s400); margin-block-start: var(--s300); }
   .facts dt { font-size: 18px; line-height: 28px; font-weight: 500; color: var(--muted); }
   .facts dd { font-size: 30px; line-height: 36px; font-weight: 600; }
-  .map { flex: none; border-radius: 24px; border: 1px solid var(--line); background: var(--land); }
+  .map { flex: none; border-radius: 24px; background: var(--land); }
 </style>
