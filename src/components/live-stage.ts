@@ -442,6 +442,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   };
   document.fonts.load(BIB_FONT).then(showBib, showBib);
   // Dev server only, for checking taps and picking from the browser console (docs/tasks/034-claude-karte.md).
+  // Fixed keys, no user input.
+  // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
   if (import.meta.env.DEV) Object.assign(stage, { debug: { view: () => view, track } });
   el("hud").hidden = false;
   el("panel").hidden = false;
@@ -550,6 +552,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const opening = window.setTimeout(() => view.setMode("follow"), opened ? 0 : 1500);
 
   // Hooks for measurement and screenshots, like /dev/view3d.
+  // Fixed keys, no user input.
+  // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
   Object.assign(window, {
     __live: {
       get view() {
