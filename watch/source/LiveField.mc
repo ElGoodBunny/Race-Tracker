@@ -122,7 +122,7 @@ class LiveField extends WatchUi.SimpleDataField {
     // Everything else (no Bluetooth, timeout, 408, 429, 5xx): put it back in front and try again later.
     // context is the number of the request. An answer to an older one (after the watchdog gave up on it) is ignored:
     // its points are back in the buffer already, a resend is dropped by the server as a duplicate.
-    function onResponse(code, data, context) {
+    function onResponse(code as Lang.Number, data as Communications.ContentType or Null, context as Lang.Object) as Void {
         if (context != _tries) {
             return;
         }
