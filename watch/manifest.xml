@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Data field "Race Live" (docs/tasks/073-claude-connectiq-datenfeld.md). Sends position, heart rate and cadence to
+     supabase/functions/connectiq while the activity timer runs. API 5.0.0 is the first level that lets a data field
+     call makeWebRequest in the foreground. Positioning: without it Activity.Info.currentLocation is always
+     null. Background: the permission table of the manifest docs still asks for it with Communications in data
+     fields, the Communications page says foreground is allowed from 5.0.0. Declared to be safe, no background service. -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="25c9bc97-9533-4682-a073-f7088c9f0c19" type="datafield" name="@Strings.AppName" entry="LiveApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
+        <iq:products>
+            <iq:product id="fr970"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Communications"/>
+            <iq:uses-permission id="Positioning"/>
+            <iq:uses-permission id="Background"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>deu</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

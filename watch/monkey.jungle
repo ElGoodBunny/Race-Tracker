@@ -1,0 +1,3 @@
+project.manifest = manifest.xml
+# secrets/Config.mc holds URL and token and is not in git. Template: secrets/Config.mc.example
+base.sourcePath = source;secrets

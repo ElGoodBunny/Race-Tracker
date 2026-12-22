@@ -1,0 +1,77 @@
+# 073 Connect-IQ-Datenfeld, Uhr als Quelle mit Puls
+Besitzer: claude
+Status: blockiert
+Branch: claude/073-connectiq-datenfeld (von `claude/072-handy-quelle`, nutzt dessen Filter in `supabase/functions/_shared/phone.ts`)
+Roadmap: Phase 2b, Uhr als Quelle
+
+## Worum es geht
+LiveTrack lässt sich von außen nicht abrufen (`docs/decisions/2026-12-03-livetrack-messung.md`). Puls soll aber live auf die Seite. Ein Datenfeld auf Dimas Forerunner 970 schickt Position, Puls, Kadenz und Höhe über die Connect-App auf dem iPhone an eine eigene Edge Function, die nach `telemetry` schreibt (`source = 'connectiq'`). Die Rangfolge im Client kennt `connectiq` schon (Paket 072).
+
+## Auftrag
+1. **Parser** `supabase/functions/_shared/connectiq.ts`: Body `{ "points": [{ "t", "lat", "lng", "q", "hr", "cad", "alt" }] }`, `t` in Unix-Sekunden. Kaputte Punkte einzeln verwerfen. Puls, Kadenz und Höhe außerhalb der Tabellenprüfungen werden `null`. GPS-Qualität ab 3 ("usable") gilt als genau, schlechtere fallen wie ungenaue Handy-Punkte raus.
+2. **Edge Function** `supabase/functions/connectiq/index.ts` wie `phone/`: Secret `CONNECTIQ_TOKEN` (eigenes, nicht `PHONE_TOKEN`), Bearer, Vergleich in konstanter Zeit, `?race=<slug>`, `keepPublic` und `thin` aus `phone.ts`, Upsert mit `ignoreDuplicates`. Antwort JSON `{ "result": "ok", "in": n, "stored": m }`. Log nur Zahlen: Punkte, Alter des neuesten Punkts, wie viele mit Puls und guter Position, gespeichert. Nie Koordinaten oder Token loggen.
+3. **Datenfeld** in `watch/`: nur bei laufendem Timer alle 5 s ein Punkt, höchstens alle 15 s eine Anfrage, nie zwei gleichzeitig. Fehlgeschlagene Punkte zurück in den Puffer, Puffer höchstens 90 Punkte, je Anfrage höchstens 30. 400, 401, 404 und 413 verwerfen den Batch, alles andere (auch 408, 429, 5xx, kein Bluetooth) wird später nochmal geschickt. Wirft der Aufruf oder kommt nach 90 s keine Antwort, gehen die Punkte zurück in den Puffer, späte Antworten werden über `:context` erkannt und ignoriert. Berechtigungen `Communications`, `Positioning` (sonst ist die Position immer leer) und `Background` (laut Berechtigungstabelle der Doku für `Communications` in Datenfeldern, widerspricht der Seite zu `Communications`). Anzeige `<ok>/<Versuche>` oder `E<Code> <wartend>`. URL und Token in `watch/secrets/Config.mc`, nicht in git.
+
+## Erlaubte Dateien
+`docs/tasks/073-claude-connectiq-datenfeld.md` (neu), `supabase/functions/_shared/connectiq.ts` (neu), `supabase/functions/connectiq/index.ts` (neu), `tests/connectiq-ingest.test.ts` (neu), alles unter `watch/` (neu, ohne `watch/secrets/Config.mc` und `watch/bin/`), `.gitignore`, `docs/decisions/2026-12-03-livetrack-messung.md` (neu), `docs/ROADMAP.md` (Phase 2b), `AGENTS.md` (Paketliste)
+
+## Was nur Dima kann
+1. Connect IQ SDK Manager von developer.garmin.com installieren, mit Garmin-Konto anmelden, Lizenz annehmen, aktuelles SDK und das Gerät "Forerunner 970" laden.
+2. Entwicklerschlüssel erzeugen, außerhalb des Repos ablegen (zum Beispiel `~/.garmin/developer_key.der`).
+3. Token erzeugen und als Secret setzen, in deinem eigenen Terminal: `openssl rand -hex 32`, dann `supabase secrets set CONNECTIQ_TOKEN=<token>`. Denselben Token in `watch/secrets/Config.mc` eintragen.
+4. Prüfen, wie die Uhr am Mac erscheint. Neuere Forerunner zeigen sich womöglich nicht im Finder (MTP statt USB-Laufwerk). Dann braucht es zum Kopieren ein Werkzeug wie OpenMTP oder Garmin Express.
+5. Entscheiden, ob Overland als Ersatz für die Position bleibt.
+
+## Testlauf (spätestens Do 10.12.)
+Ein normaler Trainingslauf mit dem Datenfeld im Laufprofil, iPhone gesperrt in der Tasche, Connect-App nicht beendet. `?race=barcelona-2027` bleibt: Abseits der Strecke speichert die Function absichtlich nichts, die Zahlen im Log zeigen trotzdem, ob der Weg trägt. Keine Trainingsstrecke als Testrennen anlegen, `telemetry` ist öffentlich.
+
+**Bestanden, wenn**
+- Anfragen kommen an, Median des Abstands zwischen zwei Anfragen im Log höchstens 30 s
+- höchstens 10 % der Versuche fehlgeschlagen (Anzeige `<ok>/<Versuche>` am Ende, Foto davon)
+- Alter des neuesten Punkts bei Ankunft im Median höchstens 30 s
+- in mindestens 90 % der Anfragen haben alle Punkte Puls (`hr` im Log gleich `in`)
+- mindestens 10 Minuten am Stück mit gesperrtem iPhone ohne Fehler
+- Akku Uhr und iPhone vor und nach dem Lauf notiert, Verbrauch nicht spürbar höher als bei einem Lauf mit LiveTrack allein
+- Kadenz laut Log gegen Garmin Connect verglichen: Schritte pro Minute oder halber Wert
+
+## Prüfpunkt
+- `npm test`, `npm run check` grün
+- Function per `deno check` geprüft, sobald Deno da ist. **Nicht deployen** vor dem Review, dann per Connector
+- Datenfeld mit `monkeyc` für `fr970` gebaut und im Simulator gegen die lokale oder deployte Function gesendet
+- `git grep` findet keinen Token und keine Koordinaten außer den Testdaten
+
+## Nicht Teil des Pakets
+Anzeige des Pulses auf der Seite (liest `hr` schon, Paket 048), Änderungen an `phone.ts`, Migrationen, Veröffentlichung im Connect IQ Store, LiveTrack-Poller.
+
+## Rückfragen
+- Dima, bis spätestens Mo 07.12.: Punkte 1 bis 4 aus "Was nur Dima kann". Ohne SDK lässt sich das Datenfeld nicht bauen.
+- Dima: OK zum Deploy der Function `connectiq` ins Projekt `race-tracker`? Sie baut auf Paket 072 auf, das noch im Review ist.
+- Dima: Bleibt Overland als Ersatz (Punkt 5)?
+- Paket 037 (Gemini) ist durch die Messung vom 03.12. erledigt und kann geschlossen werden.
+
+## Ergebnis
+Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
+
+**Erledigt**
+- Parser `supabase/functions/_shared/connectiq.ts` mit 9 Tests in `tests/connectiq-ingest.test.ts`, `npm test` (655) und `npm run check` grün.
+- Function `supabase/functions/connectiq/index.ts`, loggt nur Zahlen, dazu die Zähler der Uhr (`watch <ok>/<Versuche>`).
+- Datenfeld in `watch/` nach der Doku von `Communications` (Fehlercodes, `:headers`, JSON-Antwort) und `Activity.Info`.
+- `barcelona-2027` existiert in `races`. Das Rennfenster des Replay-Tests vom 02.12. ist geschlossen, beim Testlauf wird also nichts gespeichert, nur geloggt.
+
+**Review 03.12. (code-reviewer)**
+- Kritisch behoben: Berechtigung `Positioning` fehlte, das Feld hätte nie eine Position gesendet. Schreibweise in der Doku "Manifest and Permissions" nachgesehen.
+- Behoben: Absturz von `makeWebRequest` oder ausbleibende Antwort blockierte das Senden für den Rest des Laufs. 408 und 429 werden jetzt nochmal geschickt.
+- Tests ergänzt: ohne GPS-Qualität, Zeit nicht positiv, Höhe, Runden, Zahlen als Text, genau `MAX_BATCH`.
+- Offen: `connectiq/index.ts` importiert `../phone/routes.ts`. Beim Deploy per Connector muss die Datei mitgeschickt werden. Für die Function selbst gibt es keine Tests, nur für das Modul.
+
+**Nicht geprüft**
+- Datenfeld nie kompiliert (kein SDK), nie im Simulator gelaufen.
+- Function ohne `deno check` (kein Deno), nicht deployt.
+- Ob die Uhr am Mac als Laufwerk erscheint.
+
+**Vor dem Testlauf**
+1. Im Simulator gegen die deployte Function senden.
+2. Zwei Minuten draußen mit GPS-Empfang testen. Drinnen gibt es keine Position, das Feld bleibt dann auf "bereit".
+3. Logs der Function am Abend nach dem Lauf sichern, sie werden nicht lange aufbewahrt.
+
+## Review
