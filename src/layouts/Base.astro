@@ -14,8 +14,10 @@ interface Props {
   image?: string;
   /** Title for link previews (WhatsApp etc.) when it should differ from <title>. */
   ogTitle?: string;
+  /** Path of the web manifest: the page can go on the home screen, push messages on the iPhone need that. */
+  manifest?: string;
 }
-const { title, description, noindex = true, source, image, ogTitle } = Astro.props;
+const { title, description, noindex = true, source, image, ogTitle, manifest } = Astro.props;
 // astro.config.mjs still has a placeholder site. Absolute URLs only once the real domain is set.
 const site = Astro.site && Astro.site.hostname !== "example.com" ? Astro.site : undefined;
 const pageUrl = site && new URL(Astro.url.pathname, site).href;
@@ -44,6 +46,8 @@ const imageUrl = site && image && new URL(image, site).href;
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    {manifest && <link rel="manifest" href={manifest} />}
   </head>
   <body>
     <a class="skip" href="#main">Zum Inhalt</a>

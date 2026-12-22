@@ -1,9 +1,8 @@
 // Browser side of Splits.astro (docs/tasks/028-claude-zwischenzeiten.md). Same connection as the rest of the page.
-import { watchRace } from "../lib/live/page";
 import { splitRows, type SplitPoint } from "../lib/live/splits";
-import { raceEstimate, type RacePlan } from "../lib/live/spots";
-import { emptyState, type LiveState } from "../lib/live/supabase";
+import type { RacePlan } from "../lib/live/spots";
 import { loadSupabase } from "../lib/supabase";
+import { followRace } from "./live-estimate";
 
 /** The legacy table refreshed every 15 s. */
 const REFRESH_MS = 15_000;
@@ -14,7 +13,7 @@ export function startSplits(root: HTMLElement): void {
   const plan = JSON.parse(root.dataset.plan!) as RacePlan;
   const points = JSON.parse(root.dataset.points!) as SplitPoint[];
   const body = root.querySelector<HTMLElement>("#split-body")!;
-  let state: LiveState = emptyState();
+  const live = followRace(slug, plan);
 
   const cell = (value: string, cls = "") => {
     const td = document.createElement("td");
@@ -24,7 +23,7 @@ export function startSplits(root: HTMLElement): void {
   };
 
   function render() {
-    const est = raceEstimate(state.race, state.checkpoints, plan, Date.now());
+    const est = live.at(Date.now());
     body.replaceChildren(
       ...splitRows(est, points, tz).map((r) => {
         const tr = document.createElement("tr");
@@ -44,10 +43,7 @@ export function startSplits(root: HTMLElement): void {
   render();
   void loadSupabase().then((client) => {
     if (!client) return;
-    watchRace(client, slug, (s) => {
-      state = s;
-      render();
-    });
+    live.watch(client, render);
   });
   window.setInterval(render, REFRESH_MS);
 }

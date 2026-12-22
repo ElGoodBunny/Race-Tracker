@@ -11,10 +11,11 @@ import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
 import { createLabels, type Labels } from "../lib/view3d/labels";
-import { watchRace } from "../lib/live/page";
+import { watchRace, watchRows } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { loadSupabase } from "../lib/supabase";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
+import { forecastPace } from "../lib/live/live-estimate";
 import { raceInputs } from "../lib/live/spots";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
@@ -82,7 +83,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let telemetry: TelemetryRow[] = [];
   /** Race time of the newest known point, for the real age of the data in the HUD. */
   let newestT: number | null = null;
-  /** The telemetry has been loaded at least once (watchTelemetry or the hook). */
+  /** The telemetry has been loaded at least once (watchRows or the hook). */
   let rowsLoaded = false;
   /** Live with loaded telemetry and no point in it: the estimate was on screen (058). */
   let shownEmpty = false;
@@ -96,6 +97,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
   /** Points of the live telemetry for the statistics: all sources of the race, not only the one the view follows (074). */
   let livePts: ReturnType<typeof statsPoints> = [];
+  /** The points the view follows, for the forecast: the same pace as status card and spots. */
+  let followPts: ReturnType<typeof rowsToPoints> = [];
+  const livePace = (s: Sample) => forecastPace(followPts, s.t, s.km, (card?.state.targetSec || race.targetSec) / total);
   /** Clock and "Probelauf" belong to the recording. The camera buttons stay, live the view needs a way back too. */
   const showReplay = (on: boolean) => stage.parentElement!.querySelectorAll<HTMLElement>("[data-replay]").forEach((n) => (n.hidden = !on));
   /**
@@ -111,6 +115,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   function applyTelemetry() {
     if (!live) return;
     const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
+    followPts = pts;
     livePts = statsPoints(telemetry, live.startMs, race.course as CourseData);
     const first = newestT == null && pts.length > 0;
     newestT = pts.length ? pts[pts.length - 1].t : null;
@@ -239,7 +244,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${hr.max}` : "");
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
-    const finish = done ? null : finishForecast(s.t, s.km, total);
+    const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);
     putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : "");
     const measured = s.quality === "measured";
     // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
@@ -268,11 +273,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   }
   /**
    * Spots still ahead, nearest first (docs/tasks/012-claude-als-naechstes-panel.md). "Passed" comes from the tracker.
-   * The arrival uses the average pace so far: the pace of the moment jumps between samples and the minutes would flicker.
+   * The arrival uses the average pace so far, live the forecast of card and spots: the pace of the moment jumps between samples and the minutes would flicker.
    */
   let nextText = "";
   function showNext(s: Sample) {
-    const avg = s.km >= 0.2 ? s.t / s.km : null;
+    const avg = liveOn() ? livePace(s) : s.km >= 0.2 ? s.t / s.km : null;
     const next = upcomingSpots(s.km, avg, spots, tracker.passed).map((u) => ({
       name: u.spot.name,
       when: [`${fmtKm(u.distKm)} km`, u.etaSec != null ? fmtIn(u.etaSec * 1000) : ""].filter(Boolean).join(" · "),
@@ -444,6 +449,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   };
   document.fonts.load(BIB_FONT).then(showBib, showBib);
   // Dev server only, for checking taps and picking from the browser console (docs/tasks/034-claude-karte.md).
+  // Fixed keys, no user input.
+  // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
   if (import.meta.env.DEV) Object.assign(stage, { debug: { view: () => view, track } });
   el("hud").hidden = false;
   el("panel").hidden = false;
@@ -493,8 +500,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       el("next-block").hidden = !spots.length;
       applyRace(s.race, s.checkpoints);
     });
-    // Own channel for the rows of the watch, a row every few seconds (048).
-    watchTelemetry(db, race.slug, (rows) => {
+    // Own channel for the rows of the watch, a row every few seconds (048), shared with the status card and the spots.
+    watchRows(db, race.slug, (rows) => {
       telemetry = rows;
       rowsLoaded = true;
       applyTelemetry();
@@ -559,6 +566,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const opening = window.setTimeout(() => view.setMode("follow"), opened ? 0 : 1500);
 
   // Hooks for measurement and screenshots, like /dev/view3d.
+  // Fixed keys, no user input.
+  // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
   Object.assign(window, {
     __live: {
       get view() {

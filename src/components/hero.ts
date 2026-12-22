@@ -1,9 +1,9 @@
 // Phase and main action of the hero (docs/tasks/029-claude-hero.md), from the same estimate as the status card.
-import { watchRace } from "../lib/live/page";
-import { raceEstimate, type RacePlan } from "../lib/live/spots";
+import type { RacePlan } from "../lib/live/spots";
 import { finalText, heroAction, statusView } from "../lib/live/status";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
+import { followRace } from "./live-estimate";
 import { fmtDur } from "../lib/format";
 
 /** The countdown in the pill changes every second, like the status card. */
@@ -25,10 +25,11 @@ export function startHero(root: HTMLElement): void {
   // Only before a result: with a net time from the content file the hero shows that instead.
   const target = root.querySelector<HTMLElement>("#hero-target");
   let state: LiveState = emptyState();
+  const live = followRace(slug, plan);
 
   function render() {
     const now = Date.now();
-    const est = raceEstimate(state.race, state.checkpoints, plan, now);
+    const est = live.at(now);
     const v = statusView(est, { now, tz, targetSec: state.race?.target_sec || plan.targetSec, distanceKm: state.race?.distance_km || plan.distanceKm, runner: state.race?.runner_name || "Dima" });
     pill.className = `pill caption-4 ${v.tone}`.trim();
     phase.textContent = v.phaseText;
@@ -38,6 +39,7 @@ export function startHero(root: HTMLElement): void {
     const f = finalText(est.phase);
     if (finalTitle) finalTitle.textContent = f.title;
     if (finalSub) finalSub.textContent = f.sub;
+    proof.textContent = est.live ? (est.live.measured ? "Live gemessen, direkt von unterwegs." : "Gerade ohne Live-Daten, geschätzt ab der letzten Messung.") : "Geschätzt aus der Startzeit und euren Sichtungen.";
     // At the finish the time is real, not estimated.
     proof.hidden = est.phase === "done";
     // The bib from the settings (docs/tasks/032-claude-einstellungen.md) wins over the content file.
@@ -51,7 +53,7 @@ export function startHero(root: HTMLElement): void {
   render();
   void loadSupabase().then((client) => {
     if (!client) return;
-    watchRace(client, slug, (s) => {
+    live.watch(client, (s) => {
       state = s;
       render();
     });

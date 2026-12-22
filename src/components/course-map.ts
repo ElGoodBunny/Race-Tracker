@@ -3,10 +3,10 @@
 // Spot names come from guests and go out via textContent.
 import { latLngAt, makeProjection, type CourseData, type LatLng } from "../lib/course";
 import { doneRoute } from "../lib/live/map";
-import { watchRace } from "../lib/live/page";
-import { raceEstimate, type RacePlan } from "../lib/live/spots";
+import type { RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
+import { followRace } from "./live-estimate";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** Like the status card. */
@@ -23,6 +23,7 @@ export function startMap(fig: HTMLElement): void {
   const runner = fig.querySelector<SVGGElement>(".runner")!;
   const spotsG = fig.querySelector<SVGGElement>(".spots")!;
   let state: LiveState = emptyState();
+  const live = followRace(slug, plan);
 
   const svg = fig.querySelector<SVGSVGElement>("svg")!;
   const VBW = 1000;
@@ -41,7 +42,7 @@ export function startMap(fig: HTMLElement): void {
   const d = (pts: LatLng[]) => pts.map((p, i) => `${i ? "L" : "M"}${project(p).map((v) => v.toFixed(1)).join(",")}`).join("");
 
   function render() {
-    const est = raceEstimate(state.race, state.checkpoints, plan, Date.now());
+    const est = live.at(Date.now());
     const km = est.phase === "pre" ? 0 : est.km;
     done.setAttribute("d", d(doneRoute(course, km)));
     const [x, y] = project(latLngAt(course as CourseData, km));
@@ -76,7 +77,7 @@ export function startMap(fig: HTMLElement): void {
   render();
   void loadSupabase().then((client) => {
     if (!client) return;
-    watchRace(client, slug, (s) => {
+    live.watch(client, (s) => {
       state = s;
       render();
     });
