@@ -31,6 +31,7 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien
 - Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, in der 2D-Karte und im Vorschaubild auch für den Startpunkt und den Ring um Spots. Nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
+- Boden der 3D-Karte: Straßen `--street`, Zebrastreifen `--crossing`, Strand `--sand`, Sportplätze `--pitch`. Offenes Meer `--ocean` mit Wellen `--ocean-wave` und Brandung `--surf`. Nur in der 3D-Karte, nie für UI-Flächen. Alle bleiben blasser als die Strecke. Begründung: `docs/decisions/2026-12-22-kartendetails.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
 - Icons: Phosphor als Inline-SVG

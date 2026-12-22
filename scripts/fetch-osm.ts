@@ -5,8 +5,8 @@
 // Data © OpenStreetMap contributors, ODbL. Be nice to the public Overpass servers: one run, not a loop.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dedupeElements, landmarkOsm, osmToScene, overpassTimedOut, packScene, routeBounds, type OverpassElement } from "../src/lib/osm.ts";
-import { OverpassError, loadOsmParts, withRetry } from "./lib/osm-fetch.ts";
+import { dedupeElements, landmarkOsm, osmToScene, packScene, routeBounds } from "../src/lib/osm.ts";
+import { fetchPart, loadOsmParts } from "./lib/osm-fetch.ts";
 
 const [slug, corridorArg] = process.argv.slice(2);
 if (!slug) {
@@ -16,38 +16,6 @@ if (!slug) {
 const corridor = Number(corridorArg ?? 600);
 const race = JSON.parse(readFileSync(`src/content/races/${slug}.json`, "utf8"));
 const bounds = routeBounds(race.course.route, corridor);
-
-const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
-// One request. 502/504 and no answer (network error or 200 s silence) become OverpassError for withRetry.
-async function request(url: string, query: string): Promise<OverpassElement[]> {
-  let res: Response;
-  try {
-    res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), headers: { "User-Agent": "race-tracker (github.com/Infopibe/race-tracker)" }, signal: AbortSignal.timeout(200_000) });
-  } catch (e) {
-    throw new OverpassError(`no answer (${(e as Error).message})`);
-  }
-  if (!res.ok) throw new OverpassError(`HTTP ${res.status}`, res.status);
-  const json = await res.json();
-  if (overpassTimedOut(json)) throw new OverpassError(json.remark, res.status);
-  return json.elements;
-}
-
-// Tries each server in turn, each with retries. Throws if all fail.
-async function fetchPart(label: string, query: string): Promise<OverpassElement[]> {
-  for (const url of ENDPOINTS) {
-    try {
-      console.log(`${label}: ${url} ...`);
-      const elements = await withRetry(() => request(url, query), {
-        onRetry: (err, ms) => console.warn(`  ${err.message}, retry in ${ms / 1000} s`),
-      });
-      console.log(`  ${label}: ${elements.length} elements`);
-      return elements;
-    } catch (e) {
-      console.warn(`  failed: ${(e as Error).message}`);
-    }
-  }
-  throw new Error(`${label}: all servers failed`);
-}
 
 const result = await loadOsmParts(bounds, `.cache/osm/${slug}`, fetchPart);
 const list = (keys: string[]) => (keys.length ? keys.join(", ") : "-");

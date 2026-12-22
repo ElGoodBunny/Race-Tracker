@@ -5,6 +5,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene,
 } from "three";
+import { sceneKey, type Details } from "../details";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
 import {
@@ -19,7 +20,7 @@ export type CityColors = Record<(typeof CITY_TOKENS)[number], string>;
 
 /**
  * Near and far plane and fog for a camera at distance d (m) from its target.
- * At the follow distance of 140 m the fog runs from 900 to 1400 m, further out it grows with the distance,
+ * At 140 m the fog runs from 900 to 1400 m, at the follow distance of 230 m from 1480 to 2300 m. It grows with the distance,
  * so the overview still shows the whole course. Nothing is drawn behind the fog.
  */
 export function depthRange(d: number) {
@@ -36,6 +37,13 @@ function toGeometry(m: MeshData): BufferGeometry {
   g.setAttribute("position", new BufferAttribute(m.positions, 3));
   g.setIndex(new BufferAttribute(m.indices, 1));
   g.computeBoundingSphere();
+  return g;
+}
+
+/** Buildings: like toGeometry, plus a shade per house, so neighbouring white roofs do not melt into one area. */
+function toBuildings(m: MeshData): BufferGeometry {
+  const g = toGeometry(m);
+  g.setAttribute("color", new BufferAttribute(m.shades!, 3, true));
   return g;
 }
 
@@ -57,31 +65,27 @@ export interface City {
   dispose(): void;
 }
 
-export function createCity(data: SceneData): City {
+/** details: close up, some buildings are drawn by their parts instead of one block (docs/decisions/2026-12-22-kartendetails.md). */
+export function createCity(data: SceneData, details?: Details): City {
   const group = new Group();
 
   const ground = flatLayer(new PlaneGeometry(100_000, 100_000).rotateX(-Math.PI / 2), 0);
-  const parks = flatLayer(toGeometry(areaMesh(data.parks.map((ring) => ({ ring })))), 1);
+  const parks = flatLayer(toGeometry(areaMesh([...data.parks, ...(details?.green ?? [])].map((ring) => ({ ring })))), 1);
   const water = flatLayer(toGeometry(areaMesh(data.water)), 2);
   group.add(ground, parks, water);
 
   // One mesh per 400 m tile, so three.js skips tiles outside the view by itself. Close up a 400 m tile is drawn whole
   // as soon as a corner is in view, so the follow mode draws its 200 m cells instead, on the same buffers (Paket 036).
-  const buildingMat = new MeshLambertMaterial({ flatShading: true });
+  const buildingMat = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
   let triangles = 0;
   const tiles = groupTiles(data.buildings);
   const coarse = new Group();
   const fine = new Group();
-  for (const t of tiles) {
-    const { mesh: m, cells } = cellMesh(t.buildings);
-    triangles += m.indices.length / 3;
-    const g = toGeometry(m);
-    const mesh = new Mesh(g, buildingMat);
-    mesh.renderOrder = 3;
-    coarse.add(mesh);
+  const cellsOf = (g: BufferGeometry, m: MeshData, cells: { start: number; count: number }[]) => {
     for (const c of cells) {
       const cg = new BufferGeometry();
       cg.setAttribute("position", g.getAttribute("position"));
+      cg.setAttribute("color", g.getAttribute("color"));
       cg.setIndex(g.getIndex());
       cg.setDrawRange(c.start, c.count);
       const [x, y, z, r] = rangeSphere(m, c.start, c.count);
@@ -90,6 +94,31 @@ export function createCity(data: SceneData): City {
       cm.renderOrder = 3;
       fine.add(cm);
     }
+  };
+  // The parts belong to one scene.json. With another one the indexes would hit the wrong houses, so leave them out.
+  const parts = details && details.scene === sceneKey(data.buildings) ? details : null;
+  const replaced = new Set(parts?.replaced.map((i) => data.buildings[i]));
+  const partTiles = new Map(groupTiles(parts?.blocks ?? []).map((t) => [`${t.ix},${t.iy}`, t.buildings]));
+  for (const t of tiles) {
+    const { mesh: m, cells } = cellMesh(t.buildings);
+    triangles += m.indices.length / 3;
+    const g = toBuildings(m);
+    const mesh = new Mesh(g, buildingMat);
+    mesh.renderOrder = 3;
+    coarse.add(mesh);
+    const key = `${t.ix},${t.iy}`;
+    const extra = partTiles.get(key);
+    partTiles.delete(key);
+    if (!extra && !t.buildings.some((b) => replaced.has(b))) {
+      cellsOf(g, m, cells);
+      continue;
+    }
+    const near = cellMesh([...t.buildings.filter((b) => !replaced.has(b)), ...(extra ?? [])]);
+    cellsOf(toBuildings(near.mesh), near.mesh, near.cells);
+  }
+  for (const blocks of partTiles.values()) {
+    const near = cellMesh(blocks);
+    cellsOf(toBuildings(near.mesh), near.mesh, near.cells);
   }
   fine.visible = false;
   group.add(coarse, fine);

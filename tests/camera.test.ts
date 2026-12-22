@@ -4,7 +4,7 @@ import raceJson from "../src/content/races/hamburg-2026.json";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import {
-  FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
+  FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
   FOV_DEG, ease, figureScale, fitOverview, metresForPixels, mixPose, pinOffset, pinScale, projector, viewFrame, turnToward, type Anchor, type Pose,
 } from "../src/lib/view3d/camera";
 import { pinProfile } from "../src/lib/figures";
@@ -56,7 +56,7 @@ describe("angles", () => {
 });
 
 describe("projector and cameraPosition", () => {
-  const pose: Pose = { x: 100, y: 200, dist: 140, tilt: FOLLOW_TILT, heading: Math.PI / 2 };
+  const pose: Pose = { x: 100, y: 200, dist: 140, tilt: 30 * DEG, heading: Math.PI / 2 };
 
   it("puts the camera behind and above the target", () => {
     const [x, y, up] = cameraPosition(pose);
@@ -151,12 +151,12 @@ describe("runner direction", () => {
 });
 
 describe("createRig, follow mode", () => {
-  it("looks from 140 m and 30° at the point 25 m ahead, from behind the runner", () => {
+  it("looks from 230 m and 36° at the point 25 m ahead, from behind the runner", () => {
     const rig = createRig(overview, { mode: "follow" });
     const pose = rig.step(FRAME, anchorAt(5));
     const p = track.at(5);
-    expect(pose.dist).toBe(140);
-    expect(pose.tilt).toBe(FOLLOW_TILT);
+    expect(pose.dist).toBe(230);
+    expect(pose.tilt).toBeCloseTo(36 * DEG, 9);
     expect(Math.hypot(pose.x - p.x, pose.y - p.y)).toBeCloseTo(LOOK_AHEAD_M, 0);
     const [cx, cy] = cameraPosition(pose);
     // The camera is behind the runner: the runner's direction points away from it.
@@ -179,8 +179,8 @@ describe("createRig, follow mode", () => {
       prev = pose;
     }
     expect(turned).toBeGreaterThan(170 * DEG); // it did turn round
-    // 60° per second on a 121 m arm is 2.1 m per frame, plus the runner's own 8 cm.
-    expect(maxStep).toBeLessThan(2.5);
+    // 60° per second on a 186 m arm is 3.2 m per frame, plus the runner's own 8 cm.
+    expect(maxStep).toBeLessThan(3.6);
     expect(Math.abs(angleDelta(prev.heading, headingOf(track.at(17.15))))).toBeLessThan(2 * DEG);
   });
 
@@ -213,7 +213,7 @@ describe("createRig, flights between the modes", () => {
     }
     expect(biggest).toBeLessThan(0.35);
     expect(rig.moving).toBe(false);
-    expect(prev.dist).toBeCloseTo(140, 6);
+    expect(prev.dist).toBeCloseTo(FOLLOW_DIST_M, 6);
     expect(prev.x).toBeCloseTo(a.x, 6);
   });
 
@@ -254,7 +254,7 @@ describe("createRig, flights between the modes", () => {
     rig.step(FRAME, anchorAt(5));
     rig.setMode("follow");
     expect(rig.moving).toBe(false);
-    expect(rig.step(FRAME, anchorAt(5)).dist).toBe(140);
+    expect(rig.step(FRAME, anchorAt(5)).dist).toBe(FOLLOW_DIST_M);
   });
 
   it("does not catch up after a long gap, it is simply there", () => {
@@ -262,6 +262,37 @@ describe("createRig, flights between the modes", () => {
     rig.step(FRAME, anchorAt(16.9));
     const pose = rig.step(30, anchorAt(17.1)); // the tab was hidden for 30 s
     expect(Math.abs(angleDelta(pose.heading, anchorAt(17.1).heading))).toBeLessThan(1e-9);
+  });
+});
+
+describe("createRig, stretches at the sea", () => {
+  const settle = (rig: ReturnType<typeof createRig>, a: Parameters<typeof rig.step>[1]) => {
+    let p = rig.step(FRAME, a);
+    for (let i = 0; i < 300; i++) p = rig.step(FRAME, a);
+    return p;
+  };
+  const east = { x: 0, y: 0, heading: 0 };
+
+  it("swings 45° to the water beside the course and gets flat", () => {
+    const p = settle(createRig(overview, { mode: "follow" }), { ...east, sea: { bearing: -Math.PI / 2, weight: 1 } });
+    expect(p.heading).toBeCloseTo(-SEA_SWING, 3);
+    expect(p.tilt).toBeCloseTo(SEA_TILT, 6);
+    expect(p.dist).toBe(FOLLOW_DIST_M);
+  });
+
+  it("does not flip sides when the water is straight behind", () => {
+    const swing = (bearing: number) => settle(createRig(overview, { mode: "follow" }), { ...east, sea: { bearing, weight: 1 } }).heading;
+    expect(Math.abs(swing(Math.PI - 0.01) - swing(-Math.PI + 0.01))).toBeLessThan(0.05);
+  });
+
+  it("leaves 2D, the overview and a landmark alone", () => {
+    const sea = { bearing: -Math.PI / 2, weight: 1 };
+    const flat = createRig(overview, { mode: "follow" });
+    flat.setFlat(true);
+    expect(settle(flat, { ...east, sea })).toMatchObject({ tilt: FLAT_TILT, heading: 0 });
+    expect(settle(createRig(overview), { ...east, sea })).toEqual(overview);
+    const look = { x: 100, y: 0, weight: 1 };
+    expect(settle(createRig(overview, { mode: "follow" }), { ...east, look, sea }).heading).toBeCloseTo(0, 6);
   });
 });
 
@@ -274,9 +305,9 @@ describe("createRig, zoom and 2D (step 8)", () => {
     rig.step(FRAME, anchorAt(5));
     rig.zoom(1 / 1.3);
     const poses = run(rig, 1);
-    expect(poses[0].dist).toBeGreaterThan(130);
+    expect(poses[0].dist).toBeGreaterThan(FOLLOW_DIST_M / 1.1);
     for (let i = 1; i < poses.length; i++) expect(poses[i].dist).toBeLessThanOrEqual(poses[i - 1].dist);
-    expect(poses.at(-1)!.dist).toBeCloseTo(140 / 1.3, 0);
+    expect(poses.at(-1)!.dist).toBeCloseTo(FOLLOW_DIST_M / 1.3, 0);
   });
 
   it("keeps zooming within 100 to 400 m", () => {
@@ -290,8 +321,8 @@ describe("createRig, zoom and 2D (step 8)", () => {
   it("zooms at once with reduced motion", () => {
     const rig = createRig(overview, { mode: "follow", cut: true });
     rig.step(FRAME, anchorAt(5));
-    rig.zoom(2);
-    expect(rig.step(FRAME, anchorAt(5)).dist).toBe(280);
+    rig.zoom(1.5);
+    expect(rig.step(FRAME, anchorAt(5)).dist).toBe(FOLLOW_DIST_M * 1.5);
   });
 
   it("2D looks down from above in both modes and flies there without a jump, 3D flies back", () => {

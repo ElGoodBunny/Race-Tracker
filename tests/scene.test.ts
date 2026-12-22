@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { depthRange, ribbonInk } from "../src/lib/view3d/scene";
 
 describe("depthRange", () => {
-  it("puts the fog at 900 to 1400 m at the follow distance of 140 m", () => {
+  it("puts the fog at 900 to 1400 m at a distance of 140 m", () => {
     const r = depthRange(140);
     expect(r.fogNear).toBeCloseTo(900, 6);
     expect(r.fogFar).toBeCloseTo(1400, 6);

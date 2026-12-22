@@ -20,11 +20,11 @@ export interface Pose {
 
 const DEG = Math.PI / 180;
 export const FOV_DEG = 35;
-export const FOLLOW_DIST_M = 140;
+export const FOLLOW_DIST_M = 230;
 /** Closer than this the runner (about 21 m tall in the follow mode) fills the view and the label slips under the HUD. */
 export const FOLLOW_MIN_M = 100;
 export const FOLLOW_MAX_M = 400;
-export const FOLLOW_TILT = 30 * DEG;
+export const FOLLOW_TILT = 36 * DEG;
 /** The camera looks at a point this far ahead of the runner, along the course. */
 export const LOOK_AHEAD_M = 25;
 export const OVERVIEW_TILT = 50 * DEG;
@@ -206,6 +206,17 @@ export interface Anchor {
   heading: number;
   /** A landmark to show (package 047): where it stands and how much to look at it (moment.ts, 0 to 1). */
   look?: { x: number; y: number; weight: number };
+  /** On a stretch at the sea: direction to the water and how much to look there (sea.ts). */
+  sea?: { bearing: number; weight: number };
+}
+
+/** At the sea the follow camera swings up to this far towards the water and gets this flat, so the open sea is in view. */
+export const SEA_SWING = 45 * DEG;
+export const SEA_TILT = 19 * DEG;
+
+/** Heading of the camera at the sea. The sine is 0 when the water lies straight ahead or behind, so nothing flips when the course turns past it. */
+export function seaHeading(heading: number, bearing: number, weight: number): number {
+  return heading + SEA_SWING * Math.sin(bearing - heading) * weight;
 }
 
 /** The follow camera at full weight of a landmark: this flat, looking at a point this high, and at least
@@ -261,17 +272,22 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
 
   /** Weight of the landmark now: only while following in 3D with motion. */
   const weightOf = (a: Anchor) => (cut || flat || mode !== "follow" || !a.look ? 0 : a.look.weight);
+  /** Weight of the sea now. A landmark goes first. Also with reduced motion: there the view stays, only the way to it is a cut. */
+  const seaWeight = (a: Anchor) => (flat || mode !== "follow" || !a.sea || weightOf(a) > 0 ? 0 : cut ? Math.round(a.sea.weight) : a.sea.weight);
   /** Direction the follow camera turns to: the runner's, swung towards the landmark by its weight. */
   const headingFor = (a: Anchor) => {
     const w = weightOf(a);
-    if (w <= 0) return a.heading;
+    if (w <= 0) return a.sea ? seaHeading(a.heading, a.sea.bearing, seaWeight(a)) : a.heading;
     return a.heading + angleDelta(a.heading, Math.atan2(a.look!.y - a.y, a.look!.x - a.x)) * w;
   };
   const goal = (a: Anchor): Pose => {
     if (mode === "overview") return flat ? flatOverview : overview;
     const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt: flat ? FLAT_TILT : followTilt, heading: camHeading ?? a.heading };
     const w = weightOf(a);
-    if (w <= 0) return pose;
+    if (w <= 0) {
+      const s = seaWeight(a);
+      return s > 0 ? { ...pose, tilt: followTilt + (Math.min(followTilt, SEA_TILT) - followTilt) * s } : pose;
+    }
     return {
       ...pose,
       dist: followDist + (Math.max(followDist, momentDist) - followDist) * w,

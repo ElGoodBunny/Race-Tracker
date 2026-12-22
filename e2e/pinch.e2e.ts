@@ -52,7 +52,8 @@ test("Zoom mit zwei Fingern: näher, Kamera bleibt beim Läufer", async ({ page 
   const maxStep = Math.max(...steps.map((d) => -d));
   console.log(JSON.stringify({ before, after, frames: dists.length, maxStep }));
   expect(Math.max(...steps)).toBeLessThanOrEqual(1e-6);
-  expect(maxStep).toBeLessThan(5);
+  // From 230 m to 100 m the first frames shrink fastest, by about 6 % of the distance.
+  expect(maxStep).toBeLessThan(18);
   expect(after.free).toBe(false);
   // Fingers spread to four times their distance: the camera goes as close as it may (FOLLOW_MIN_M).
   expect(after.dist).toBeLessThan(before.dist);

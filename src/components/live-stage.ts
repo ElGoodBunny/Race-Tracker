@@ -8,6 +8,7 @@ import { createSpotTracker, type Spot } from "../lib/live/events";
 import { upcomingSpots } from "../lib/live/upcoming";
 import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample } from "../lib/live/source";
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
+import { unpackDetails, type PackedDetails } from "../lib/details";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
 import { createLabels, type Labels } from "../lib/view3d/labels";
@@ -47,9 +48,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const race = races.find((r) => r.slug === new URLSearchParams(location.search).get("race")) ?? races[0];
   for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-race-link]")) if (a.dataset.raceLink === race.slug) a.setAttribute("aria-current", "page");
 
-  const [packed, trees, replay] = await Promise.all([
+  const [packed, trees, details, replay] = await Promise.all([
     json<PackedScene>(`/data/${race.slug}/scene.json`),
     json<number[]>(`/data/${race.slug}/trees.json`),
+    // Only decoration: a race without the file, or a failed load, still gets its city.
+    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`),
     json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
   ]);
   // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
@@ -388,6 +391,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const mount = () => {
     const v = createView(canvas, {
       scene: sceneData,
+      details: details && unpackDetails(details),
       course: race.course,
       tokens: () => {
         const cs = getComputedStyle(root);
