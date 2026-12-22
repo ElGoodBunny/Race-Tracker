@@ -1,36 +1,29 @@
 # Roadmap
 
-Stand: 12.11.2026. Zielbild ist das Video aus München, Details und Kriterien in `docs/VISION.md`. Fable 5.2 steht bis 16.11. als Advisor zur Verfügung, deshalb liegen die Entscheidungen mit dem größten Hebel (Architektur, 3D-Konzept, Security) vorne. Wann genau Fable gefragt wird: `docs/ADVISOR.md`.
+Stand: 22.12.2026. Zielbild ist das Video aus München, Details und Kriterien in `docs/VISION.md`. Wann der Advisor gefragt wird: `docs/ADVISOR.md`. Was nur Dima erledigen kann, steht ausführlich in `docs/tasks/DIMA.md`.
 
 ## Meilenstein: Zurich Marató Barcelona, 14.03.2027
 Marathon, 42,195 km, Start 8:30 an der Plaça de Catalunya. Erster echter Live-Einsatz mit Leuten an der Strecke.
 - Für den Live-Einsatz müssen Phase 1, 2, 2b, 3 und 4 fertig sein
-- Ziel seit 24.11.: Code fertig bis 22.12.2026. Fällt Woche 1 bei Dima aus, rutscht alles auf Mitte Januar 2027. Beides lässt bis zum Rennen Puffer
 - Generalprobe mit Live-Daten bei einem langen Trainingslauf Anfang März 2027
 
-## Plan bis 22.12.2026 (Stand 24.11.)
-Lage: Die 3D-Ansicht steht auf `/dev/live`, die Rennseite `[race].astro` ist noch die statische Seite aus Phase 0. Von Phase 1 ist nur die Migration erledigt, ohne Supabase-Projekt (keine `.env`) geht dort nichts weiter. Wie Garmin LiveTrack Daten liefert, ist ungemessen. Engpass sind deshalb Dimas Aufgaben und die Zahl der Arbeitstage, nicht der Code. Annahme: 3 Arbeitstage pro Woche.
+## Plan bis zum Rennen (Stand 22.12.)
+Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: im Simulator geprüft, draußen noch nie.
 
-Reihenfolge nach Abhängigkeit und Risiko, nicht nach Phasennummer:
-- **Woche 1 (bis 1.12.)**
-  - Dima bis 27.11.: Supabase-Projekt anlegen, Migration einspielen, Anonymous Sign-in und CAPTCHA an, `.env` lokal
-  - Dima bis 1.12.: Bei einem Trainingslauf LiveTrack teilen und den Link aufheben
-  - Dima: Hosting-Konto (Cloudflare Pages oder Vercel), damit jeder Merge als Vorschau online steht
-  - Claude: Schritt 15 und Replay-Steuerung (13): 3D aus `/dev/live` in die Rennseite. Phase 1 baut darauf auf, beides landet in `[race].astro`, deshalb nacheinander und nicht parallel
-- **Woche 2 (bis 8.12.)**: Phase 1 Datenschicht, Gast-Onboarding, Cheering Spots, Pinnwand gegen Supabase. Auswertung LiveTrack, Schwelle für "geschätzt" festlegen
-- **Woche 3 (bis 15.12.)**: Phase 1 Einstellungen und Splits (nur Dima), Hero, Statuskarte, Fehlertexte. Phase 2b Poller
-- **Woche 4 (bis 22.12.)**: Phase 2b Client, Phase 3, Puffer. Erste Probe mit Live-Daten bei einem Trainingslauf
-
-Bis zum Live-Einsatz zurückgestellt:
-- Feinschliff an der 3D-Ansicht (Art der Pakete 013 bis 015) und Schritt 14 Sagrada Família, der OSM-Klotz bleibt
-- Simulation aus Phase 1, die Replay-Steuerung ersetzt sie
-- Wetter und offizielle Splits im HUD, eigene Domain, OG-Bild
-- Schwebende Navigation und FAQ nur in einfacher Form
-
-Arbeitsweise: Pakete größer schneiden, Ergebnis in einem Commit statt mehrerer `docs:`-Commits. Gemini nur für Skripte am Mac (LiveTrack), Sichtprüfungen macht Claude (Paket 011).
+In dieser Reihenfolge:
+- [ ] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, geplant 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
+- [ ] Trainingslauf im Januar nach den Kriterien in Paket 073 (liegt in PR 4), iPhone gesperrt in der Tasche. Danach Verzögerung und Schwelle für "geschätzt" festlegen und PR 4 mergen
+- [ ] Ersatz über das iPhone einrichten: Function `phone` deployen, Overland einstellen (Phase 2b)
+- [ ] Datenschutz und Impressum klären, bevor der Link breit geteilt wird (Phase 4)
+- [ ] `phase-2` nach `main` (Phase 4)
+- [ ] Generalprobe mit Live-Daten Anfang März 2027. Vorher und nachher Start und Ziel zurücksetzen: Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für Barcelona ankommen
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
+- [ ] Statuskachel und Spotzeiten rechnen ohne die Live-Daten der Uhr, die 3D-Ansicht mit ihnen. Im Versuch lagen sie 10 Minuten auseinander (PR 5). In Arbeit seit 22.12.
+- [ ] Nach einem Ladefehler holt `src/lib/live/supabase.ts` die Daten erst beim Neuladen der Seite nach (PR 5)
+- [ ] Die Spotliste wird alle 15 s neu gebaut, dabei geht der Tastaturfokus verloren (PR 5)
 
 ## Phase 0: Fundament (erledigt 12.11.)
 - [x] Astro 7 + TypeScript strict + three.js + Supabase-Client
@@ -52,7 +45,7 @@ Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar üb
     - [x] Turnstile bei Gast-Anmeldung und Login, Secret in Supabase, Site Key lokal und am Worker (Paket 024). Offen: Limit pro IP im Dashboard unter Authentication, Rate Limits prüfen (Dima)
 - [x] Migration: sieben Schema-Lücken aus Checkpoint A plus diese drei Entscheidungen, jede mit RLS-Test, beim LiveTrack-Link inklusive der Fälle fremder Host, Subdomain-Trick, `http`, Port und Zugangsdaten in der URL (`docs/decisions/2026-11-12-architektur.md`)
 - [x] Datenschicht `src/lib/live/supabase.ts`: races/spots/messages/checkpoints laden und per Realtime abonnieren
-  - [x] `subscribeRace` mit Tests gegen einen nachgebauten Client (Paket 018), gegen das echte Projekt geladen und abonniert. Offen: ein Realtime-Ereignis echt empfangen, braucht einen Schreibzugriff mit Login
+  - [x] `subscribeRace` mit Tests gegen einen nachgebauten Client (Paket 018), gegen das echte Projekt geladen und abonniert. Realtime-Ereignis echt empfangen am 02.12. (Phase 2b)
 - [x] Gast-Onboarding: anonym anmelden, Anzeigenamen setzen (ersetzt die Artifact-Profile) (Paket 024)
 - [x] Schwebende Navigation mit Abschnittsmarkierung, Vollbildmenü mobil (Paket 033)
 - [x] Hero mit Phase (vor dem Start, live, im Ziel) und phasenabhängiger Hauptaktion (Paket 029)
@@ -61,10 +54,10 @@ Ziel: Alles, was "Dima läuft Hamburg" konnte, läuft auf Supabase. Prüfbar üb
 - [x] Cheering Spots mit ETA, eigener Spot hervorgehoben, Konfetti bei Durchlauf (Paket 025)
 - [x] Pinnwand mit Schnellnachrichten und "Gesehen"-Button (Pakete 024 und 026)
 - [ ] Zwischenzeiten-Tabelle und Split-Eingabe (nur Dima)
-  - [x] Tabelle mit offiziell, geschätzt, Plan und Prognose (Paket 028). Offen: Eingabe, kommt mit Dimas Anmeldung (Einstellungen)
-  - [x] Eingabe und Liste mit Löschen für Admin und Crew (Paket 032). Offen: einmal echt eintragen nach Dimas Anmeldung
+  - [x] Tabelle mit offiziell, geschätzt, Plan und Prognose (Paket 028). Eingabe siehe nächster Punkt
+  - [x] Eingabe und Liste mit Löschen für Admin und Crew (Paket 032). Offen: einmal echt eintragen und wieder löschen (Dima)
 - [ ] Einstellungen (nur Dima): Start, Ziel, Zielzeit, Startnummer, Start/Ziel zurücksetzen. LiveTrack-Link nur setzen über `set_livetrack_link` (nur `https://livetrack.garmin.com`, Liste erlaubter Hosts in der Funktion), angezeigt wird über `livetrack_link_status` nur "hinterlegt ja/nein" mit Zeitpunkt, nie der Link (`docs/decisions/2026-11-12-architektur.md`)
-  - [x] Oberfläche mit Magic Link über den Footer (Paket 032). Offen: Redirect-URLs im Supabase-Dashboard, echter Login und je ein Schreibzugriff durch Dima
+  - [x] Oberfläche mit Magic Link über den Footer (Paket 032). Redirect-URLs gesetzt, echter Login auf der Vorschau geht (Dima, 22.12.). Offen: Startnummer eintragen, sobald sie da ist, und dabei das Speichern prüfen. Der LiveTrack-Link wird nicht mehr gebraucht (Phase 2b)
 - [x] Simulation mit Geschwindigkeitsstufen: ersetzt durch das Replay mit 1×, 10× und 60× auf der Rennseite (Paket 017)
 - [x] FAQ, Abschluss, Footer mit Quellen (Paket 033)
 - [x] Fehlertexte aus dem Legacy übernehmen (Rate Limit, keine Rechte, offline)
@@ -90,21 +83,21 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
   - [x] Übersicht 40 bis 44 px statt 26, Streckenband unter dem Läufer statt darüber (Paket 039)
   - [x] Startnummer als Textur, aus Rennendaten oder Supabase, ohne Nummer kein Feld (Paket 054). HUD-Zeile mit Nummer und Block aus Supabase (Paket 058)
-  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Offen: Kadenz-Einheit aus LiveTrack (Paket 037)
+  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Offen: Einheit der Kadenz von der Uhr, beim Trainingslauf prüfen (Paket 073)
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
   - [x] km-Marken im Folgemodus, ganze km in der Nähe des Läufers (Paket 040)
 - [x] 11. **Spots:** Pins, Avatare als Grüppchen, Passieren, Konfetti, Meldung, Liste "Als Nächstes". Prüfpunkt: Check "Spots werden wirklich passiert" als Test: genau beim Überschreiten, nicht doppelt, auch beim Vorspulen über mehrere Spots
   - [x] Passieren mit Test, Meldung, Konfetti, "Als Nächstes" (Pakete 012, 015, 025). Zuschauer als eine Figur pro Spot, mehrere Konfetti gleichzeitig (Paket 038). Mit Spots bis 81 Zeichenaufrufe: Dima hat am 02.12. entschieden, die 60 gelten für die Stadt, Spots kommen dazu. Endgültig mit der Messung auf Dimas Handy (Schritt 15)
-- [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Zahlen in Geist Mono
+- [ ] 12. **HUD und Panel** mit Replay-Daten, mobil als Bottom Sheet. Prüfpunkt: Sichtprüfung gegen `frame-01.jpg` und `frame-05.jpg`, hell und dunkel, Desktop und Handy. Schrift nach `docs/DESIGN.md`
   - [x] Obere Leiste, Panel und Bottom Sheet auf `/dev/live` mit Replay-Daten, Sichtprüfung hell und dunkel, Desktop und Handy (`docs/decisions/2026-11-13-3d-konzept.md`)
-  - [ ] Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split (brauchen Supabase, Wetterquelle und offizielle Splits)
+  - [ ] Wetter, Live-Indikator, Avatar, Startzeit und letzter offizieller Split. Es fehlt nur noch der Avatar
     - [x] Startzeit in der Zeitzone des Rennens, letzter offizieller Split (nur live), Live-Punkt nur bei "gemessen" (Paket 065). Offen: Avatar, Entscheidung Dima (Foto im Repo oder Spalte `avatar_url`)
     - [x] Wetter im Replay: Open-Meteo, Renntag aus fester Datei, Karte nur auf der eigenen Strecke (Paket 030)
-    - [x] Wetter vor dem Start und live über Supabase, nie direkt vom Browser zum Anbieter (Paket 031). Offen: Migration, Edge Function und Zeitplan einspielen (Anleitung im Paket), echte Zeilen ab 12.03.2027
+    - [x] Wetter vor dem Start und live über Supabase, nie direkt vom Browser zum Anbieter (Paket 031). Migration, Edge Function und Zeitplan alle 15 min laufen seit 25.11., mit einem Testrennen geprüft. Echte Zeilen für Barcelona ab 12.03.2027
 - [ ] 13. **Replay-Steuerung** ersetzt die Simulation. Mischquelle mit Rückfall auf die Schätzung. Prüfpunkt: Check "Rückfall ohne Sprung" als Test: Telemetrie 60 s abschneiden, km läuft stetig weiter, Qualität wechselt auf "geschätzt", beim Wiederkommen kein Rücksprung
   - [x] Mischquelle mit Rückfall und Check "Rückfall ohne Sprung" als Test (`mixedSource`, `tests/mixed-source.test.ts`)
-  - [ ] Schwelle für "geschätzt" nach der LiveTrack-Messung festlegen (Vorschlag 90 s, Check und Demo nehmen 30 s)
+  - [ ] Schwelle für "geschätzt" nach dem Trainingslauf mit der Uhr festlegen (Paket 073). Live gelten vorläufig 90 s, Check und Demo nehmen 30 s
   - [x] Replay-Steuerung auf der Rennseite (Paket 017)
 - [x] 14. **Wahrzeichen:** Sagrada Família modellieren, OSM-Klotz an der Stelle entfernen. Prüfpunkt: Sichtprüfung: ein Gebäude, kein doppeltes
   - [x] Modell mit 14 Türmen, Jesusturm 172,5 m, OSM-Relation beim Bauen der Szene ausgelassen (Paket 042)
@@ -112,23 +105,24 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Im Folgemodus sind die Türme nicht zu sehen, sie ragen oben aus dem Bild. Kamera am Wahrzeichen (Paket 047). Zeichenaufrufe im Moment bis 89 (Handy 67), von Dima am 02.12. angenommen bis zur Messung in Schritt 15
 - [ ] 15. **Einbau in die Rennseite.** Nachladen beim Sichtbarwerden, 2D-Karte als Platzhalter, Rückfall ohne WebGL und bei reduzierter Bewegung. Prüfpunkt: Bundle unter 250 kB gzip aus dem Build. Layout-Verschiebung 0 per Playwright. 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy. Roadmap-Punkte von Phase 2 abhaken
   - [x] Einbau mit Nachladen, 2D-Karte als Platzhalter, Rückfall ohne WebGL. 3D-Bundle 165 kB gzip, Skript der Rennseite 1,2 kB. Layout-Verschiebung 0 per Playwright (Paket 017)
-  - [ ] 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy, sobald eine Vorschau online ist
+  - [ ] 60 Bilder pro Sekunde im Folgemodus auf Dimas Handy. Die Vorschau ist online, die Messung fehlt. Auf Dimas Mac 120 (PR 5)
   - [x] Supabase lädt nach dem load-Event nach, eigener Posten im Bundle-Wächter: erstes Laden 22,5 kB (vorher 75,9), Supabase 55,4 kB, nach 3D ohne Supabase 197,0 kB, gemessen mit echter `.env` (Paket 063)
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
-- [ ] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/`
-- [ ] Poller als Supabase Edge Function oder kleiner Worker, schreibt `telemetry`
+- [x] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/2026-12-03-livetrack-messung.md`: Abruf ohne die Seite gibt 403, kein Poller
+- [ ] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Testlauf offen
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
   - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
   - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
-  - [ ] Verzögerung und Schwelle nach Paket 037 festlegen
+  - [ ] Verzögerung und Schwelle nach dem Trainingslauf festlegen (Paket 073). Paket 037 ist durch die Messung vom 03.12. überholt
   - [x] Puls, Kadenz und Höhe hinter dem neuesten Punkt halten, solange "gemessen"
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
-  - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). Deploy, Secret und Einrichtung offen (`docs/decisions/2026-12-02-handy-quelle.md`)
+  - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). LiveTrack fällt als Quelle weg, vorn steht damit die Uhr
+  - [ ] Overland als Ersatz scharf schalten: Secret `PHONE_TOKEN`, Function `phone` deployen, App einrichten (`docs/decisions/2026-12-02-handy-quelle.md`)
   - [x] Puls und Splits bleiben über einen Quellenwechsel erhalten, auch nach dem Ziel: Die Statistik nimmt alle Quellen des Rennens, die Ansicht folgt weiter einer (Paket 074)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
-- Generalprobe: siehe Meilenstein oben, Anfang März 2027
+- Generalprobe: siehe Plan oben, Anfang März 2027
 
 ## Phase 3: Neues Rennen in 10 Minuten
 - [x] Landmarks und Wasserstellen per kleiner Konfig ergänzen: `landmarks`, `waterKm` und `seaKm` in `scripts/races/<slug>.json` (Paket 035). Barcelona: 15 Stellen aus dem offiziellen Plan 2026 (Paket 061), Abgleich mit dem Racebook 2027 offen. Sichtbar als Tropfen auf der 2D-Karte und als Tische in 3D (Paket 064)
@@ -137,15 +131,21 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Folgemodus unter 120.000: zwei Kachelstufen, im Folgemodus bis 89.724 Dreiecke und 60 Aufrufe an 287 Stellen (Paket 036). 60 Bilder pro Sekunde siehe Schritt 15
 - [x] Strecke am Meer (km 27 bis 30, gemessen gegen OSM-Küstenlinie, Grenze 300 m) hervorheben (Sagrada Família siehe Schritt 14). Gemessen km 26,93 bis 30,10, dazu 23,38 bis 24,75 und 38,57 bis 39,12, im FAQ genannt (Paket 035, `docs/decisions/2026-11-25-meer-abschnitt.md`). Band als Säume in `--sea` in 3D und 2D (Paket 053)
 
+- [ ] Fester Ablauf für ein neues Rennen mit Prüfung vor dem Schreiben und Bericht am Ende (Paket 078, geplant)
+
 ## Phase 4: Live gehen
+- [x] Neues Design: ruhiger, Vorbild apple.com, eigenes Blau, 3D-Ansicht randlos (PR 5, gemergt 22.12., `docs/decisions/2026-12-22-apple-look.md`). Offen: auf einem echten iPhone ansehen
+- [ ] Datenschutz und Impressum: klären, was eine öffentliche Seite mit Live-Standort, Gästen und Turnstile braucht, dann einbauen. In Arbeit seit 22.12.
+- [ ] `phase-2` nach `main` mergen, damit die Production-Adresse den neuen Stand zeigt (PR 1, Dima)
 - [x] Hosting festlegen und `site` in `astro.config.mjs` setzen: Cloudflare Worker `race-tracker` mit statischen Assets (`wrangler.jsonc`), Production aus `main`, andere Branches als Preview unter `<branch>-race-tracker.dmitrij-helmer.workers.dev`
-- [ ] Eigene Domain
 - [x] Revision vor der Beta: Sicherheit, Logik am Renntag, Texte. Spots nur noch Name und km änderbar, Live-Daten laden auch bei hängendem `load`-Event und nach Netzfehlern, kein Demo-Sprung im Ziel (`docs/decisions/2026-12-02-revision.md`)
 - [x] CI: check, test, build, Audit, Secret- und SAST-Scan in `.gitlab-ci.yml` (GitLab statt GitHub Actions)
+  - [ ] Der SAST-Job ist wegen drei Fehlalarmen rot, die Reparatur liegt in PR 3 (offen)
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen
 
 ## Später
-- [ ] Echte Position: Garmin-LiveTrack-Link ist schon im Schema, optional eigene PWA, die GPS sendet
+- [ ] Ergebnisseite nach dem Rennen: Strecke eingefärbt nach Puls oder Pace, Abschnitte mit Zeiten (VISION 5, Pakete 079 und 080, geplant). Paket 080 rechnet noch mit dem alten Blau der Strecke
+- [ ] Eigene Domain (Idee). Dann `site` in `astro.config.mjs`, Turnstile und die Redirect-URLs in Supabase nachziehen
 - [ ] PWA mit Offline-Karte
 - [x] Hamburg-Wahrzeichen (später, optional): Elbphilharmonie aus dem Legacy portieren, OSM-Klotz an der Stelle entfernen (Paket 067). Nicht gemacht: Teilhöhen der Gebäude-Relationen (u. a. Kunsthalle), bräuchte einen neuen Overpass-Lauf
