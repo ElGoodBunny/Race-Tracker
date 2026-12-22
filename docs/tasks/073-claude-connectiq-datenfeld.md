@@ -78,7 +78,12 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 - Der Branch lag nur auf Dimas Mac. Inhalt auf `claude/project-thread-rct2wq` übernommen und `phase-2` hineingeholt, einziger Konflikt war die Paketliste in `AGENTS.md`.
 - Der Testlauf vom 10.12. ist nirgends vermerkt, der Punkt bleibt offen.
 - Erster Build auf Dimas Mac: SDK 9.3.1, `fr970` mit API-Level 6.0.3. Ein Fehler, `onResponse` brauchte Typen für `makeWebRequest`. Danach `BUILD SUCCESSFUL`, 16,5 kB ohne Debug-Infos bei 128 kB Limit für Datenfelder.
-- Berechtigung `Background` entfernt: Der Compiler lud damit das ganze Feld als Hintergrundprozess, ein Probe-Build ohne sie läuft durch. Ob das Senden ohne sie klappt, zeigt der Simulator.
+- Berechtigung `Background` entfernt: Der Compiler lud damit das ganze Feld als Hintergrundprozess, ein Probe-Build ohne sie läuft durch. Im Simulator klappt das Senden ohne sie.
 - `actual_start` von Barcelona ist zurückgesetzt (Dima, 22.12.), Dimas Login auf der Vorschau geht.
+- Function `connectiq` in Supabase deployt, ohne JWT-Prüfung, mit eigenem Token. `deno check` ohne Fehler. Die deployte `phone/routes.ts` enthält nur die Strecke von Barcelona.
+- Simulator gegen die deployte Function, simulierte Daten: 10 Anfragen im Abstand von 15 s, alle 200, neuester Punkt 1 bis 2 s alt, alle Punkte mit Puls. `fix` zählt erst ab GPS-Güte "Usable", bei "Poor" bleibt es bei 0. Gespeichert wurde wie gewollt nichts.
+- **Absturz gefunden und behoben:** Ohne Verbindung zum Handy ruft `makeWebRequest` den Callback sofort und ohne `context` auf, das Feld brach mit "Not Enough Arguments" ab. Die Nummer der Anfrage merkt sich jetzt `LiveRequest`.
+- Nachgeprüft mit derselben Trennung, gut 9 Minuten lang: Anzeige `E-104 90`, Speicher mit vollem Puffer 49,1 von 124,4 kB. Nach dem Verbinden kamen die 90 Punkte in drei Anfragen nach, nach rund einer Minute war der neueste Punkt wieder 0 s alt.
+- Für den Testlauf: Die Anzeige `<ok>/<Versuche>` zählt auch Versuche ohne Handy (hier 8/46), obwohl die gepufferten Punkte ankommen. Die Grenze von 10 % Fehlversuchen passt also nur, solange das Handy in Reichweite ist.
 
 ## Review
