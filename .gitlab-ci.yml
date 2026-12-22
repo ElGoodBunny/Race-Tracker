@@ -52,8 +52,9 @@ secret_detection:
 sast:
   stage: quality
   image:
-    name: semgrep/semgrep:latest
+    name: semgrep/semgrep:1.190.0
     entrypoint: [""]
   before_script: []
   script:
-    - semgrep scan --config auto --error .
+    # legacy/ is only a reference and never deployed
+    - semgrep scan --config p/default --metrics=off --exclude legacy --error .
