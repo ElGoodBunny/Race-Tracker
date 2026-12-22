@@ -11,6 +11,7 @@ test("barcelona-2027: Live-Punkt, Startzeit und offizieller Split", async ({ pag
   // Replay: no dot, planned start in Madrid time (07:30 UTC is 08:30 there), no split.
   await expect(page.locator("#hud-live")).toBeHidden();
   await expect(page.locator("#hud-who")).toContainText("geplanter Start 08:30");
+  await expect(page.locator("#play")).toBeVisible();
   await expect(page.locator("#hud-split-row")).toBeHidden();
   // An official split before the start stays out of the demo, it would stand beside other km.
   await page.evaluate(() => (window as any).__live.race({}, [{ id: "a", race_slug: "barcelona-2027", km: 5, src: "official", net_sec: 1500, seen_at: null, author_name: "Dima", created_by: null, created_at: new Date().toISOString() }]));
@@ -35,6 +36,12 @@ test("barcelona-2027: Live-Punkt, Startzeit und offizieller Split", async ({ pag
   await expect(page.locator("#hud-who")).toContainText(`Start ${clock}`);
   await expect(page.locator("#hud-who")).not.toContainText("geplanter");
   await expect(page.locator("#hud-split")).toHaveText("km 5 · 25:00");
+  // The camera buttons stay in the race, only the clock and the note of the test run go.
+  await expect(page.locator('#controls [data-mode="overview"]')).toBeVisible();
+  await expect(page.locator("#center")).toBeVisible();
+  await expect(page.locator("#play")).toBeHidden();
+  await expect(page.getByText("Probelauf mit Dimas Daten")).toHaveCount(2);
+  for (const note of await page.getByText("Probelauf mit Dimas Daten").all()) await expect(note).toBeHidden();
   expect(await page.locator(".live-dot").evaluate((n) => getComputedStyle(n).animationName)).not.toBe("none");
 
   // Reduced motion: the dot stays, without the pulse.
