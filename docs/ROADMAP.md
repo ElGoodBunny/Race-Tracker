@@ -24,7 +24,8 @@ In dieser Reihenfolge:
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
-- [ ] Statuskachel und Spotzeiten rechnen ohne die Live-Daten der Uhr, die 3D-Ansicht mit ihnen. Im Versuch lagen sie 10 Minuten auseinander. Ohne gedrückten Start zeigt die Kachel eine Schätzung, 3D den Probelauf (PR 5). In Arbeit seit 22.12.
+- [x] Statuskachel und Spotzeiten rechneten ohne die Live-Daten der Uhr, im Versuch 10 Minuten daneben. Jetzt nutzt die ganze Seite dieselben Daten (PR 8, `docs/decisions/2026-12-22-live-kachel-spots.md`). Mit echten Daten der Uhr noch nicht gelaufen
+- [ ] Ohne gedrückten Start zeigt die Kachel eine Schätzung, 3D den Probelauf (PR 5)
 - [ ] Nach einem Ladefehler kommen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite (`src/lib/live/supabase.ts`). Die Telemetrie lädt von selbst neu (PR 5)
 - [ ] Die Spotliste wird alle 15 s neu gebaut, dabei geht der Tastaturfokus verloren (PR 5)
 
@@ -143,7 +144,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] Hosting festlegen und `site` in `astro.config.mjs` setzen: Cloudflare Worker `race-tracker` mit statischen Assets (`wrangler.jsonc`), Production aus `main`, andere Branches als Preview unter `<branch>-race-tracker.dmitrij-helmer.workers.dev`
 - [x] Revision vor der Beta: Sicherheit, Logik am Renntag, Texte. Spots nur noch Name und km änderbar, Live-Daten laden auch bei hängendem `load`-Event und nach Netzfehlern, kein Demo-Sprung im Ziel (`docs/decisions/2026-12-02-revision.md`)
 - [x] CI: check, test, build, Audit, Secret- und SAST-Scan in `.gitlab-ci.yml` (GitLab statt GitHub Actions)
-  - [ ] Der SAST-Job ist wegen drei Fehlalarmen rot, die Reparatur liegt in PR 3 (offen)
+  - [ ] Der SAST-Job brach wegen drei Fehlalarmen ab, Reparatur in PR 3. Offen: ein grüner Lauf in GitLab
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen
 
