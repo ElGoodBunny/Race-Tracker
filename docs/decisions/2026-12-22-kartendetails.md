@@ -7,6 +7,7 @@ Dima wollte mehr Details aus der Karte, so wie im Beispielvideo aus München. De
 - **Neue Datei `public/data/<slug>/details.json`** neben `scene.json`: Straßen mit Breite, Zebrastreifen, Strand, Sportplätze, weiteres Grün, Gebäudeteile nah an der Strecke und Palmen. Fehlt sie oder passt sie nicht zu `scene.json`, kommt die Stadt ohne sie. Nach jeder neuen `scene.json` muss `node scripts/fetch-details.ts <slug>` laufen, denn die Gebäudeteile ersetzen Häuser nach ihrer Nummer
 - **Kamera im Folgemodus** 230 m weg und 36° flach. Dima hat diese Einstellung am 22.12. aus zwei Bildern gewählt
 - **Meer**: eigene Farbe, feine Wellen, Brandung an den Stränden, Horizont. Auf den Abschnitten aus `seaKm` dreht die Kamera bis zu 45° zum Wasser und senkt sich auf 19°. Stehen dort Häuser zwischen Kamera und Läufer (km 23,9 bis 24,4 und km 38,6 bis 39,1), bleibt sie hinter dem Läufer
+- **Freie Kamera** (nach Dimas Test am iPhone): höchstens 15 % weiter weg als die Übersicht statt 30 km, je weiter weg, desto steiler von oben, und der Blickpunkt bleibt im Bereich der Strecke. Vorher schrumpfte die Stadt zu einem Fleck auf leerem, im Dunkelmodus schwarzem Boden
 - **Häuser** sind in leicht verschiedenen Grautönen gehalten, damit sich Blöcke voneinander lösen
 
 ## Farben

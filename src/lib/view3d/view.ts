@@ -4,7 +4,7 @@
 // What a frame looks like is decided elsewhere: camera.ts (pose), scene.ts (city, ribbon), actors.ts (figures).
 // No element ids, globals or CSS reads in here, so the race page can embed it as it is (step 15).
 
-import { PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { Box3, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import type { CourseData } from "../course";
 import type { Sample } from "../live/source";
@@ -12,7 +12,7 @@ import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -126,9 +126,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const controls = new MapControls(camera, canvas);
   controls.enableDamping = true;
   controls.minDistance = 60;
-  controls.maxDistance = 30_000;
-  controls.maxPolarAngle = (80 * Math.PI) / 180;
   controls.screenSpacePanning = false;
+  /** Where the free camera may look: the box around the course. Any height, a landmark lifts the target. */
+  const area = new Box3().setFromPoints(track.xy.map(([x, y]) => new Vector3(...toThree(x, y))));
+  area.min.y = -Infinity;
+  area.max.y = Infinity;
 
   let sample: Sample | null = null;
   let spots: readonly SpotState[] = [];
@@ -250,7 +252,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     rig.setFov(free.fovDeg);
-    rig.setOverview(fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg), fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT));
+    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg);
+    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT);
+    rig.setOverview(overview, above);
+    controls.maxDistance = Math.max(overview.dist, above.dist) * FREE_OUT;
     dirty = true;
   }
 
@@ -290,6 +295,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
         setCameraDist(Math.exp(Math.log(dolly.from) + (Math.log(dolly.to) - Math.log(dolly.from)) * k));
         if (k >= 1) dolly = null;
       }
+      // The map must not get lost: the point looked at stays on the course area, and far out the camera looks down.
+      const t = controls.target.clone().clamp(area.min, area.max);
+      camera.position.add(t).sub(controls.target);
+      controls.target.copy(t);
+      controls.maxPolarAngle = Math.PI / 2 - freeTilt(camera.position.distanceTo(t), controls.maxDistance);
       controls.update();
       pose = poseOfCamera();
     } else {

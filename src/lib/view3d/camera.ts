@@ -33,6 +33,16 @@ export const FLAT_TILT = 88 * DEG;
 /** How fast a zoom of the follow camera closes the gap to the new distance (per second, on the logarithm). */
 const ZOOM_STIFFNESS = 6;
 export const OVERVIEW_MARGIN = 0.08;
+/** The free camera goes this much farther out than the overview. Beyond that the city is a speck on empty ground. */
+export const FREE_OUT = 1.15;
+/** Lowest tilt of the free camera up close. */
+export const FREE_TILT = 10 * DEG;
+const FREE_LOW_M = 1000;
+/** Lowest tilt of the free camera at distance d: flat up close, from far out (max) as steep as the overview, so the map fills the view. */
+export function freeTilt(d: number, max: number): number {
+  const k = Math.max(0, Math.min(1, Math.log(d / FREE_LOW_M) / Math.log(max / FREE_LOW_M)));
+  return FREE_TILT + (OVERVIEW_TILT - FREE_TILT) * k;
+}
 export const TRANSITION_S = 1.2;
 /** The follow camera turns at most this fast, so it swings round a hairpin instead of jumping. */
 export const MAX_TURN = 60 * DEG;

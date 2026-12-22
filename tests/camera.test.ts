@@ -4,7 +4,7 @@ import raceJson from "../src/content/races/hamburg-2026.json";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import {
-  FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
+  FREE_TILT, freeTilt, FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
   FOV_DEG, ease, figureScale, fitOverview, metresForPixels, mixPose, pinOffset, pinScale, projector, viewFrame, turnToward, type Anchor, type Pose,
 } from "../src/lib/view3d/camera";
 import { pinProfile } from "../src/lib/figures";
@@ -383,5 +383,17 @@ describe("free area", () => {
     const p = new Vector3(0, 0, 0).project(camera);
     expect(((p.x + 1) / 2) * w).toBeCloseTo(insets.left + (w - insets.left - insets.right) / 2, 6);
     expect(((1 - p.y) / 2) * h).toBeCloseTo(insets.top + (h - insets.top - insets.bottom) / 2, 6);
+  });
+});
+
+describe("freeTilt", () => {
+  it("up close as flat as before, far out like the overview, steadily in between", () => {
+    expect(freeTilt(230, 20_000)).toBeCloseTo(FREE_TILT, 9);
+    expect(freeTilt(20_000, 20_000)).toBeCloseTo(OVERVIEW_TILT, 9);
+    let last = 0;
+    for (let d = 100; d < 25_000; d *= 1.3) {
+      expect(freeTilt(d, 20_000)).toBeGreaterThanOrEqual(last);
+      last = freeTilt(d, 20_000);
+    }
   });
 });
