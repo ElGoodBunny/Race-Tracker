@@ -2,8 +2,8 @@
 :root{
   --s25:2px; --s50:4px; --s75:8px; --s100:12px; --s200:16px; --s300:24px; --s400:32px; --s500:40px; --s600:48px; --s700:64px; --s800:80px; --s900:96px;
   --ease:cubic-bezier(0.22,1,0.36,1); --t-move:500ms; --t-color:300ms;
-  /* San Francisco on Apple devices, Geist everywhere else. Numbers use the same font with equal widths (tabular-nums). */
-  --f-body:-apple-system,"Geist Variable","Geist",system-ui,sans-serif;
+  /* San Francisco on Apple devices (-apple-system in Safari, BlinkMacSystemFont in Chrome), Geist everywhere else. Numbers use the same font with equal widths (tabular-nums). */
+  --f-body:-apple-system,BlinkMacSystemFont,"Geist Variable","Geist",system-ui,sans-serif;
   --f-mono:var(--f-body);
 
   --bg:#FFFFFF; --band:#F5F5F7; --surface:#FFFFFF; --surface-2:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73; --line:#D2D2D7;

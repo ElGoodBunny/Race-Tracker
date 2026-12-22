@@ -20,7 +20,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen" (#live), im Ziel "Zeiten ansehen" (#ergebnis).
 
 ## Regeln
-- Schrift: San Francisco auf Apple-Geräten (`-apple-system`), überall sonst Geist. Zahlen in derselben Schrift mit gleich breiten Ziffern (`.mono`), Geist Mono nur noch auf der Startnummer in 3D. Max. Gewicht 600, keine Kursive
+- Schrift: San Francisco auf Apple-Geräten (`-apple-system`, in Chrome am Mac `BlinkMacSystemFont`), überall sonst Geist. Zahlen in derselben Schrift mit gleich breiten Ziffern (`.mono`), Geist Mono nur noch auf der Startnummer in 3D. Max. Gewicht 600, keine Kursive
 - Größen nur aus der Tailwind-Skala, jede Textart als benannter Stil (`heading-1` bis `caption-5`)
 - Abstände nur 2/4/8/12/16/24/32/40/48/64/80/96 px (`--s25` bis `--s900`), Radien nur Tailwind-Werte (Karten 24, Buttons rund)
 - Dunkelmodus: Flächen nur #000000, #101012, #1D1D1F, #2C2C2E, #424245, #636366
