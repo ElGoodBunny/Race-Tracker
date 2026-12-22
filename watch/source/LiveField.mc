@@ -98,10 +98,9 @@ class LiveField extends WatchUi.SimpleDataField {
                         "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON,
                         "Authorization" => "Bearer " + Config.TOKEN
                     },
-                    :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
-                    :context => _tries
+                    :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
                 },
-                method(:onResponse)
+                new LiveRequest(self, _tries).method(:onResponse)
             );
         } catch (e) {
             // The callback never comes for a call that threw: put the batch back, or the field would stall.
@@ -120,10 +119,10 @@ class LiveField extends WatchUi.SimpleDataField {
 
     // 200: done. 400, 401, 404, 413: the server will never take this batch (body, token, race, size), drop it.
     // Everything else (no Bluetooth, timeout, 408, 429, 5xx): put it back in front and try again later.
-    // context is the number of the request. An answer to an older one (after the watchdog gave up on it) is ignored:
+    // number is the number of the request. An answer to an older one (after the watchdog gave up on it) is ignored:
     // its points are back in the buffer already, a resend is dropped by the server as a duplicate.
-    function onResponse(code as Lang.Number, data as Communications.ContentType or Null, context as Lang.Object) as Void {
-        if (context != _tries) {
+    function onResponse(code as Lang.Number, number as Lang.Number) as Void {
+        if (number != _tries) {
             return;
         }
         _lastCode = code;
@@ -146,5 +145,21 @@ class LiveField extends WatchUi.SimpleDataField {
             return _ok.toString() + "/" + _tries;
         }
         return "E" + _lastCode + " " + _buffer.size();
+    }
+}
+
+// Remembers which request an answer belongs to. The :context option cannot do that: when a request fails right away,
+// makeWebRequest calls back with two arguments only, and a callback with three crashes the field.
+class LiveRequest {
+    private var _field as LiveField;
+    private var _number as Lang.Number;
+
+    function initialize(field as LiveField, number as Lang.Number) {
+        _field = field;
+        _number = number;
+    }
+
+    function onResponse(code as Lang.Number, data as Communications.ContentType or Null) as Void {
+        _field.onResponse(code, _number);
     }
 }
