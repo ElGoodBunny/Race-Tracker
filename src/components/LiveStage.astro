@@ -106,7 +106,7 @@ const placeholder = Astro.slots.has("placeholder");
   </div>
 
 <style>
-  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 24px; background: var(--bg); overflow: hidden; }
+  .stage { --edge: var(--s200); position: relative; aspect-ratio: 16 / 10; border-radius: 24px; background: var(--bg); overflow: hidden; }
   .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   /* The labels are built in labels.ts, so they need :global. Positioned only by transform, from the top left. */
@@ -119,14 +119,14 @@ const placeholder = Astro.slots.has("placeholder");
   /* Overlays on the map: translucent with blur, as in the video (docs/DESIGN.md, Ergänzung 12.11.) */
   .card { margin: 0; padding: var(--s100) var(--s200); border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-clear-filter); backdrop-filter: var(--glass-clear-filter); }
   /* Ends left of the panel, so a third card never slides under it on narrow desktops. */
-  .top { position: absolute; left: var(--s200); right: calc(300px + 2 * var(--s200)); top: var(--s200); display: flex; flex-wrap: wrap; gap: var(--s100); pointer-events: none; }
+  .top { position: absolute; left: var(--edge); right: calc(300px + var(--edge) + var(--s200)); top: var(--s200); display: flex; flex-wrap: wrap; gap: var(--s100); pointer-events: none; }
   .stat .title-2 { white-space: nowrap; }
   .stat { display: flex; flex-direction: column; gap: var(--s25); }
   .stat .row { display: flex; align-items: center; gap: var(--s100); }
   .wx { width: 24px; height: 24px; flex: none; fill: currentColor; }
   .trail { width: 120px; height: var(--s400); }
   .trail polyline { fill: none; stroke: var(--signal); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .panel { position: absolute; right: var(--s200); top: var(--s200); max-height: calc(100% - 2 * var(--s200)); width: 300px; padding: var(--s200); display: flex; flex-direction: column; gap: var(--s200); overflow-y: auto; }
+  .panel { position: absolute; right: var(--edge); top: var(--s200); max-height: calc(100% - 2 * var(--s200)); width: 300px; padding: var(--s200); display: flex; flex-direction: column; gap: var(--s200); overflow-y: auto; }
   .panel p, .panel dl, .panel dd, .panel ol { margin: 0; }
   .grip, .sheet-credit { display: none; }
   .head { display: flex; flex-direction: column; gap: var(--s25); }
@@ -157,14 +157,14 @@ const placeholder = Astro.slots.has("placeholder");
   .next :global(.next-when) { flex-shrink: 0; }
   .splits :global(.split-bar) { height: var(--s75); border-radius: 9999px; background: var(--route); transform-origin: left; }
   /* Camera buttons on the map, like the bar in the video (frame-05.jpg) */
-  .bar { position: absolute; right: calc(300px + 2 * var(--s200)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--s25); padding: var(--s25); border-radius: 24px; }
+  .bar { position: absolute; right: calc(300px + var(--edge) + var(--s200)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--s25); padding: var(--s25); border-radius: 24px; }
   .bar button { width: var(--s500); height: var(--s500); border: 0; border-radius: 9999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .bar button[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); }
   .toast { position: absolute; left: 50%; bottom: var(--s500); margin: 0; padding: var(--s100) var(--s200); border-radius: 9999px; background: var(--toast); color: var(--toast-ink); opacity: 0; transform: translate(-50%, var(--s100)); transition: opacity var(--t-color) var(--ease), transform var(--t-move) var(--ease); pointer-events: none; white-space: nowrap; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
   /* The weather credit must be a link next to the data (Open-Meteo licence), so it takes clicks while the line does not. */
   .wx-credit a { pointer-events: auto; color: inherit; }
-  .credit { position: absolute; right: calc(300px + 2 * var(--s200)); bottom: var(--s75); pointer-events: none; }
+  .credit { position: absolute; right: calc(300px + var(--edge) + var(--s200)); bottom: var(--s75); pointer-events: none; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s200); }
   .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; padding: var(--s25); border-radius: 24px; background: var(--surface-2); }
   .seg button, .seg a, .solo { height: var(--s500); padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }

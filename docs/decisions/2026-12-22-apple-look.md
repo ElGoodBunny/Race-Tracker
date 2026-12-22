@@ -24,6 +24,14 @@ Dima (22.12.) schlägt 60 % Hauptfarbe, 30 % Zweitfarbe, 10 % Akzent vor, Beispi
 - Jetzt sind die Kachel "Wo ist Dima?" und der Abschluss blau, und der dunkle Streifen ist #1D1D1F wie bei Apple. Gemessen hell 49/25/12, dunkel 45/26/12. Der Rest sind 3D-Ansicht und Text
 - Bewusst nur zwei blaue Flächen: die wichtigste Auskunft und die letzte Aufforderung
 
+## Nachtrag: Referenzen aus der Taste Engine
+Dima (22.12.): Apple ist nur ein Beispiel, Anregungen sollen aus der Taste Engine kommen. Angesehen wurden performr.ai, getstrobe.app, geniussports.com und molecula.agency.
+- Von Performr (Läufer als randloses Bild): Die 3D-Ansicht geht über die volle Fensterbreite, vorher war sie eine Kachel. Panel und HUD-Karten stehen in der Flucht der Seitenspalte
+- Von Genius Sports (Ultramarin als Markenfarbe): eigenes Blau #1238E8 statt Apples Standardblau #0071E3. Weiß darauf hat 7,6:1 statt 4,7:1. Im Dunkeln Links #7391FF, Strecke #5B82FF
+- Von STROBE (Verzeichnis mit feinen Linien und Werten am rechten Rand): Start, Pace und Ziel stehen als Zeilen untereinander, die Zwischenzeiten sind rechtsbündig
+- Molecula wechselt zwischen hellen und dunklen Flächen. Das macht die Seite mit den Streifen schon
+- Nicht übernommen: Schreibmaschinenschrift und Rubrikzeilen (STROBE, Molecula), Gelb oder Orangerot auf Schwarz (Performr, Oval). Genau das wirkte vorher nach KI
+
 ## Was gleich bleibt
 - Der Tracker folgt weiter dem Hell- oder Dunkelmodus des Geräts
 - Texte, Reihenfolge der Abschnitte und die ganze Live-Logik. Kein Skript hat sich geändert

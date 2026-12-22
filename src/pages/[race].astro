@@ -85,7 +85,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
     </dl>
   </section>
 
-  <section class="wrap" id="live" aria-labelledby="live-h">
+  <section id="live" aria-labelledby="live-h">
     <h2 id="live-h" class="sr-only">Die Strecke</h2>
     {live ? (
       <div class="live">
@@ -94,9 +94,9 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
         </LiveStage>
       </div>
     ) : (
-      <CourseMap race={race} live />
+      <div class="wrap map-wrap"><CourseMap race={race} live /></div>
     )}
-    <Status slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} netSec={net} />
+    <div class="wrap status-wrap"><Status slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} netSec={net} /></div>
   </section>
 
   <div class="band">
@@ -159,16 +159,21 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   .facts [hidden] { display: none; }
   .signin { margin-left: var(--s75); }
   #live > .live { display: flex; flex-direction: column; gap: var(--s300); }
+  /* The 3D view is the product picture: edge to edge, its cards stay in line with the page column (1220px with 24px inside). */
+  #live > .live > :global(.stage) { --edge: max(var(--s300), calc(50% - 586px)); aspect-ratio: auto; height: clamp(560px, 80svh, 880px); border-radius: 0; }
+  #live > .live > :global(.controls) { padding-inline: var(--s200); }
+  .map-wrap, .status-wrap { width: 100%; }
   #live { display: flex; flex-direction: column; gap: var(--s500); padding-bottom: var(--s900); }
   /* On the phone the status comes before the map (docs/DESIGN.md, page layout point 3). */
   @media (max-width: 900px) {
-    #live > :global(.status) { order: 1; }
-    #live > :global(:not(h2):not(.status)) { order: 2; }
+    #live > .status-wrap { order: 1; }
+    #live > .live, #live > .map-wrap { order: 2; }
   }
   @media (max-width: 640px) {
     .hero { padding-block: calc(var(--s800) + var(--s300)) var(--s600); }
     .facts { margin-top: var(--s600); gap: var(--s200) var(--s500); }
     .facts dd { font-size: 24px; line-height: 32px; }
     #live { gap: var(--s300); padding-bottom: var(--s700); }
+    #live > .live > :global(.stage) { --edge: var(--s200); aspect-ratio: 9 / 16; height: auto; max-height: 720px; }
   }
 </style>

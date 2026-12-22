@@ -48,6 +48,8 @@ const points = splitPoints(distanceKm, turnKm);
   .splits { width: 100%; border-collapse: collapse; }
   .splits th, .splits :global(td) { text-align: left; padding: var(--s200) var(--s75); border-top: 1px solid var(--line); white-space: nowrap; }
   .splits th { color: var(--muted); border-top: 0; padding-top: 0; }
+  .splits th:not(:first-child), .splits :global(td:not(:first-child)) { text-align: right; }
+  .splits th:last-child, .splits :global(td:last-child) { padding-right: 0; }
   .splits th:first-child, .splits :global(td:first-child) { padding-left: 0; }
   .splits :global(td.num) { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
   .splits :global(.chip) { font-size: 14px; line-height: 20px; color: var(--muted); }

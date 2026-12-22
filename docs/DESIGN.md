@@ -7,7 +7,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 ## Seitenaufbau einer Rennseite
 1. Schmale Navigationsleiste über die volle Breite mit Abschnittsmarkierung, Vollbildmenü auf dem Handy
 2. Hero, zentriert: Status, H1, ein Satz, eine Hauptaktion, Hinweis zur Schätzung, Eckdaten
-3. Live-Bereich: 3D-Ansicht über die volle Breite, darunter zwei Statuskacheln, mobil Status zuerst
+3. Live-Bereich: 3D-Ansicht randlos über die volle Fensterbreite, ihre Karten stehen in der Flucht der Seitenspalte. Darunter zwei Statuskacheln, mobil Status zuerst
 4. Tagline mit Wort-für-Wort-Einfärbung
 5. "So findest du mich unterwegs": 3 Schritte, Simulation, Spot, Cheering Spots
 6. Pinnwand
@@ -28,7 +28,8 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
 - Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
 - Farbverteilung etwa 60/30/10, 3D-Ansicht nicht mitgezählt: 60 % Grundfläche (`--bg`), 30 % zweite Fläche (`--band`, `--tile`), 10 % Blau. Als Fläche gibt es Blau (`.on-accent`) nur in der Kachel "Wo ist Dima?" und im Abschluss, Text darauf immer weiß
-- Akzente: Blau `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, nie für Buttons oder Text
+- Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien
+- Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
