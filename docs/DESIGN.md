@@ -10,7 +10,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 3. Live-Bereich: 3D-Ansicht randlos über die volle Fensterbreite, ihre Karten stehen in der Flucht der Seitenspalte. Darunter zwei Statuskacheln, mobil Status zuerst
 4. Tagline mit Wort-für-Wort-Einfärbung
 5. "So findest du mich unterwegs": 3 Schritte, Simulation, Spot, Cheering Spots
-6. Pinnwand
+6. Pinnwand, darunter Meldungen und Anmeldung (nur wenn eingerichtet)
 7. Zwischenzeiten und Strecke
 8. FAQ (7 Fragen)
 9. Abschluss mit derselben Hauptaktion
@@ -25,7 +25,7 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Abstände nur 2/4/8/12/16/24/32/40/48/64/80/96 px (`--s25` bis `--s900`), Radien nur Tailwind-Werte (Karten 24, Buttons rund)
 - Dunkelmodus: Flächen nur #000000, #1D1D1F, #2C2C2E, #424245, #636366
 - Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen. Eingabefelder haben einen Rand in `--field-line` (mindestens 3:1)
-- Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
+- Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Meldungen, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
 - Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
 - Farbverteilung etwa 60/30/10, 3D-Ansicht nicht mitgezählt: 60 % Grundfläche (`--bg`), 30 % zweite Fläche (`--band`, `--tile`), 10 % Blau. Als Fläche gibt es Blau (`.on-accent`) nur in der Kachel "Wo ist Dima?" und im Abschluss, Text darauf immer weiß
 - Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien

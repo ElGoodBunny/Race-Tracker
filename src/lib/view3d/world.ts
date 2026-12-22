@@ -2,24 +2,13 @@
 // osm.ts, the route and the landmarks all use it, so buildings and route line up.
 // x points east, y points north, in metres from the origin. toThree turns that into three.js axes.
 
-import type { CourseData, LatLng } from "../course";
+import type { CourseData } from "../course";
+import type { Local } from "../../../supabase/functions/_shared/course.ts";
 
-const R = 6371000;
+export { makeLocal, type Local } from "../../../supabase/functions/_shared/course.ts";
 
 /** Runner direction is averaged over this many metres before and after the position. */
 export const HEADING_M = 40;
-
-export interface Local {
-  origin: LatLng;
-  toXY(lat: number, lng: number): [number, number];
-}
-
-/** Equirectangular projection around `origin`. Keep the arithmetic as is: scene.json depends on it bit for bit. */
-export function makeLocal(origin: LatLng): Local {
-  const kx = (Math.cos((origin[0] * Math.PI) / 180) * Math.PI * R) / 180;
-  const ky = (Math.PI * R) / 180;
-  return { origin, toXY: (lat, lng) => [(lng - origin[1]) * kx, (lat - origin[0]) * ky] };
-}
 
 /** Scene metres to three.js axes: x east, y up, z south. The only place where north becomes -z. */
 export function toThree(x: number, y: number, up = 0): [number, number, number] {

@@ -8,6 +8,7 @@ import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
 import CourseMap from "../components/CourseMap.astro";
 import LiveStage, { type LiveRace } from "../components/LiveStage.astro";
+import Follow from "../components/Follow.astro";
 import Pinboard from "../components/Pinboard.astro";
 import Status from "../components/Status.astro";
 import Spots from "../components/Spots.astro";
@@ -59,7 +60,7 @@ const ogImage = existsSync(`public/og/${race.slug}.png`) ? `/og/${race.slug}.png
 const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
 ---
 
-<Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage}>
+<Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage} manifest={`/${race.slug}/app.webmanifest`}>
   <Nav slot="nav" brand={race.title} cta={cta} />
 
   <section class="wrap hero live-sec" id="hero" data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
@@ -105,6 +106,8 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 
   <Pinboard slug={race.slug} timezone={race.timezone} />
 
+  {!done && <Follow slug={race.slug} runner={race.runner} />}
+
   <div class="band">
     <Splits slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} netSec={net} />
   </div>
@@ -113,7 +116,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 
   <Settings slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} bib={race.bib} block={race.block} />
 
-  <a slot="foot" href="#einstellungen">Anmelden</a>
+  <a slot="foot" href="#einstellungen">Für die Crew</a>
   <a slot="foot" href="#hero">Nach oben</a>
 </Base>
 
