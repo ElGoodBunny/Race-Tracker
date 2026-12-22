@@ -2,13 +2,16 @@
 // (docs/decisions/2026-12-22-live-kachel-spots.md). Same points, same mixed source and same delay as the view, so the
 // card shows the km of the view, except while the view fades after a hole. Arrivals start from the shown measurement at its real time, so the delay is not in them.
 // Without telemetry, before the start and after the finish it is raceEstimate as before.
+import { forecastPace } from "../../../supabase/functions/_shared/course.ts";
 import type { CourseData } from "../course";
 import type { Estimate } from "../estimate";
-import { sampleAt, type ReplaySample } from "../replay";
+import { sampleAt } from "../replay";
 import { mixedSource } from "./source";
 import { raceEstimate, raceInputs, type RacePlan } from "./spots";
 import type { CheckpointRow, RaceRow } from "./supabase";
 import { LIVE_DELAY_S, LIVE_STALE_S, liveTime, rowsToPoints, statsPoints, type TelemetryRow } from "./telemetry";
+
+export { forecastPace };
 
 export interface LiveEstimate extends Estimate {
   /** Set while the km comes from the telemetry, also during a gap that runs on from the last measurement. */
@@ -21,28 +24,8 @@ export interface LiveEstimate extends Estimate {
   };
 }
 
-/** Up to 1 km the target pace counts, from 5 km on the measured one, in between it goes over. */
-const PACE_FROM_KM = 1;
-const PACE_FULL_KM = 5;
-/** Points up to here are before the start mat or on it: the start button is pressed early or late by some seconds. */
-const MAT_KM = 0.05;
-/** The limits of estimate(). */
-const MIN_PACE = 160;
-const MAX_PACE = 600;
 /** estimate() calls the runner "arriving" from here on. */
 const FINISH_GAP_KM = 0.05;
-
-/**
- * Seconds per km for the way ahead, at race time t and km. The plain average since the start multiplies every second
- * lost in the crowd of the first km: 30 s there would be more than 10 minutes at km 30. Card, spots and the panel of the 3D view take this one.
- */
-export function forecastPace(points: readonly ReplaySample[], t: number, km: number, targetPace: number): number {
-  const mat = points[points.findIndex((p) => p.km > MAT_KM) - 1] ?? { t: 0, km: 0 };
-  const run = km - mat.km;
-  const w = Math.max(0, Math.min(1, (run - PACE_FROM_KM) / (PACE_FULL_KM - PACE_FROM_KM)));
-  const pace = w ? targetPace + ((t - mat.t) / run - targetPace) * w : targetPace;
-  return Math.max(MIN_PACE, Math.min(MAX_PACE, pace));
-}
 
 export type Estimator = (race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], now: number) => LiveEstimate;
 

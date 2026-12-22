@@ -38,7 +38,7 @@ async function rowsAs<T>(role: "anon" | "authenticated", uid: string | null, sql
 
 beforeAll(async () => {
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -170,6 +170,13 @@ describe("official splits", () => {
     expect(await as("authenticated", ADMIN, split(10, 3000))).toBe("ok");
     expect(await as("authenticated", ADMIN, split(10, 2990))).toBe("ok");
     expect(await splits(10)).toEqual([2990]);
+  });
+
+  it("a correction gets the time of the correction, the milestones ignore splits from before the start", async () => {
+    await db.exec("update public.checkpoints set created_at = '2026-01-01' where race_slug = 'hamburg-2026' and src = 'official' and km = 10");
+    expect(await as("authenticated", CREW, split(10, 3120))).toBe("ok");
+    const { rows } = await db.query<{ fresh: boolean }>("select created_at > now() - interval '1 minute' fresh from public.checkpoints where race_slug = 'hamburg-2026' and src = 'official' and km = 10");
+    expect(rows).toEqual([{ fresh: true }]);
   });
 
   it("blocks a second official split per km on direct insert", async () => {
@@ -396,5 +403,71 @@ describe("weather", () => {
     await db.exec(`insert into public.weather select * from json_populate_recordset(null::public.weather, '${json}')`);
     const r = await db.query<{ n: number }>("select count(*)::int n from public.weather where model = 'best_match'");
     expect(r.rows[0].n).toBe(96);
+  });
+});
+
+describe("push subscriptions", () => {
+  const key = "B".padEnd(87, "x");
+  const auth = "a".repeat(22);
+  const apple = (n: number | string) => `https://web.push.apple.com/device-${n}`;
+  const save = (endpoint: string, slug = "berlin-2027") => `select public.save_push('${slug}', '${endpoint}', '${key}', '${auth}')`;
+  const claim = async (milestone: string, passed = "now()") =>
+    (await db.query<{ endpoint: string }>(`select endpoint from public.claim_push('berlin-2027', '2027-09-26T07:00Z', '${milestone}', ${passed}) order by endpoint`)).rows.map((r) => r.endpoint);
+
+  it("signed-in guests subscribe their device, without a session it is refused", async () => {
+    expect(await as("anon", null, save(apple(1)))).toMatch(/denied/);
+    expect(await as("authenticated", null, save(apple(1)))).toMatch(/permission denied for push/);
+    // No name needed: whoever only watches does not write on the pinboard.
+    expect(await as("authenticated", NOPROFILE, save(apple(1)))).toBe("ok");
+    expect(await as("authenticated", NOPROFILE, save(apple(1)))).toBe("ok");
+    expect(await count("push_subscriptions")).toBe(1);
+  });
+
+  it("nobody reads or writes the tables through the API, not even the admin", async () => {
+    await claim("start");
+    for (const [role, uid] of [["anon", null], ["authenticated", NOPROFILE], ["authenticated", ADMIN]] as const) {
+      for (const t of ["push_subscriptions", "push_sent"]) {
+        expect(await rowsAs(role, uid, `select * from public.${t}`), `${role} ${t}`).toEqual([]);
+        expect(await as(role, uid, `delete from public.${t}`)).toBe("ok");
+      }
+      expect(await as(role, uid, `insert into public.push_subscriptions (race_slug, user_id, endpoint, p256dh, auth) values ('berlin-2027', '${GUEST}', '${apple(9)}', '${key}', '${auth}')`)).toMatch(/denied/);
+      expect(await as(role, uid, "select * from public.claim_push('berlin-2027', now(), 'km5', now())")).toMatch(/permission denied for function/);
+    }
+    expect(await count("push_subscriptions")).toBe(1);
+    expect(await count("push_sent")).toBe(1);
+  });
+
+  it("only push services of browsers count as an address, the server posts there", async () => {
+    for (const bad of ["http://web.push.apple.com/x", "https://example.com/x", "https://web.push.apple.com.example.com/x", "https://web.push.apple.com@example.com/x", "https://web.push.apple.com:8443/x", "https://169.254.169.254/x", "https://x.example.com/.notify.windows.com/x"])
+      expect(await as("authenticated", GUEST, save(bad)), bad).toMatch(/check constraint/);
+    for (const good of ["https://fcm.googleapis.com/fcm/send/abc:def", "https://updates.push.services.mozilla.com/wpush/v2/abc", "https://wns2-par02p.notify.windows.com/w/?token=abc"]) {
+      expect(await as("authenticated", GUEST, save(good)), good).toBe("ok");
+      expect(await as("anon", null, `select public.remove_push('berlin-2027', '${good}')`)).toBe("ok");
+    }
+  });
+
+  it("each device gets a milestone once, later subscribers wait for the next one, a new start counts anew", async () => {
+    expect(await claim("km5", "now() - interval '1 day'")).toEqual([]);
+    expect(await claim("km5")).toEqual([apple(1)]);
+    expect(await claim("km5")).toEqual([]);
+    expect(await claim("km10")).toEqual([apple(1)]);
+    expect((await db.query("select * from public.claim_push('berlin-2027', '2027-09-26T08:00Z', 'km5', now())")).rows).toHaveLength(1);
+    expect((await db.query("select * from public.claim_push('hamburg-2026', '2027-09-26T08:00Z', 'km5', now())")).rows).toHaveLength(0);
+  });
+
+  it("the device can ask and leave without a session, only with its own address", async () => {
+    const has = (n: number) => rowsAs<{ ok: boolean }>("anon", null, `select public.has_push('berlin-2027', '${apple(n)}') ok`);
+    expect(await has(1)).toEqual([{ ok: true }]);
+    expect(await has(2)).toEqual([{ ok: false }]);
+    await as("anon", null, `select public.remove_push('berlin-2027', '${apple(1)}')`);
+    expect(await has(1)).toEqual([{ ok: false }]);
+    expect(await count("push_sent")).toBe(0);
+  });
+
+  it("at most 10 devices per account, and they go with the account", async () => {
+    for (let i = 0; i < 10; i++) expect(await as("authenticated", NOPROFILE, save(apple(`n${i}`)))).toBe("ok");
+    expect(await as("authenticated", NOPROFILE, save(apple("n10")))).toMatch(/push limit/);
+    await db.exec(`delete from auth.users where id = '${NOPROFILE}'`);
+    expect(await count("push_subscriptions")).toBe(0);
   });
 });
