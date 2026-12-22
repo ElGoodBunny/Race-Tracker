@@ -12,7 +12,16 @@ test("barcelona-2027: Zentrieren führt aus Folgen und Übersicht zum Läufer", 
   const follow = page.locator('#controls [data-mode="follow"]');
   // The opening ends in the follow mode.
   await expect(follow).toHaveAttribute("aria-pressed", "true");
-  await page.evaluate(() => (window as any).__live.pause());
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__live.pause();
+    w.__live.view.add({ frame: (f: any) => (w.__pose = { x: f.pose.x, y: f.pose.y, dist: f.pose.dist }), dispose() {} });
+  });
+  type Spot = { x: number; y: number; dist: number };
+  const pose = () => page.evaluate(() => (window as any).__pose as Spot);
+  const gap = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+  await page.waitForTimeout(1500);
+  const home = await pose();
 
   const center = page.locator("#center");
   const inside = await center.evaluate((n) => {
@@ -35,12 +44,16 @@ test("barcelona-2027: Zentrieren führt aus Folgen und Übersicht zum Läufer", 
     await center.tap();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await expect(center).not.toHaveClass(/\bon\b/);
-    // The runner's label is on screen once the flight has ended.
+    // Back where the camera was before, once the flight has ended.
+    await expect.poll(async () => { const p = await pose(); return gap(p, home) + Math.abs(p.dist - home.dist); }).toBeLessThan(1);
     await expect(page.locator(".label-runner")).toBeInViewport();
     expect(await page.evaluate(() => scrollY)).toBe(scrolled);
   };
 
   await drag();
+  // The page is scrolled here. The map used to jump by the scroll offset as soon as a finger took it (135 m and more).
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
+  expect(gap(await pose(), home)).toBeLessThan(40);
   await atRunner();
   await page.evaluate(() => (window as any).__live.view.setMode("overview"));
   await expect(follow).toHaveAttribute("aria-pressed", "false");

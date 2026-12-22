@@ -214,7 +214,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       // MapControls takes this finger over from here, as if it had just touched down.
       handing = true;
       const { pointerId, pointerType, clientX, clientY, isPrimary } = e;
-      canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId, pointerType, clientX, clientY, isPrimary, button: 0, buttons: 1, bubbles: true }));
+      // `view`: without it pageX/pageY ignore the scroll offset, and MapControls pans the map by it on the next move.
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { view: doc.defaultView, pointerId, pointerType, clientX, clientY, isPrimary, button: 0, buttons: 1, bubbles: true }));
       handing = false;
     }
   };
