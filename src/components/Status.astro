@@ -67,7 +67,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .basis :global(b) { color: var(--ink); font-weight: 600; }
   .basis :global(.chip) { flex-basis: 100%; font-size: 14px; line-height: 20px; font-weight: 600; }
   .basis :global(.chip.official) { color: var(--good); }
-  .basis :global(.chip.seen), .basis :global(.chip.plan) { color: var(--ink); }
+  .basis :global(.chip.live), .basis :global(.chip.seen), .basis :global(.chip.plan) { color: var(--ink); }
   /* The unit gets its own line where "23:59:59 bis Start" does not fit, always, so the tile keeps its height. */
   @media (max-width: 1250px) {
     .bignum small { display: block; margin-left: 0; }

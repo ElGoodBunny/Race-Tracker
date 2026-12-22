@@ -3,42 +3,51 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadGuest, type Guest } from "./guest";
 import { subscribeRace, type LiveState } from "./supabase";
+import { watchTelemetry, type TelemetryRow } from "./telemetry";
 
-interface Watch {
-  state: LiveState | null;
-  listeners: Set<(s: LiveState) => void>;
+interface Watch<T> {
+  last: { value: T } | null;
+  listeners: Set<(v: T) => void>;
   stop: () => void;
 }
-const watches = new WeakMap<SupabaseClient, Map<string, Watch>>();
+
+/** One connection per client and race for all watchers on the page, opened by the first one. */
+function shared<T>(open: (client: SupabaseClient, slug: string, cb: (v: T) => void) => () => void) {
+  const watches = new WeakMap<SupabaseClient, Map<string, Watch<T>>>();
+  return (client: SupabaseClient, slug: string, cb: (v: T) => void): (() => void) => {
+    const byRace = watches.get(client) ?? new Map<string, Watch<T>>();
+    watches.set(client, byRace);
+    const listener = (v: T) => cb(v);
+    const known = byRace.get(slug);
+    if (known) {
+      known.listeners.add(listener);
+      if (known.last) cb(known.last.value);
+    }
+    const watch: Watch<T> = known ?? { last: null, listeners: new Set([listener]), stop: () => {} };
+    if (!known) {
+      byRace.set(slug, watch);
+      watch.stop = open(client, slug, (value) => {
+        watch.last = { value };
+        for (const l of [...watch.listeners]) l(value);
+      });
+    }
+    return () => {
+      if (!watch.listeners.delete(listener) || watch.listeners.size) return;
+      watch.stop();
+      byRace.delete(slug);
+    };
+  };
+}
 
 /**
  * Follows a race like subscribeRace, but all watchers on the page share one channel.
  * A watcher that comes later gets the last state at once. The channel closes with the last watcher.
  * Returns the function that stops this watcher.
  */
-export function watchRace(client: SupabaseClient, slug: string, cb: (s: LiveState) => void): () => void {
-  const byRace = watches.get(client) ?? new Map<string, Watch>();
-  watches.set(client, byRace);
-  const listener = (s: LiveState) => cb(s);
-  const known = byRace.get(slug);
-  if (known) {
-    known.listeners.add(listener);
-    if (known.state) cb(known.state);
-  }
-  const watch: Watch = known ?? { state: null, listeners: new Set([listener]), stop: () => {} };
-  if (!known) {
-    byRace.set(slug, watch);
-    watch.stop = subscribeRace(client, slug, (s) => {
-      watch.state = s;
-      for (const l of [...watch.listeners]) l(s);
-    });
-  }
-  return () => {
-    if (!watch.listeners.delete(listener) || watch.listeners.size) return;
-    watch.stop();
-    byRace.delete(slug);
-  };
-}
+export const watchRace = shared<LiveState>(subscribeRace);
+
+/** The telemetry of a race like watchTelemetry, shared in the same way by the 3D view, the status card and the spots. */
+export const watchRows = shared<TelemetryRow[]>(watchTelemetry);
 
 export interface GuestStore {
   get(): Guest | null;
