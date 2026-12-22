@@ -63,7 +63,7 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
 
 <style>
   /* Fixed 1200 x 630 at any viewport. Sizes from the Tailwind scale, larger than on the page because chats show the image small. */
-  .og { font-family: "Geist Variable", sans-serif; width: 1200px; height: 630px; background: var(--bg); display: flex; align-items: center; gap: var(--s600); padding: var(--s600); }
+  .og { --f-mono: "Geist Variable", sans-serif; font-family: "Geist Variable", sans-serif; width: 1200px; height: 630px; background: var(--bg); display: flex; align-items: center; gap: var(--s600); padding: var(--s600); }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s300); }
   .name { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--muted); }
   .head { font-size: 72px; line-height: 72px; font-weight: 600; letter-spacing: -0.03em; }

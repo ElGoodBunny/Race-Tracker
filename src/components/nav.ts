@@ -10,6 +10,8 @@ export function startNav(): void {
   function setMenu(open: boolean) {
     toggle!.setAttribute("aria-expanded", String(open));
     toggle!.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
+    // The page behind the open menu takes no focus.
+    document.querySelectorAll("main, footer").forEach((n) => n.toggleAttribute("inert", open));
     if (open) {
       menu!.hidden = false;
       // Two frames, so the panel is in the layout before it fades in.
@@ -42,12 +44,12 @@ export function startNav(): void {
 
   // Current section: the one crossing the middle band of the screen.
   const links = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links a[data-spy]")];
+  const inBand = new Set<string>();
   const spy = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        for (const l of links) l.setAttribute("aria-current", String(l.dataset.spy === e.target.id));
-      }
+      for (const e of entries) e.isIntersecting ? inBand.add(e.target.id) : inBand.delete(e.target.id);
+      const current = links.filter((l) => inBand.has(l.dataset.spy!)).pop();
+      for (const l of links) l.setAttribute("aria-current", String(l === current));
     },
     { rootMargin: "-45% 0px -50% 0px" },
   );

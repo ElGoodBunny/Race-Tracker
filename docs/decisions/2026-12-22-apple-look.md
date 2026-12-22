@@ -32,12 +32,22 @@ Dima (22.12.): Apple ist nur ein Beispiel, Anregungen sollen aus der Taste Engin
 - Molecula wechselt zwischen hellen und dunklen Flächen. Das macht die Seite mit den Streifen schon
 - Nicht übernommen: Schreibmaschinenschrift und Rubrikzeilen (STROBE, Molecula), Gelb oder Orangerot auf Schwarz (Performr, Oval). Genau das wirkte vorher nach KI
 
+## Nachtrag: Prüfung vor dem Merge
+Dima (22.12.) wollte vor dem Übernehmen alles noch einmal geprüft haben. Vier unabhängige Prüfer (Code, Optik, Bedienbarkeit, Live-Zustände) haben den Stand 4a81f32 gelesen und gemessen. Behoben:
+- Grauer Text auf den Glaskarten lag hell bei 3,1:1 bis 3,9:1. Eigener Ton `--glass-muted`, auch in der Navigation. Der Kartenhinweis hat eine deckende Fläche
+- Handy: Menüknopf bei 320 px unsichtbar, Menü im Querformat nicht scrollbar, 3D-Ansicht im Querformat höher als der Bildschirm, Knöpfe und Felder unter 44 px
+- Countdown brach auf dem Handy um, die Kachel sprang. Die Einheit steht dort jetzt immer in einer eigenen Zeile
+- Schon vorher da, aber wichtig für den Renntag: Im echten Rennen verschwanden Folgen, Übersicht und Zentrieren, und im Panel stand weiter "Probelauf". Jetzt gehen nur Uhr und Hinweis weg (`e2e/hud.e2e.ts` hält das fest)
+- Ein Ladefehler sah aus wie eine leere Pinnwand oder Spotliste. Beide sagen jetzt, dass sie nicht erreichbar sind
+- Skip-Link, Fokus hinter dem offenen Menü, weiches Scrollen trotz reduzierter Bewegung, Kontrastmodus von Windows
+
 ## Was gleich bleibt
 - Der Tracker folgt weiter dem Hell- oder Dunkelmodus des Geräts
-- Texte, Reihenfolge der Abschnitte und die ganze Live-Logik. Kein Skript hat sich geändert
+- Reihenfolge der Abschnitte, Schätzung und Live-Daten. In `src/lib/` hat sich nichts geändert
 - Keine Apple-Logos, -Bilder oder -Icons
 
 ## Folgen
 - Die Pins der Spots behalten ihre sechs Farben, darunter Orange. Sie unterscheiden Personen
 - `CLAUDE.md` nennt in der Kurzfassung noch Geist und Geist Mono. Die Datei ist ohne Freigabe tabu, die Zeile muss beim Merge angepasst werden
+- `docs/tasks/080-claude-ergebnis-ansicht.md` rechnet noch mit dem alten Blau der Strecke (`--heat-3` gleich `--route`). Vor dem Bau neu rechnen
 - Bilder: `2026-12-22-apple-look/`, vorher und nachher

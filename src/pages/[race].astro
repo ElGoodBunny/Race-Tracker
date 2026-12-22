@@ -60,12 +60,12 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
 ---
 
 <Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage}>
-  <Nav brand={race.title} cta={cta} />
+  <Nav slot="nav" brand={race.title} cta={cta} />
 
   <section class="wrap hero live-sec" id="hero" data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
     <span class={`pill caption-4${done ? " done" : ""}`}><span class="dot"></span><span id="hero-phase">{done ? "Im Ziel" : "Vor dem Start"}</span></span>
     <h1 class="heading-1">{race.title}</h1>
-    <p class="heading-6 sub">{owner} Rennen am {dateFmt.format(planned)}, Start {startFmt.format(planned)} Uhr.</p>
+    <p class="heading-6 sub">{owner} Rennen am {dateFmt.format(planned).replace(". ", ".\u00a0")}, Start {startFmt.format(planned)} Uhr.</p>
     <div class="actions">
       <a class="btn primary lg button-lg" id="hero-cta" data-cta href={cta.href}><span id="hero-cta-label" data-cta-label>{cta.label}</span></a>
       <a class="more-link button-lg" href="/">Alle Rennen<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg></a>
@@ -132,7 +132,10 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
         // Without WebGL or when loading fails, the 2D map underneath gets its live layer (docs/tasks/034-claude-karte.md).
-        const fallback = () => document.dispatchEvent(new Event("stage-fallback"));
+        const fallback = () => {
+          stage.classList.add("flat");
+          document.dispatchEvent(new Event("stage-fallback"));
+        };
         import("../components/live-stage")
           .then(({ startLive }) => startLive(stage))
           .then((ok) => ok || fallback())
@@ -148,7 +151,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   .hero { padding-block: calc(var(--s900) + var(--s600)) var(--s700); display: flex; flex-direction: column; align-items: center; text-align: center; }
   .hero .pill { font-size: 16px; line-height: 24px; }
   .hero h1 { max-width: 880px; margin-top: var(--s100); }
-  .sub { margin-top: var(--s200); color: var(--muted); font-weight: 400; max-width: 680px; }
+  .sub { text-wrap: balance; margin-top: var(--s200); color: var(--muted); font-weight: 400; max-width: 680px; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s100) var(--s300); margin-top: var(--s400); }
   .more-link { display: inline-flex; align-items: center; gap: var(--s50); padding-block: var(--s75); text-decoration: none; }
   .more-link:hover { text-decoration: underline; }
@@ -162,7 +165,13 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   /* The 3D view is the product picture: edge to edge, its cards stay in line with the page column (1220px with 24px inside). */
   #live > .live > :global(.stage) { --edge: max(var(--s300), calc(50% - 586px)); aspect-ratio: auto; height: clamp(560px, 80svh, 880px); border-radius: 0; }
   #live > .live > :global(.controls) { padding-inline: var(--s200); }
+  /* Without 3D the camera buttons have nothing to do. */
+  #live > .live > :global(.stage.flat ~ .controls) { display: none; }
   .map-wrap, .status-wrap { width: 100%; }
+  /* Phone held sideways: the whole view fits below the navigation bar. */
+  @media (min-width: 641px) and (max-height: 500px) {
+    #live > .live > :global(.stage) { height: calc(100svh - 52px); }
+  }
   #live { display: flex; flex-direction: column; gap: var(--s500); padding-bottom: var(--s900); }
   /* On the phone the status comes before the map (docs/DESIGN.md, page layout point 3). */
   @media (max-width: 900px) {
@@ -175,5 +184,9 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
     .facts dd { font-size: 24px; line-height: 32px; }
     #live { gap: var(--s300); padding-bottom: var(--s700); }
     #live > .live > :global(.stage) { --edge: var(--s200); aspect-ratio: 9 / 16; height: auto; max-height: 720px; }
+    #live > .live > :global(.stage.flat) { aspect-ratio: 1; }
+  }
+  @media (max-width: 359px) {
+    .hero h1 { font-size: 36px; line-height: 40px; }
   }
 </style>

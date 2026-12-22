@@ -41,7 +41,9 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
   function render() {
     const items = feed(state, guests.get()?.id ?? null);
     if (state.status === "loading" && !items.length) return empty("Pinnwand lädt.");
-    if (!items.length) return empty("Noch ruhig hier. Schreib Dima was Motivierendes.");
+    hint.hidden = state.status !== "offline";
+    hint.textContent = "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast.";
+    if (!items.length) return empty(state.status === "offline" ? "Die Nachrichten sind gerade nicht erreichbar." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
     board.replaceChildren(
       ...items.map((m) => {
         const d = document.createElement("div");
@@ -75,8 +77,6 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
         return d;
       }),
     );
-    hint.hidden = state.status !== "offline";
-    hint.textContent = "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast.";
   }
 
   const prompt = guestPrompt($<HTMLFormElement>("board-guest"), db, setBusy);

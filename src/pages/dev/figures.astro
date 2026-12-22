@@ -50,7 +50,7 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
   .seg { display: inline-flex; padding: var(--s25); border-radius: 9999px; background: var(--surface-2); }
   .seg button, .btn { height: var(--s500); padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .seg button { background: transparent; color: var(--muted); }
-  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--thumb); color: var(--ink); }
   .btn { background: var(--pressed); color: var(--pressed-ink); }
   @media (max-width: 640px) {
     .page { padding-block: var(--s600) 0; }

@@ -75,7 +75,7 @@ const placeholder = Astro.slots.has("placeholder");
         </div>
         <p class="caption-4 muted">Splits</p>
         <ol class="splits" id="hud-splits"></ol>
-        <p class="caption-5 muted" id="note"></p>
+        <p class="caption-5 muted" id="note" data-replay></p>
       </div>
       <p class="caption-5 muted sheet-credit">© OpenStreetMap-Mitwirkende<span class="wx-credit" hidden>, Wetter: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Modellwerte</span></p>
     </aside>
@@ -95,14 +95,14 @@ const placeholder = Astro.slots.has("placeholder");
     </div>
     <button type="button" class="button-sm solo" id="center">Zentrieren</button>
     {dev && <button type="button" class="button-sm solo" id="outage">Ausfall 60 s</button>}
-    <div class="seg" role="group" aria-label="Uhr">
+    <div class="seg" role="group" aria-label="Uhr" data-replay>
       <button type="button" class="button-sm" id="play" aria-pressed="true">Pause</button>
       <button type="button" class="button-sm" data-speed="1" aria-pressed="false">1×</button>
       <button type="button" class="button-sm" data-speed="10" aria-pressed="true">10×</button>
       <button type="button" class="button-sm" data-speed="60" aria-pressed="false">60×</button>
     </div>
     {/* On the phone the panel note is in the closed sheet, so the race page says it here: test run or recording. */}
-    {!dev && <p class="body-6 muted">{races[0].note}</p>}
+    {!dev && <p class="body-6 muted" data-replay>{races[0].note}</p>}
   </div>
 
 <style>
@@ -112,12 +112,12 @@ const placeholder = Astro.slots.has("placeholder");
   /* The labels are built in labels.ts, so they need :global. Positioned only by transform, from the top left. */
   .labels :global(.label) { position: absolute; left: 0; top: 0; white-space: nowrap; padding: var(--s25) var(--s75); border-radius: 9999px; color: var(--ink); border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .labels :global(.label-runner) { display: flex; align-items: center; gap: var(--s50); padding-left: var(--s25); color: var(--route-ink); background: var(--route); border-color: var(--route); }
-  .labels :global(.label-km) { color: var(--muted); }
+  .labels :global(.label-km) { color: var(--glass-muted); }
   .labels :global(.label-name) { padding: 0 var(--s75); border-radius: 9999px; font-weight: 600; text-transform: uppercase; color: var(--route); background: var(--route-ink); }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s300); text-align: center; }
   .fallback[hidden], .top[hidden], .stat[hidden], .panel[hidden], .bar[hidden], .controls[hidden], [hidden] { display: none; }
   /* Overlays on the map: translucent with blur, as in the video (docs/DESIGN.md, Ergänzung 12.11.) */
-  .card { margin: 0; padding: var(--s100) var(--s200); border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-clear-filter); backdrop-filter: var(--glass-clear-filter); }
+  .card { --muted: var(--glass-muted); margin: 0; padding: var(--s100) var(--s200); border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-clear-filter); backdrop-filter: var(--glass-clear-filter); }
   /* Ends left of the panel, so a third card never slides under it on narrow desktops. */
   .top { position: absolute; left: var(--edge); right: calc(300px + var(--edge) + var(--s200)); top: var(--s200); display: flex; flex-wrap: wrap; gap: var(--s100); pointer-events: none; }
   .stat .title-2 { white-space: nowrap; }
@@ -131,7 +131,7 @@ const placeholder = Astro.slots.has("placeholder");
   .grip, .sheet-credit { display: none; }
   .head { display: flex; flex-direction: column; gap: var(--s25); }
   .progress { display: flex; flex-direction: column; gap: var(--s75); }
-  .track { height: var(--s75); border-radius: 9999px; background: var(--surface-2); overflow: hidden; }
+  .track { height: var(--s75); border-radius: 9999px; background: var(--line); overflow: hidden; }
   .fill { height: 100%; background: var(--route); transform-origin: left; transform: scaleX(0); }
   .values { display: flex; flex-direction: column; gap: var(--s75); }
   .values div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s200); }
@@ -158,18 +158,19 @@ const placeholder = Astro.slots.has("placeholder");
   .splits :global(.split-bar) { height: var(--s75); border-radius: 9999px; background: var(--route); transform-origin: left; }
   /* Camera buttons on the map, like the bar in the video (frame-05.jpg) */
   .bar { position: absolute; right: calc(300px + var(--edge) + var(--s200)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--s25); padding: var(--s25); border-radius: 24px; }
-  .bar button { width: var(--s500); height: var(--s500); border: 0; border-radius: 9999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
+  .bar button { width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .bar button[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); }
   .toast { position: absolute; left: 50%; bottom: var(--s500); margin: 0; padding: var(--s100) var(--s200); border-radius: 9999px; background: var(--toast); color: var(--toast-ink); opacity: 0; transform: translate(-50%, var(--s100)); transition: opacity var(--t-color) var(--ease), transform var(--t-move) var(--ease); pointer-events: none; white-space: nowrap; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
   /* The weather credit must be a link next to the data (Open-Meteo licence), so it takes clicks while the line does not. */
   .wx-credit a { pointer-events: auto; color: inherit; }
-  .credit { position: absolute; right: calc(300px + var(--edge) + var(--s200)); bottom: var(--s75); pointer-events: none; }
+  .credit { position: absolute; right: calc(300px + var(--edge) + var(--s200)); bottom: var(--s75); max-width: calc(100% - 300px - 2 * var(--edge) - var(--s200)); padding: var(--s25) var(--s75); border-radius: 12px; background: var(--surface); pointer-events: none; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s200); }
   .seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; padding: var(--s25); border-radius: 24px; background: var(--surface-2); }
-  .seg button, .seg a, .solo { height: var(--s500); padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
+  .seg button, .seg a, .solo { height: 44px; padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .seg a { display: inline-flex; align-items: center; text-decoration: none; }
   .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--thumb); color: var(--ink); }
+  .seg[hidden], .controls p[hidden] { display: none; }
   .solo { background: var(--surface-2); }
   /* The camera is free: this button is the way back. */
   .solo.on { background: var(--pressed); color: var(--pressed-ink); }
@@ -198,7 +199,7 @@ const placeholder = Astro.slots.has("placeholder");
     .trail { display: none; }
     /* "Rennzeit" and "Live" in one line in the narrow card, a second line would make the whole bar taller (065). */
     .cap { flex-wrap: nowrap; column-gap: var(--s50); white-space: nowrap; }
-    .bar { right: var(--s100); top: calc(var(--s800) + var(--s300)); transform: none; }
+    .bar { right: var(--s100); top: calc(var(--s900) + var(--s300)); transform: none; }
     .toast { bottom: auto; top: calc(var(--s900) + var(--s400)); }
     /* The sheet covers the bottom of the map, so the credit moves into it. */
     .credit { display: none; }
@@ -206,12 +207,18 @@ const placeholder = Astro.slots.has("placeholder");
     /* Bottom sheet: collapsed shows place, progress, pace and data; the grip opens the rest. */
     .panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 75%; gap: var(--s100); border-radius: 24px 24px 0 0; border-bottom: 0; padding: 0 var(--s200) var(--s100); }
     .head { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--s25) var(--s100); }
-    .grip { display: flex; justify-content: center; align-self: stretch; height: var(--s300); border: 0; background: transparent; cursor: pointer; }
-    .grip span { width: var(--s500); height: var(--s50); border-radius: 9999px; background: var(--line); }
+    .grip { position: relative; flex: none; display: flex; justify-content: center; align-items: center; align-self: stretch; height: var(--s300); border: 0; background: transparent; cursor: pointer; }
+    .grip span { width: var(--s500); height: var(--s50); border-radius: 9999px; background: var(--muted); }
+    /* 44px to tap, the lower part lies over the heading. */
+    .grip::after { content: ""; position: absolute; inset: 0 0 calc(-1 * (44px - var(--s300))); }
     .panel:not(.open) .more, .panel:not(.open) #panel-more { display: none; }
     /* The open sheet reaches up to the bar, so the bar steps aside until it closes. */
     .panel.open ~ .bar { display: none; }
-    .values { flex-direction: row; flex-wrap: wrap; gap: var(--s75) var(--s300); }
+    .panel:not(.open) .values { flex-direction: row; flex-wrap: wrap; gap: var(--s75) var(--s300); }
+  }
+  /* Phone held sideways: the panel keeps the main values, so it fits next to the runner. */
+  @media (min-width: 641px) and (max-height: 500px) {
+    .panel .more, #panel-more { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .toast, .scrollable canvas, .scrollable .labels, .scrollable .top, .scrollable .panel, .scrollable .bar, .scrollable .credit { transition: none; }

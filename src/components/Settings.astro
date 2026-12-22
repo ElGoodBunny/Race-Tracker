@@ -126,8 +126,9 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .lt { padding-top: var(--s200); }
   .split-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s200); align-items: end; }
   .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
-  input[type=email], input[type=datetime-local], select { width: 100%; min-width: 0; padding: var(--s75) var(--s100); border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; transition: border-color var(--t-color) var(--ease); }
+  input[type=email], input[type=datetime-local], select { width: 100%; min-width: 0; min-height: 44px; padding: var(--s75) var(--s100); border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); font: inherit; transition: border-color var(--t-color) var(--ease); }
   input[type=email]:hover, input[type=datetime-local]:hover, select:hover { border-color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--bad); }
   .cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .cp-list :global(li) { display: flex; align-items: center; gap: var(--s100); padding-block: var(--s50); border-top: 1px solid var(--line); }
   .cp-list :global(li .mono) { color: var(--muted); }

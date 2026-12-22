@@ -59,7 +59,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 </script>
 
 <style>
-  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); align-items: start; }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s100); flex-wrap: wrap; margin-bottom: var(--s200); }
   .card-head h3 { margin: 0; }
   .spot-form { display: grid; gap: var(--s100); margin-top: var(--s200); }
@@ -70,13 +70,15 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .list :global(li) { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--s100); align-items: center; padding: var(--s100) 0; border-top: 1px solid var(--line); }
   .list :global(li:first-child) { border-top: 0; padding-top: 0; }
   .list :global(li.empty-row) { display: block; }
-  .list :global(li.mine) { margin-inline: calc(-1 * var(--s100)); padding-inline: var(--s100); border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .list :global(li.mine) { margin-inline: calc(-1 * var(--s100)); padding-inline: var(--s100); border-radius: 12px; background: var(--field); }
+  .list :global(li.mine:first-child) { padding-top: var(--s100); }
   .list :global(li.mine + li) { border-top-color: transparent; }
-  .list :global(li.passed) { opacity: 0.6; }
+  .list :global(li.passed .sw) { opacity: 0.4; }
+  .list :global(li.passed .name) { color: var(--muted); }
   .list :global(.sw) { width: 12px; height: 16px; border-radius: 2px; }
   .list :global(.name) { overflow-wrap: anywhere; }
   .list :global(li.mine .name) { font-weight: 600; }
-  .list :global(.sub) { color: var(--muted); }
+  .list :global(.sub) { color: var(--muted); overflow-wrap: anywhere; }
   .list :global(.right) { display: flex; align-items: center; gap: var(--s75); }
   .list :global(.when) { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .list :global(.when small) { display: block; font-family: var(--f-body); color: var(--muted); }

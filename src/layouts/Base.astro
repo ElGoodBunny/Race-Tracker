@@ -47,6 +47,7 @@ const imageUrl = site && image && new URL(image, site).href;
   </head>
   <body>
     <a class="skip" href="#main">Zum Inhalt</a>
+    <slot name="nav" />
     <main id="main">
       <slot />
     </main>
@@ -60,4 +61,5 @@ const imageUrl = site && image && new URL(image, site).href;
 
 <style is:global>
   .foot { padding-block: var(--s900) var(--s400); }
+  .foot a { display: inline-block; padding-block: var(--s100); }
 </style>

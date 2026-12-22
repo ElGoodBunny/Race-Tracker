@@ -43,7 +43,7 @@ const { slug, timezone } = Astro.props;
   .board { display: flex; flex-direction: column; gap: var(--s200); max-height: 464px; overflow-y: auto; padding-right: var(--s50); }
   .board :global(.msg) { display: flex; flex-direction: column; gap: var(--s25); }
   .board :global(.msg .h) { display: flex; gap: var(--s75); align-items: center; flex-wrap: wrap; }
-  .board :global(.msg .h b) { font-weight: 600; }
+  .board :global(.msg .h b) { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
   .board :global(.msg .h span) { color: var(--muted); font-family: var(--f-mono); }
   .board :global(.msg .t) { overflow-wrap: anywhere; }
   .board :global(.msg.seen .t) { font-weight: 600; color: var(--link); }

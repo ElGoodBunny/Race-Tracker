@@ -96,12 +96,14 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
   /** Points of the live telemetry for the statistics: all sources of the race, not only the one the view follows (074). */
   let livePts: ReturnType<typeof statsPoints> = [];
+  /** Clock and "Probelauf" belong to the recording. The camera buttons stay, live the view needs a way back too. */
+  const showReplay = (on: boolean) => stage.parentElement!.querySelectorAll<HTMLElement>("[data-replay]").forEach((n) => (n.hidden = !on));
   /**
    * Live or recording decides the controls and which points the statistics take. Rows, start and finish, and since the
    * revision also checkpoints (showsLive) change it, so everything that changes them calls this.
    */
   function refreshMode() {
-    el("controls").hidden = liveOn();
+    showReplay(!liveOn());
     stats = createStats(liveOn() ? livePts : known());
     splitCount = -1;
   }
@@ -135,7 +137,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       newestT = null;
       shownEmpty = false;
     }
-    el("controls").hidden = liveOn();
+    showReplay(!liveOn());
     showWho();
     if (live) {
       applyTelemetry();

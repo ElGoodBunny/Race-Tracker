@@ -24,12 +24,12 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Größen nur aus der Tailwind-Skala, jede Textart als benannter Stil (`heading-1` bis `caption-5`)
 - Abstände nur 2/4/8/12/16/24/32/40/48/64/80/96 px (`--s25` bis `--s900`), Radien nur Tailwind-Werte (Karten 24, Buttons rund)
 - Dunkelmodus: Flächen nur #000000, #1D1D1F, #2C2C2E, #424245, #636366
-- Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen
+- Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen. Eingabefelder haben einen Rand in `--field-line` (mindestens 3:1)
 - Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
 - Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
 - Farbverteilung etwa 60/30/10, 3D-Ansicht nicht mitgezählt: 60 % Grundfläche (`--bg`), 30 % zweite Fläche (`--band`, `--tile`), 10 % Blau. Als Fläche gibt es Blau (`.on-accent`) nur in der Kachel "Wo ist Dima?" und im Abschluss, Text darauf immer weiß
 - Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien
-- Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, nie für Buttons oder Text
+- Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, in der 2D-Karte und im Vorschaubild auch für den Startpunkt und den Ring um Spots. Nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
@@ -45,9 +45,9 @@ Ausgewählt aus dem Skill apple-design (github.com/dickwu/apple-design-skill), S
 ### Glas (Overlays auf der Karte)
 - Zwei Ebenen: Inhalt (Karte, 3D-Szene, Abschnitte der Seite) ist nie Glas. Glas gibt es nur für Bedienelemente, die über der Karte schweben: Navigation, HUD-Karten, Panel, Kartenbuttons, Meldungen
 - Sparsam: höchstens drei Glasflächen gleichzeitig sichtbar, nie Glas auf Glas
-- Zwei Stärken. Normal für alles mit Text (HUD, Panel, Meldungen): Unschärfe 24 px, Füllung 72 % wie `--nav-bg`. Klar nur für reine Icon-Buttons über der Karte: Unschärfe 12 px, Füllung 40 %. Liegt helles Kartenmaterial darunter, bekommt klares Glas eine dunkle Abdunklung von 35 %
+- Zwei Stärken. Normal für alles mit Text (HUD, Panel, Meldungen): Unschärfe 24 px, Füllung 72 % (`--glass`), die Navigation 80 % (`--nav-bg`). Klar nur für reine Icon-Buttons über der Karte: Unschärfe 12 px, Füllung 40 %. Liegt helles Kartenmaterial darunter, bekommt klares Glas eine dunkle Abdunklung von 35 %
 - Rand: 1 px in `--line` mit 50 % Deckkraft, damit die Fläche sich vom Kartengrund löst. Keine zusätzlichen Schatten im Dunkelmodus
-- Farbe auf Glas sparsam: Text und Icons in `--ink` und `--muted`. Farbig nur Status (Live, geschätzt) und höchstens eine Hauptaktion je Ansicht, dann farbiger Hintergrund statt farbiger Schrift
+- Farbe auf Glas sparsam: Text und Icons in `--ink`, Grau nur als `--glass-muted`. Das normale `--muted` fällt über Strecke und Hauswänden unter 4,5:1. Farbig nur Status (Live, geschätzt) und höchstens eine Hauptaktion je Ansicht, dann farbiger Hintergrund statt farbiger Schrift
 - Kontrast gilt an der ungünstigsten Stelle: Text auf Glas muss auch über Wasser, Parks und der Route 4,5:1 schaffen. Prüfen mit der Karte in der Ruhelage und beim Mitfahren
 - Fallbacks: bei `prefers-reduced-transparency: reduce` und bei `prefers-contrast: more` werden Glasflächen deckend (`--surface`), der Rand wird voll `--line`. Safari kennt `prefers-reduced-transparency` nicht, deshalb muss die Fläche auch ohne diese Abfrage lesbar sein
 - Performance: `backdrop-filter` über der laufenden 3D-Szene ist teuer. Glasflächen klein halten, keine Glasfläche über die ganze Breite auf dem Handy

@@ -65,10 +65,13 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .stats :global(dd) { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .basis { margin: 0; color: var(--muted); display: flex; gap: var(--s75); align-items: center; flex-wrap: wrap; }
   .basis :global(b) { color: var(--ink); font-weight: 600; }
-  .basis :global(.chip) { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .basis :global(.chip) { flex-basis: 100%; font-size: 14px; line-height: 20px; font-weight: 600; }
   .basis :global(.chip.official) { color: var(--good); }
-  .basis :global(.chip.seen) { color: var(--link); }
-  .basis :global(.chip.plan) { color: var(--ink); }
+  .basis :global(.chip.seen), .basis :global(.chip.plan) { color: var(--ink); }
+  /* The unit gets its own line where "23:59:59 bis Start" does not fit, always, so the tile keeps its height. */
+  @media (max-width: 1250px) {
+    .bignum small { display: block; margin-left: 0; }
+  }
   @media (max-width: 1100px) {
     .bignum { font-size: 72px; line-height: 72px; }
   }
@@ -80,5 +83,8 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
     .bignum { font-size: 60px; line-height: 60px; }
     .stats :global(dd) { font-size: 20px; line-height: 28px; }
     .stats :global(div) { padding-block: var(--s100); }
+  }
+  @media (max-width: 400px) {
+    .bignum { font-size: 48px; line-height: 48px; }
   }
 </style>

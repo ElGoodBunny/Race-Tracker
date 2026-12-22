@@ -53,7 +53,7 @@ const final = finalText(done ? "done" : "pre");
   details[open] > summary .tog { transform: rotate(45deg); }
   .final { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s300); }
   .final-title { max-width: 680px; margin: 0; }
-  .sub { margin: 0; max-width: 560px; color: var(--muted); font-weight: 400; }
+  .sub { text-wrap: balance; margin: 0; max-width: 560px; color: var(--muted); font-weight: 400; }
   @media (prefers-reduced-motion: reduce) {
     .tog { transition: none; }
   }
