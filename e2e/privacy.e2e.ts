@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const PAGES = ["/", "/hamburg-2026", "/barcelona-2027"];
+const PAGES = ["/", "/hamburg-2026", "/barcelona-2027", "/impressum", "/datenschutz"];
 
 try {
   process.loadEnvFile();

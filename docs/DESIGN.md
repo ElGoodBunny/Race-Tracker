@@ -15,7 +15,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 8. FAQ (7 Fragen)
 9. Abschluss mit derselben Hauptaktion
 10. Einstellungen (nur Dima)
-11. Footer mit Quellen
+11. Footer mit Quellen, Impressum und Datenschutz
 
 Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen" (#live), im Ziel "Zeiten ansehen" (#ergebnis).
 
@@ -127,4 +127,4 @@ Ausgewählt aus ui-skills (github.com/ibelick/ui-skills, MIT): fixing-motion-per
 - Vorschau auf einer echten URL prüfen, nicht auf localhost
 
 ## Bewusst nicht übernommen
-Rechtliches, 404, Cookie-Banner: für einen privaten Tracker ohne Tracking nicht passend. Bei öffentlicher Domain neu prüfen (Fable-Checkpoint C).
+404, Cookie-Banner: für einen privaten Tracker ohne Tracking nicht passend. Bei öffentlicher Domain neu prüfen (Fable-Checkpoint C). Impressum und Datenschutz gibt es seit dem 22.12.2026 (`docs/decisions/2026-12-22-rechtliches.md`).
