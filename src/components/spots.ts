@@ -2,11 +2,13 @@
 import type { CourseData } from "../lib/course";
 import { landmarkNear } from "../lib/course";
 import { fmtClock, fmtIn, fmtKm } from "../lib/format";
-import { guestStore, watchRace } from "../lib/live/page";
-import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, raceEstimate, spotEta, type RacePlan } from "../lib/live/spots";
+import { guestStore } from "../lib/live/page";
+import type { LiveEstimate } from "../lib/live/live-estimate";
+import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, spotEta, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
+import { followRace } from "./live-estimate";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 /** Same colours and order as the pins in 3D: by km, flag-1 to flag-6. */
@@ -49,24 +51,25 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const db = client;
   const guests = guestStore(db);
   let state: LiveState = emptyState();
+  const live = followRace(slug, plan);
   let busy = false;
 
   /** Time and the line under it, like the legacy list: "vorbei" or the arrival, by plan before the start. */
-  function when(km: number, now: number, est: ReturnType<typeof raceEstimate>) {
+  function when(km: number, now: number, est: LiveEstimate) {
     const eta = spotEta(est, km);
-    if (eta.passed) return { passed: true, big: "vorbei", small: est.phase === "pre" ? "" : "geschätzt" };
+    if (eta.passed) return { passed: true, big: "vorbei", small: est.phase === "pre" ? "" : est.live?.measured ? "gemessen" : "geschätzt" };
     if (eta.at == null) return { passed: false, big: "k. A.", small: "" };
     return { passed: false, big: fmtClock(eta.at, tz), small: est.phase === "pre" ? "nach Plan" : fmtIn(eta.at - now) };
   }
 
-  function renderMine(mine: SpotRow[], now: number, est: ReturnType<typeof raceEstimate>) {
+  function renderMine(mine: SpotRow[], now: number, est: LiveEstimate) {
     if (state.status === "loading" && !state.spots.length) return mineView.replaceChildren(text("p", "hint body-6", "Spots laden."));
     if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann Dima bei dir ist."));
     // The next own spot ahead, after the last one passed the last.
     const s = mine.find((m) => !spotEta(est, m.km).passed) ?? mine[mine.length - 1];
     const w = when(s.km, now, est);
     const big = est.phase === "done" ? "Im Ziel" : w.passed ? "Vorbei" : w.big;
-    const small = est.phase === "done" ? "" : w.passed ? "laut Schätzung" : w.small;
+    const small = est.phase === "done" ? "" : w.passed ? (est.live?.measured ? "gemessen" : "laut Schätzung") : w.small;
     const eta = text("p", "eta heading-3", big);
     if (small) eta.append(text("small", "", small));
     mineView.replaceChildren(text("p", "eyebrow body-6", `${s.name} · km ${fmtKm(s.km)}`), eta);
@@ -75,7 +78,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   function render() {
     const now = Date.now();
     const me = guests.get()?.id ?? null;
-    const est = raceEstimate(state.race, state.checkpoints, plan, now);
+    const est = live.at(now);
     const spots = state.spots;
     renderMine(spots.filter((s) => isMine(s, me)), now, est);
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
@@ -183,7 +186,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   form.hidden = false;
   guests.on(render);
   guests.load().catch(() => {});
-  watchRace(db, slug, (s) => {
+  live.watch(db, (s) => {
     state = s;
     render();
   });
