@@ -3,7 +3,7 @@ import replay from "../public/data/hamburg-2026/replay.json";
 import { createClock } from "../src/lib/live/clock";
 import raceJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
-import { PACE_WINDOW_S, replaySource, rescaleSource } from "../src/lib/live/source";
+import { PACE_WINDOW_S, replaySource, rescaleSource, timeAtKm } from "../src/lib/live/source";
 
 const source = replaySource(replay);
 
@@ -104,5 +104,13 @@ describe("rescaleSource (demo with data from Hamburg on the Barcelona course)", 
       expect(km).toBeGreaterThanOrEqual(last);
       last = km;
     }
+  });
+});
+
+describe("timeAtKm", () => {
+  it("finds the time of a km, and the ends", () => {
+    for (const km of [0.5, 10, 21]) expect(source.sampleAt(timeAtKm(source, km)).km).toBeCloseTo(km, 2);
+    expect(timeAtKm(source, 0)).toBe(0);
+    expect(timeAtKm(source, 99)).toBeCloseTo(source.duration, 1);
   });
 });
