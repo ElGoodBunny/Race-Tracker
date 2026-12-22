@@ -23,10 +23,11 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Schrift: San Francisco auf Apple-Geräten (`-apple-system`, in Chrome am Mac `BlinkMacSystemFont`), überall sonst Geist. Zahlen in derselben Schrift mit gleich breiten Ziffern (`.mono`), Geist Mono nur noch auf der Startnummer in 3D. Max. Gewicht 600, keine Kursive
 - Größen nur aus der Tailwind-Skala, jede Textart als benannter Stil (`heading-1` bis `caption-5`)
 - Abstände nur 2/4/8/12/16/24/32/40/48/64/80/96 px (`--s25` bis `--s900`), Radien nur Tailwind-Werte (Karten 24, Buttons rund)
-- Dunkelmodus: Flächen nur #000000, #101012, #1D1D1F, #2C2C2E, #424245, #636366
+- Dunkelmodus: Flächen nur #000000, #1D1D1F, #2C2C2E, #424245, #636366
 - Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen
 - Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
 - Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
+- Farbverteilung etwa 60/30/10, 3D-Ansicht nicht mitgezählt: 60 % Grundfläche (`--bg`), 30 % zweite Fläche (`--band`, `--tile`), 10 % Blau. Als Fläche gibt es Blau (`.on-accent`) nur in der Kachel "Wo ist Dima?" und im Abschluss, Text darauf immer weiß
 - Akzente: Blau `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text

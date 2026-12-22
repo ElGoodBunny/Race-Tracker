@@ -13,7 +13,9 @@
 /* The section brings its own space, so the heading lands close below the navigation. */
 .wrap.live-sec{scroll-margin-top:calc(-1 * var(--s600))}
 /* Full width stripe behind a section. Tiles and fields swap their colours on it. */
-.band{background:var(--band);--tile:var(--surface);--field:var(--surface-2)}
+.band{background:var(--band);--tile:var(--bg);--field:var(--band)}
+/* The accent as a surface: status tile and closing section only. All text white, softer tones miss 4.5:1 on the blue. */
+.on-accent{background:var(--accent);color:var(--accent-ink);--ink:var(--accent-ink);--muted:var(--accent-ink);--route:var(--accent-ink);--route-todo:rgba(255,255,255,.35);--signal:var(--accent-ink);--good:var(--accent-ink)}
 .live-sec[hidden],.live-sec [hidden]{display:none!important}
 .live-sec .section-head{display:flex;flex-direction:column;gap:var(--s75);margin-bottom:var(--s400);max-width:680px}
 .live-sec .card{background:var(--tile);border-radius:24px;padding:var(--s400);min-width:0}
@@ -36,6 +38,7 @@
 .live-sec .btn:active{transform:scale(0.98)}
 .live-sec .btn.primary{background:var(--accent);color:var(--accent-ink)}
 .live-sec .btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000000)}
+.on-accent .live-sec .btn.primary,.on-accent .live-sec .btn.primary:hover{background:var(--accent-ink);color:var(--accent)}
 .live-sec .btn[disabled]{opacity:.5;cursor:not-allowed}
 .live-sec .btn.small{padding:var(--s75) var(--s200)}
 .live-sec .btn .ico{width:16px;height:16px}

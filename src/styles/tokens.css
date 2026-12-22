@@ -33,9 +33,9 @@
   /* 3D trees (src/lib/view3d/trees.ts): crown and trunk */
   --tree:#6FA77A; --trunk:#8C7A66;
 }
-/* dark: surfaces only #000000 #101012 #1D1D1F #2C2C2E #424245 #636366 */
+/* dark: surfaces only #000000 #1D1D1F #2C2C2E #424245 #636366 */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#000000; --band:#101012; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
+  --bg:#000000; --band:#1D1D1F; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
   --pressed:#F5F5F7; --pressed-ink:#000000; --toast:#424245; --toast-ink:#F5F5F7;
   --nav-bg:rgba(0,0,0,.80); --menu-bg:rgba(0,0,0,.96);
   --glass:rgba(29,29,31,.72); --glass-clear:rgba(29,29,31,.40); --glass-edge:rgba(66,66,69,.5);
@@ -50,7 +50,7 @@
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000000; --band:#101012; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
+  --bg:#000000; --band:#1D1D1F; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
   --pressed:#F5F5F7; --pressed-ink:#000000; --toast:#424245; --toast-ink:#F5F5F7;
   --nav-bg:rgba(0,0,0,.80); --menu-bg:rgba(0,0,0,.96);
   --glass:rgba(29,29,31,.72); --glass-clear:rgba(29,29,31,.40); --glass-edge:rgba(66,66,69,.5);

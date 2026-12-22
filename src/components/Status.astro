@@ -18,7 +18,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 
 <section class="live-sec status" id="status" aria-labelledby="status-h" data-slug={slug} data-tz={timezone} data-plan={JSON.stringify(plan)}>
   <div class="card status-card">
-    <div class="now">
+    <div class="now on-accent">
       <div class="card-head">
         <h3 id="status-h" class="title-1">Wo ist Dima?</h3>
         <span class="caption-4 muted mono" id="status-clock"></span>
@@ -45,7 +45,8 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .status { padding-block: 0; }
   /* Two tiles: the number on the left, what it rests on on the right. */
   .status .status-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); padding: 0; border-radius: 0; background: none; }
-  .now, .more { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; padding: var(--s400); border-radius: 24px; background: var(--tile); }
+  .now, .more { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; padding: var(--s400); border-radius: 24px; }
+  .more { background: var(--tile); }
   .more { justify-content: space-between; gap: var(--s300); }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s100); }
   .card-head h3 { margin: 0; }

@@ -17,6 +17,13 @@ Dima (22.12.): Die Seite soll moderner und mehr wie eine Apple-Seite aussehen. B
 - Navigation als schmale Leiste statt schwebender Pille. Auf dem Handy deckend, weil Unschärfe über die volle Breite vor der 3D-Ansicht teuer ist
 - Pinnwand, Zeiten und FAQ mit Überschrift links und Inhalt rechts
 
+## Nachtrag: 60/30/10
+Dima (22.12.) schlägt 60 % Hauptfarbe, 30 % Zweitfarbe, 10 % Akzent vor, Beispiel apple.com/de/iphone-18-pro.
+- Auf der Apple-Seite sind die Flächen Schwarz (#000000), Dunkelgrau (#1D1D1F) und gegen Ende Hellgrau (#F5F5F7). Blau tragen dort nur Links und Buttons, die kräftige Farbe kommt vom Produkt
+- Gemessen im ersten Entwurf, Anteil an allen Pixeln am Desktop, hell: 49 % Weiß, 37 % Hellgrau, 1 % Blau. Dunkel: 40/42/1, die beiden dunklen Flächen waren kaum zu unterscheiden
+- Jetzt sind die Kachel "Wo ist Dima?" und der Abschluss blau, und der dunkle Streifen ist #1D1D1F wie bei Apple. Gemessen hell 49/25/12, dunkel 45/26/12. Der Rest sind 3D-Ansicht und Text
+- Bewusst nur zwei blaue Flächen: die wichtigste Auskunft und die letzte Aufforderung
+
 ## Was gleich bleibt
 - Der Tracker folgt weiter dem Hell- oder Dunkelmodus des Geräts
 - Texte, Reihenfolge der Abschnitte und die ganze Live-Logik. Kein Skript hat sich geändert
