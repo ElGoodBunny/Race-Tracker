@@ -10,9 +10,8 @@ interface Props {
 const { slug, timezone } = Astro.props;
 ---
 
-<section class="wrap live-sec pin" id="pinnwand" aria-labelledby="board-h" data-slug={slug} data-tz={timezone}>
+<section class="wrap live-sec aside pin" id="pinnwand" aria-labelledby="board-h" data-slug={slug} data-tz={timezone}>
   <div class="section-head">
-    <p class="caption-4 muted">Pinnwand</p>
     <h2 id="board-h" class="heading-2">Was ihr mir schreibt</h2>
   </div>
   <div class="card board-card">
@@ -40,14 +39,14 @@ const { slug, timezone } = Astro.props;
 </script>
 
 <style>
-  .board-card { max-width: 760px; display: flex; flex-direction: column; gap: var(--s100); }
+  .board-card { display: flex; flex-direction: column; gap: var(--s100); }
   .board { display: flex; flex-direction: column; gap: var(--s200); max-height: 464px; overflow-y: auto; padding-right: var(--s50); }
   .board :global(.msg) { display: flex; flex-direction: column; gap: var(--s25); }
   .board :global(.msg .h) { display: flex; gap: var(--s75); align-items: center; flex-wrap: wrap; }
-  .board :global(.msg .h b) { font-weight: 600; }
+  .board :global(.msg .h b) { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
   .board :global(.msg .h span) { color: var(--muted); font-family: var(--f-mono); }
   .board :global(.msg .t) { overflow-wrap: anywhere; }
-  .board :global(.msg.seen .t) { font-weight: 600; color: var(--route); }
+  .board :global(.msg.seen .t) { font-weight: 600; color: var(--link); }
   .board :global(.x) { margin-left: auto; }
   .compose { display: flex; gap: var(--s75); margin-top: var(--s100); }
   .compose input { flex: 1; }
