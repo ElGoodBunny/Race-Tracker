@@ -74,4 +74,9 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 2. Zwei Minuten draußen mit GPS-Empfang testen. Drinnen gibt es keine Position, das Feld bleibt dann auf "bereit".
 3. Logs der Function am Abend nach dem Lauf sichern, sie werden nicht lange aufbewahrt.
 
+**Nachtrag 22.12.**
+- Der Branch lag nur auf Dimas Mac. Inhalt auf `claude/project-thread-rct2wq` übernommen und `phase-2` hineingeholt, einziger Konflikt war die Paketliste in `AGENTS.md`.
+- Der Testlauf vom 10.12. ist nirgends vermerkt, der Punkt bleibt offen.
+- `actual_start` von Barcelona steht seit dem Replay-Test noch auf dem 02.12. Vor dem Rennen zurücksetzen, sonst verwirft `keepPublic` am Renntag jeden Punkt.
+
 ## Review

@@ -5,7 +5,7 @@ Datum: 2026-12-02, Paket 072
 ## Entscheidung
 Fällt Garmin, LiveTrack oder unser Poller aus, liefert Dimas iPhone die Position. Sender ist die Open-Source-App **Overland** (aaronpk/Overland-iOS). Sie schickt Positionen in Paketen an die Edge Function `phone`, die schreibt nach `telemetry` mit `source = 'phone'`.
 
-Die Seite folgt einer festen Rangfolge: `livetrack` vor `connectiq` vor `phone` vor `replay`. Eine Quelle gilt, solange ihre neueste Zeile höchstens `LIVE_DELAY_S + LIVE_STALE_S` (heute 90 s) alt ist, also im angezeigten Moment jünger als `LIVE_STALE_S`. Ist keine frisch, gilt wie bisher die Quelle der neuesten Zeile. Der Telemetrie-Status in den Einstellungen nennt dieselbe Quelle.
+Die Seite folgt einer festen Rangfolge: `livetrack` vor `connectiq` vor `phone` vor `replay`. Eine Quelle gilt, solange ihre neueste Zeile höchstens `LIVE_DELAY_S + LIVE_STALE_S` (heute 90 s) alt ist, also im angezeigten Moment jünger als `LIVE_STALE_S`. Ist keine frisch, gilt wie bisher die Quelle der neuesten Zeile. Der Telemetrie-Status in den Einstellungen nennt dieselbe Quelle. Puls und Splits rechnen mit allen Quellen: Das Handy füllt dort nur Lücken der Uhr über 90 s (Paket 074).
 
 ## Warum
 - **Keine Webseite als Sender.** iOS stoppt die Ortung im Browser, sobald der Bildschirm gesperrt ist.
@@ -23,7 +23,7 @@ Immer mit Antwort `{"result":"ok"}`, sonst schickt die App die verworfenen Punkt
 - ohne Start und ohne geplanten Start alles, ebenso bei einem Rennen ohne Streckenkopie in der Function
 - weiter als 300 m von der Strecke
 - mehr als 60 s in der Zukunft
-- Genauigkeit über 100 m oder ohne Angabe
+- Genauigkeit über 100 m, ohne Angabe oder negativ (so meldet iOS eine ungültige Position)
 - mehr als ein Punkt in 3 s (auch gegen schon gespeicherte Punkte)
 
 **Folge:** Drückst du den Start erst später als 10 min nach der geplanten Zeit, sind die Handy-Punkte bis dahin verloren. Den Start brauchst du für die Live-Ansicht ohnehin.

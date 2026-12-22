@@ -117,7 +117,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
 - [x] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/2026-12-03-livetrack-messung.md`: Abruf ohne die Seite gibt 403, kein Poller
-- [ ] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Testlauf bis 10.12.
+- [ ] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Testlauf offen
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
   - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
   - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
@@ -126,6 +126,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
   - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). Deploy, Secret und Einrichtung offen (`docs/decisions/2026-12-02-handy-quelle.md`)
+  - [x] Puls und Splits bleiben über einen Quellenwechsel erhalten, auch nach dem Ziel: Die Statistik nimmt alle Quellen des Rennens, die Ansicht folgt weiter einer (Paket 074)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
 - Generalprobe: siehe Meilenstein oben, Anfang März 2027
 

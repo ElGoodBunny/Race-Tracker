@@ -165,6 +165,11 @@ describe("keepPublic", () => {
     expect(keeps(at(10, 2400, { accuracy: 101 }))).toBe(false);
     expect(keeps(at(10, 2400, { accuracy: null }))).toBe(false);
   });
+
+  it("drops invalid fixes: iOS marks them with a negative accuracy", () => {
+    expect(keeps(at(10, 2400, { accuracy: 0 }))).toBe(true);
+    expect(keeps(at(10, 2400, { accuracy: -1 }))).toBe(false);
+  });
 });
 
 describe("thin and toRows", () => {
