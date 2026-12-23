@@ -592,11 +592,32 @@ describe("purge of guest data after the race", () => {
     expect(await rows(table, `purge-b-${slug}`)).toBe(1);
   });
 
-  it("accounts from after the finish stay, also when the time of the account is unknown", async () => {
+  it("accounts from after the finish without an entry stay, also when the time of the account is unknown", async () => {
     await race("purge-late");
     const ids = [await person("Fürs nächste Rennen", AFTER), await person("Genau im Ziel", FINISH), await person("Ohne Zeit", null)];
     expect(await purge("purge-late")).toMatchObject({ accounts: 0 });
     expect(await accounts(ids)).toEqual(ids);
+  });
+
+  it("accounts from after the finish go too when they entered something in this race and nowhere else", async () => {
+    await race("purge-cheer");
+    await race("purge-cheer-next", null);
+    const only = [await person("Gratuliert", AFTER), await person("Spot danach", AFTER), await person("Sichtung danach", AFTER), await person(null, AFTER)];
+    await enter(only[0], write.message("purge-cheer"));
+    await enter(only[1], write.spot("purge-cheer"));
+    await enter(only[2], write.sighting("purge-cheer"));
+    await enter(only[3], write.push("purge-cheer"));
+    const [both, admin, crew, nothing] = [await person("Danach, beide Rennen", AFTER), await person("Admin danach", AFTER), await person("Crew danach", AFTER), await person("Danach ohne Eintrag", AFTER)];
+    await db.query("insert into public.admins values ($1)", [admin]);
+    await db.query("insert into public.race_crew values ('purge-cheer-next', $1)", [crew]);
+    for (const id of [both, admin, crew]) await enter(id, write.message("purge-cheer"));
+    await enter(both, write.spot("purge-cheer-next"));
+
+    expect(await purge("purge-cheer")).toEqual({ messages: 4, spots: 1, sightings: 1, push_subscriptions: 1, accounts: 4 });
+    expect(await accounts(only)).toEqual([]);
+    expect(await names(only)).toEqual([]);
+    expect(await accounts([both, admin, crew, nothing])).toEqual([both, admin, crew, nothing]);
+    expect(await rows("spots", "purge-cheer-next")).toBe(1);
   });
 
   it("two races close together: whoever wrote in both goes with the second purge, in either order", async () => {

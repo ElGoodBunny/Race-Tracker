@@ -13,7 +13,7 @@ Die Seite ist öffentlich erreichbar und nimmt Namen und Nachrichten von Gästen
 - Gastkonto, öffentlich lesbare Tabellen, Löschen: `supabase/migrations/`, `src/lib/live/guest.ts`
 - Turnstile erst beim Schreiben oder Anmelden: `docs/decisions/2026-11-25-turnstile.md`, `e2e/privacy.e2e.ts`
 - Browserspeicher: Sitzung von supabase-js, `live-opened` in `src/components/live-stage.ts`
-- Werte der Uhr: Paket 073, dort gefiltert auf Rennfenster und Strecke
+- Werte von Uhr und Handy: Pakete 073 und 072, dort gefiltert auf Rennfenster und Strecke. Das Fenster beginnt mit dem gedrückten Start, ohne ihn 10 min vor dem geplanten, und endet mit dem Ziel, spätestens 7 h nach dem Start (`raceWindow` in `supabase/functions/_shared/phone.ts`)
 - Turnstile, Rolle von Cloudflare: https://www.cloudflare.com/de-de/turnstile-privacy-policy/
 - Auftragsverarbeitung und Übermittlung: https://www.cloudflare.com/trust-hub/gdpr/, https://supabase.com/legal/customer-resources/data-processing-addendum, https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
 - Impressum: https://lfk.de/impressumspflicht. Rein private Seiten brauchen keines. Diese ist für alle offen und nimmt Beiträge an, deshalb vorsichtshalber mit allen Angaben
@@ -34,8 +34,9 @@ Zurück kommt, wie viele Nachrichten, Spots, Sichtungen, Abos und Konten weg sin
 
 - **Gelöscht:** alle Nachrichten, Spots, Sichtungen und Abos dieses Rennens, auch die von Dima und der Crew und die von schon gelöschten Konten. Dazu die Konten der Gäste samt Namen
 - **Bleibt immer:** Admins, Crew (auch die eines anderen Rennens), das Rennen, offizielle Zwischenzeiten, Uhrdaten, Wetter, LiveTrack-Link und alles aus anderen Rennen
+- **Konten mit Einträgen oder Abo** nur in diesem Rennen gehen mit, auch wenn sie erst nach dem Zieleinlauf entstanden sind, zum Beispiel zum Gratulieren
 - **Konten ohne Eintrag** gehören zu keinem Rennen, ihr Name ist aber öffentlich. Sind sie vor dem Zieleinlauf entstanden, gehen sie mit. Wer sich nur schon einen Namen fürs nächste Rennen gegeben hat, gibt ihn dann neu ein
-- **Zwei Rennen kurz hintereinander:** Für jedes Rennen einmal aufrufen, das frühere zuerst. Wer in beiden etwas eingetragen hat, behält das Konto bis zum zweiten Aufruf. Andersherum bliebe das Konto von jemandem stehen, der erst nach dem ersten Zieleinlauf dazukam und nur dort geschrieben hat
+- **Zwei Rennen kurz hintereinander:** Für jedes Rennen einmal aufrufen, die Reihenfolge ist egal. Wer in beiden etwas eingetragen hat, behält das Konto bis zum zweiten Aufruf
 
 Vorsicht:
 - Das lässt sich nicht umkehren. Erst eine Sicherung der Datenbank ziehen. Darin stehen dieselben Daten, sie muss also bis zum Ende der Frist auch weg
@@ -51,6 +52,5 @@ Fable 5.2 hat Texte und Code am 22.12. abgeglichen. Danach ergänzt: IP-Adresse 
 - Ohne Telefonnummer fehlt neben der E-Mail ein zweiter schneller Kontaktweg, den § 5 DDG für geschäftliche Seiten verlangt
 - Rechtlich hat das niemand mit Zulassung geprüft
 - Das Löschen nach dem Rennen läuft nicht von selbst. Die Funktion oben muss Dima erst einspielen und dann nach jedem Rennen aufrufen
-- Wer erst nach dem Zieleinlauf dazukommt und zum Beispiel gratuliert, verliert beim Aufruf seine Nachricht, aber nicht das Konto. Der Name bleibt in `profiles` bis zum Löschen nach dem nächsten Rennen stehen. Das ist länger, als `/datenschutz` verspricht. Abhilfe wäre, auch Konten mit Einträgen in diesem Rennen zu löschen, egal wann sie entstanden sind
-- Die Function `phone` (Overland) ist nicht deployt. Wird sie genutzt, muss im Abschnitt "Meine eigenen Daten" auch das Handy stehen
+- Wer erst nach dem Zieleinlauf dazukommt und beim Aufruf keinen Eintrag hat (nur einen Namen gesetzt oder alles selbst gelöscht), behält das Konto samt Namen bis zum Löschen nach dem nächsten Rennen. Ob so jemand schon zum nächsten Rennen gehört, lässt sich nicht erkennen
 - Läufer außer Dima: Puls ist dann ein Gesundheitsdatum anderer und braucht eine ausdrückliche Einwilligung
