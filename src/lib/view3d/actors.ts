@@ -2,7 +2,7 @@
 // A layer like the others: view.ts hands it the frame, it places the figures. It decides nothing about the race:
 // where the runner is and which spots are passed comes in with the frame.
 
-import { Group, Mesh, type Material, type Object3D, type Texture } from "three";
+import { Group, InstancedMesh, Mesh, type Material, type Object3D, type Texture } from "three";
 import { createConfetti, createPin, createRunner, createSpectator, figurePalette, type Confetti, type FigurePalette, type Runner, type Spectator } from "../figures";
 import { bibTexture } from "./bib";
 import { ease, pinOffset, type Mode } from "./camera";
@@ -135,6 +135,8 @@ function disposeTree(o: Object3D) {
     if (!(c instanceof Mesh)) return;
     c.geometry.dispose();
     for (const m of ([] as Material[]).concat(c.material)) m.dispose();
+    // The matrices and colours of the instances are not part of the geometry.
+    if (c instanceof InstancedMesh) c.dispose();
   });
 }
 
@@ -245,8 +247,9 @@ export function createActors(track: Track, makeBib: (text: string, bg: string, i
       const { x, y } = pinPosition(track, s.km, figureScale, scale);
       p.group.position.set(...toThree(x, y));
       p.group.scale.setScalar(scale);
-      // Confetti exactly when events.ts reports the spot as passed. A spot that arrives already passed stays quiet.
-      if (s.passed && !p.passed && animate && confetti.length) {
+      // Confetti exactly when events.ts reports the spot as passed. A spot that arrives already passed stays quiet, and
+      // so do the ones a jump in time skipped.
+      if (s.passedNow && !p.passed && animate && confetti.length) {
         // A free burst, or else the oldest one.
         const b = confetti.find((x) => x.c.active() === 0) ?? confetti.reduce((a, x) => (x.at < a.at ? x : a));
         b.km = s.km;

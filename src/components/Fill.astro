@@ -1,0 +1,14 @@
+---
+// A detail from src/lib/legal.ts, or a marked placeholder while it is missing.
+interface Props {
+  value: string | null;
+  missing: string;
+}
+const { value, missing } = Astro.props;
+---
+
+{value ?? <mark>[{missing}]</mark>}
+
+<style>
+  mark { padding-inline: var(--s50); border-radius: 4px; background: var(--ink); color: var(--bg); }
+</style>

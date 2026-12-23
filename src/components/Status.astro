@@ -18,7 +18,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 
 <section class="live-sec status" id="status" aria-labelledby="status-h" data-slug={slug} data-tz={timezone} data-plan={JSON.stringify(plan)}>
   <div class="card status-card">
-    <div class="now">
+    <div class="now on-accent">
       <div class="card-head">
         <h3 id="status-h" class="title-1">Wo ist Dima?</h3>
         <span class="caption-4 muted mono" id="status-clock"></span>
@@ -42,33 +42,49 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 </script>
 
 <style>
-  .status { padding-top: 0; }
-  .status-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s300) var(--s600); }
-  .now, .more { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; }
+  .status { padding-block: 0; }
+  /* Two tiles: the number on the left, what it rests on on the right. */
+  .status .status-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); padding: 0; border-radius: 0; background: none; }
+  .now, .more { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; padding: var(--s400); border-radius: 24px; }
+  .more { background: var(--tile); }
+  .more { justify-content: space-between; gap: var(--s300); }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s100); }
   .card-head h3 { margin: 0; }
   .muted { color: var(--muted); }
   .pill { align-self: flex-start; }
-  .bignum { margin: 0; letter-spacing: -0.03em; white-space: nowrap; }
+  .bignum { margin: auto 0 0; font-size: 96px; line-height: 96px; letter-spacing: -0.04em; }
   .bignum .mono { font-variant-numeric: tabular-nums; }
-  .bignum small { font-size: 18px; line-height: 28px; font-weight: 500; margin-left: var(--s75); color: var(--muted); letter-spacing: 0; }
-  .bar { position: relative; height: 8px; border-radius: 4px; background: var(--route-todo); overflow: hidden; }
+  .bignum small { display: inline-block; font-size: 24px; line-height: 32px; font-weight: 500; margin-left: var(--s75); color: var(--muted); letter-spacing: 0; }
+  .bar { position: relative; height: 4px; border-radius: 9999px; background: var(--route-todo); overflow: hidden; }
   .bar .fill { position: absolute; inset: 0; background: var(--route); transform: scaleX(0); transform-origin: left center; transition: transform var(--t-move) var(--ease); }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s100); margin: 0; }
-  .stats :global(dt) { color: var(--muted); }
-  .stats :global(dd) { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Data rows with hairlines, name on the left, value on the right. */
+  .stats { margin: 0; }
+  .stats :global(div) { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s200); padding-block: var(--s200); border-top: 1px solid var(--line); }
+  .stats :global(div:first-child) { border-top: 0; padding-top: 0; }
+  .stats :global(dt) { color: var(--muted); font-size: 16px; line-height: 24px; font-weight: 400; }
+  .stats :global(dd) { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .basis { margin: 0; color: var(--muted); display: flex; gap: var(--s75); align-items: center; flex-wrap: wrap; }
   .basis :global(b) { color: var(--ink); font-weight: 600; }
-  .basis :global(.chip) { display: inline-flex; align-items: center; padding: var(--s25) var(--s75); border-radius: 9999px; background: var(--surface-2); border: 1px solid var(--line); }
-  .basis :global(.chip.official) { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
-  .basis :global(.chip.seen) { color: var(--route); border-color: color-mix(in srgb, var(--route) 40%, transparent); }
-  .basis :global(.chip.plan) { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .basis :global(.chip) { flex-basis: 100%; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .basis :global(.chip.official) { color: var(--good); }
+  .basis :global(.chip.live), .basis :global(.chip.seen), .basis :global(.chip.plan) { color: var(--ink); }
+  /* The unit gets its own line where "23:59:59 bis Start" does not fit, always, so the tile keeps its height. */
+  @media (max-width: 1250px) {
+    .bignum small { display: block; margin-left: 0; }
+  }
+  @media (max-width: 1100px) {
+    .bignum { font-size: 72px; line-height: 72px; }
+  }
   @media (max-width: 900px) {
-    .status-card { grid-template-columns: minmax(0, 1fr); }
+    .status .status-card { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .now, .more { padding: var(--s300); }
+    .bignum { font-size: 60px; line-height: 60px; }
+    .stats :global(dd) { font-size: 20px; line-height: 28px; }
+    .stats :global(div) { padding-block: var(--s100); }
   }
   @media (max-width: 400px) {
     .bignum { font-size: 48px; line-height: 48px; }
-    /* title-3 instead of title-1, otherwise pace and finish touch at 375 px. */
-    .stats :global(dd) { font-size: 16px; line-height: 24px; }
   }
 </style>

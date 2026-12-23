@@ -1,11 +1,12 @@
 // Browser side of Seen.astro (docs/tasks/026-claude-gesehen.md). Same guest and same connection as pinboard and spots.
 import { fmtKm } from "../lib/format";
-import { guestStore, watchRace } from "../lib/live/page";
+import { guestStore } from "../lib/live/page";
 import { reportSeen, sightingKm } from "../lib/live/seen";
-import { isMine, raceEstimate, type RacePlan } from "../lib/live/spots";
+import { isMine, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { guestPrompt } from "./guest-prompt";
+import { followRace } from "./live-estimate";
 
 /** The legacy page checked every 15 s whether the button shows. */
 const REFRESH_MS = 15_000;
@@ -22,12 +23,13 @@ export async function startSeen(root: HTMLElement): Promise<void> {
   const err = $("seen-err");
   const guests = guestStore(db);
   let state: LiveState = emptyState();
+  const live = followRace(slug, plan);
   let busy = false;
 
   /** null while the button is hidden. Computed at the moment of the report, the name prompt can take a while. */
   function currentKm(): number | null {
     const me = guests.get()?.id ?? null;
-    const est = raceEstimate(state.race, state.checkpoints, plan, Date.now());
+    const est = live.at(Date.now());
     const mine = state.spots.filter((s) => isMine(s, me));
     return sightingKm(est, mine, state.race?.distance_km || plan.distanceKm);
   }
@@ -67,7 +69,7 @@ export async function startSeen(root: HTMLElement): Promise<void> {
 
   guests.on(render);
   guests.load().catch(() => {});
-  watchRace(db, slug, (s) => {
+  live.watch(db, (s) => {
     state = s;
     render();
   });

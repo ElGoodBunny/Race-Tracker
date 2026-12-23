@@ -1,7 +1,8 @@
 // Status card "Wo ist Dima?" (docs/tasks/027-claude-statuskarte.md). Texts and order from renderStatus() in
 // legacy/hamburg-2026.html. Pure, so every phase is tested. The page sets everything with textContent.
-import type { Estimate, Phase } from "../estimate";
-import { fmtAgo, fmtClock, fmtDur, fmtKm, fmtPace } from "../format";
+import type { Phase } from "../estimate";
+import { fmtAgo, fmtClock, fmtDay, fmtDur, fmtKm, fmtPace } from "../format";
+import type { LiveEstimate } from "./live-estimate";
 
 export interface StatusView {
   /** "live" blinks, "done" is green, "" is neutral. */
@@ -10,7 +11,7 @@ export interface StatusView {
   big: string;
   unit: string;
   stats: [label: string, value: string][];
-  chip: { kind: "plan" | "official" | "seen"; text: string };
+  chip: { kind: "plan" | "official" | "seen" | "live"; text: string };
   /** One sentence, bold parts marked. */
   basis: { text: string; bold?: boolean }[];
   /** Share of the distance, 0 to 1. */
@@ -27,7 +28,7 @@ interface Options {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function statusView(est: Estimate, { now, tz, targetSec, distanceKm, runner }: Options): StatusView {
+export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, runner }: Options): StatusView {
   const clock = (ms: number) => fmtClock(ms, tz);
   const pace = (s: number) => `${fmtPace(s)} /km`;
 
@@ -63,16 +64,47 @@ export function statusView(est: Estimate, { now, tz, targetSec, distanceKm, runn
     };
   }
 
+  // No checkpoint for hours. The estimate still counts, but its km and times would be made up.
+  if (est.phase === "stale") {
+    return {
+      tone: "",
+      phaseText: "Keine Daten",
+      big: "k. A.",
+      unit: "",
+      stats: [["Start am", fmtDay(est.t0, tz)], ["Startzeit", clock(est.t0)], ["Zielzeit", fmtDur(targetSec)]],
+      chip: { kind: "plan", text: "Plan" },
+      basis: [{ text: "Gerade kommt nichts von der Strecke an. Sobald etwas da ist, steht es hier." }],
+      progress: 0,
+    };
+  }
+
+  const forecast = `Prognose ${fmtDur(est.netSec)}.`;
+  if (est.live) {
+    const { measured, km, at } = est.live;
+    return {
+      tone: "live",
+      phaseText: est.phase === "arriving" ? "Gleich im Ziel" : measured ? "Live · gemessen" : "Live · geschätzt",
+      big: fmtKm(est.km),
+      unit: "km",
+      stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Ø Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
+      chip: { kind: "live", text: measured ? "Live-Daten" : "Live-Daten unterbrochen" },
+      basis: measured
+        ? [{ text: "Letzte Messung " }, { text: fmtAgo(now - at), bold: true }, { text: `. ${forecast}` }]
+        : [{ text: "Zuletzt gemessen bei " }, { text: `km ${fmtKm(km)}`, bold: true }, { text: `, ${fmtAgo(now - at)}. ${forecast}` }],
+      progress: Math.min(1, Math.max(0, est.km / distanceKm)),
+    };
+  }
+
   const last = est.last;
   return {
-    tone: est.phase === "stale" ? "" : "live",
-    phaseText: est.phase === "arriving" ? "Gleich im Ziel" : est.phase === "stale" ? "Keine Daten" : "Live · geschätzt",
+    tone: "live",
+    phaseText: est.phase === "arriving" ? "Gleich im Ziel" : "Live · geschätzt",
     big: fmtKm(est.km),
     unit: "km",
     stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
     chip: last ? (last.src === "official" ? { kind: "official", text: "Offizielle Zwischenzeit" } : { kind: "seen", text: "Sichtung" }) : { kind: "plan", text: "Plan" },
     basis: last
-      ? [{ text: "Zuletzt bestätigt bei " }, { text: `km ${fmtKm(last.km)}`, bold: true }, { text: `, ${fmtAgo(now - last.t)}. Prognose ${fmtDur(est.netSec)}.` }]
+      ? [{ text: "Zuletzt bestätigt bei " }, { text: `km ${fmtKm(last.km)}`, bold: true }, { text: `, ${fmtAgo(now - last.t)}. ${forecast}` }]
       : [{ text: `Noch keine Bestätigung von der Strecke, geschätzt aus der Zielzeit ${fmtDur(targetSec)}.` }],
     progress: Math.min(1, Math.max(0, est.km / distanceKm)),
   };

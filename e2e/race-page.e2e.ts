@@ -1,8 +1,13 @@
 // The 3D view on the race page (docs/tasks/017-claude-einbau-rennseite.md): loads only when in view,
 // fades in over the 2D map without moving anything, and brings the replay controls.
+import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-for (const slug of ["barcelona-2027", "hamburg-2026"]) {
+const slugs = readdirSync("src/content/races")
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => (JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")) as { slug: string }).slug);
+
+for (const slug of slugs) {
   test(`${slug}: 3D erst beim Sichtbarwerden, ohne Layout-Verschiebung`, async ({ page }) => {
     const loaded: string[] = [];
     page.on("request", (r) => loaded.push(r.url()));
@@ -32,3 +37,20 @@ for (const slug of ["barcelona-2027", "hamburg-2026"]) {
     expect(await page.evaluate(() => (window as any).__shift)).toBe(0);
   });
 }
+
+test("barcelona-2027: Mausrad über der 3D-Ansicht scrollt die Seite, die Kamera bleibt beim Läufer", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/barcelona-2027");
+  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
+  await page.locator("#stage").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000 });
+  const follow = page.locator('#controls [data-mode="follow"]');
+  await follow.click();
+  await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => document.getElementById("stage")!.scrollIntoView({ block: "center" }));
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before + 200);
+  await expect(page.locator("#center")).not.toHaveClass(/\bon\b/);
+});

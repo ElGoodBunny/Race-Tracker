@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
-import { TREE_MAX, TREE_RADIUS_M, nearestTrees, treeGrid, treeLook } from "../src/lib/view3d/geometry";
+import { TREE_MAX, TREE_RADIUS_M, fitRoads, nearestTrees, treeGrid, treeLook } from "../src/lib/view3d/geometry";
+import { nearestKm } from "../src/lib/course";
+import type { InstancedMesh } from "three";
+import type { Frame } from "../src/lib/view3d/layer";
+import { besideBand, createTrees } from "../src/lib/view3d/trees";
 import { makeLocal, makeTrack } from "../src/lib/view3d/world";
 
 /** All trees within r of (x, y), nearest first, by looking at every one. */
@@ -76,4 +80,75 @@ describe("trees along the Barcelona course (step 6 budget)", () => {
     expect(Math.max(...counts)).toBe(TREE_MAX);
     expect(counts.filter((n) => n > 100).length).toBeGreaterThan(0.9 * counts.length);
   });
+});
+
+describe("trees go by the depth of the view (package 084)", () => {
+  const trees = Array.from({ length: 1000 }, (_, i) => [(i % 40) * 5, Math.floor(i / 40) * 5]).flat();
+  const layer = createTrees(trees);
+  const mesh = layer.object as InstancedMesh;
+  const drawn = (dist: number, depth?: number) => {
+    layer.frame!({ pose: { x: 0, y: 0, dist, tilt: 0.3, heading: 0, depth } } as Frame);
+    return mesh.visible ? mesh.count : 0;
+  };
+
+  it("they stay when the camera moves far back at a landmark, and are gone in the overview", () => {
+    expect(drawn(230, 230)).toBe(1000);
+    for (const dist of [310, 399, 401, 650]) expect(drawn(dist, 120), String(dist)).toBe(300);
+    expect(drawn(9000)).toBe(0);
+    expect(drawn(650, 500)).toBe(0);
+  });
+
+  it("the farthest leave one after the other on the way back, not all at once", () => {
+    let last = drawn(230, 230);
+    for (let d = 231; d <= 320; d++) {
+      const n = drawn(d, 230);
+      expect(n, String(d)).toBeLessThanOrEqual(last);
+      expect(last - n, String(d)).toBeLessThan(20);
+      last = n;
+    }
+    expect(last).toBe(300);
+  });
+});
+
+describe("trees beside the band", () => {
+  for (const slug of ["barcelona-2027", "hamburg-2026"]) {
+    const { course } = JSON.parse(readFileSync(`src/content/races/${slug}.json`, "utf8"));
+    const scene = unpackScene(JSON.parse(readFileSync(`public/data/${slug}/scene.json`, "utf8")), JSON.parse(readFileSync(`public/data/${slug}/trees.json`, "utf8")));
+    const track = makeTrack(course, makeLocal(scene.origin));
+    const stand = (clear = besideBand(track, course)) => fitRoads(scene.trees, [], track.xy.flat(), 10, { clear }).trees;
+
+    it(`${slug}: none on the rails at the sea, which end 9 m from the middle of the course`, () => {
+      const onRails = (trees: number[]) => {
+        const out: number[][] = [];
+        for (let i = 0; i < trees.length; i += 2) {
+          const n = nearestKm(course, track.xy, trees[i], trees[i + 1])!;
+          if (n.d < 9 && (course.seaKm ?? []).some(([a, b]: number[]) => n.km >= a && n.km <= b)) out.push([n.km, n.d]);
+        }
+        return out;
+      };
+      expect(onRails(stand())).toEqual([]);
+      if (course.seaKm) expect(onRails(stand([])).length).toBeGreaterThan(20);
+    });
+
+    it(`${slug}: none in the table of a water station`, () => {
+      const inTables = (trees: number[]) =>
+        course.waterKm.filter((k: number) => {
+          const at = track.at(k);
+          // Table of 13.2 x 3.3 m, 0.5 m beside the band or the rails, on the left.
+          const inner = ((course.seaKm ?? []).some(([a, b]: number[]) => k >= a && k <= b) ? 9 : 5) + 0.5;
+          for (let i = 0; i < trees.length; i += 2) {
+            const [dx, dy] = [trees[i] - at.x, trees[i + 1] - at.y];
+            const [along, left] = [dx * at.dx + dy * at.dy, dy * at.dx - dx * at.dy];
+            if (Math.abs(along) < 6.6 && left > inner && left < inner + 3.3) return true;
+          }
+          return false;
+        });
+      expect(inTables(stand())).toEqual([]);
+      expect(inTables(stand([])).length).toBeGreaterThan(0);
+    });
+
+    it(`${slug}: only a few trees are left out for it`, () => {
+      expect(stand([]).length / 2 - stand().length / 2).toBeLessThan(60);
+    });
+  }
 });

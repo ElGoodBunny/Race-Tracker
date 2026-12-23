@@ -10,9 +10,8 @@ const statusLabel = { upcoming: "Bald", live: "Live", finished: "Im Ziel" } as c
 
 <Base title="Race Tracker" description="Sieh am Renntag, wo dein Läufer gerade ist und wann er an deinem Platz an der Strecke vorbeikommt.">
   <section class="wrap hero">
-    <p class="caption-4 muted">Race Tracker</p>
-    <h1 class="heading-1 grad">Rennen live verfolgen</h1>
-    <p class="title-2 sub">Sieh, wo dein Läufer gerade ist und wann er bei dir vorbeikommt.</p>
+    <h1 class="heading-1">Rennen live verfolgen</h1>
+    <p class="heading-6 sub">Sieh, wo dein Läufer gerade ist und wann er bei dir vorbeikommt.</p>
   </section>
 
   <section class="wrap">
@@ -34,13 +33,13 @@ const statusLabel = { upcoming: "Bald", live: "Live", finished: "Im Ziel" } as c
 </Base>
 
 <style>
-  .hero { padding-block: var(--s900) var(--s600); display: flex; flex-direction: column; gap: var(--s300); }
-  .grad { letter-spacing: -0.03em; background: linear-gradient(90deg, var(--head-from), var(--head-to)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-block-end: var(--s75); margin-block-end: calc(-1 * var(--s75)); }
+  .hero { padding-block: var(--s900) var(--s600); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s200); }
   .sub { color: var(--muted); font-weight: 400; max-width: 680px; }
-  .races { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s200); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-  .card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s100); padding: var(--s300); border-radius: 24px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none; transition: transform var(--t-move) var(--ease); }
-  .card:hover { transform: translateY(-2px); }
-  .pill { padding: var(--s50) var(--s100); border-radius: 9999px; border: 1px solid var(--line); }
-  .pill.live { color: var(--signal); border-color: var(--signal); }
-  @media (max-width: 640px) { .hero { padding-block: var(--s800) var(--s400); } .grad { font-size: 48px; line-height: 48px; } }
+  .races { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s200); grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+  .card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s100); padding: var(--s300); border-radius: 24px; background: var(--tile); color: var(--ink); text-decoration: none; transition: background-color var(--t-color) var(--ease); }
+  .card:hover { background: color-mix(in srgb, var(--tile) 96%, var(--ink)); }
+  .pill { color: var(--muted); }
+  .pill.live { color: var(--ink); }
+  .pill.live::before { content: ""; display: inline-block; width: var(--s75); height: var(--s75); margin-right: var(--s75); border-radius: 9999px; background: var(--signal); }
+  @media (max-width: 640px) { .hero { padding-block: var(--s800) var(--s400); } }
 </style>

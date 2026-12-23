@@ -53,11 +53,29 @@ export interface RacePlan {
 }
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null);
+const plannedMs = (race: Pick<RaceRow, "planned_start"> | null, plan: Pick<RacePlan, "plannedStart">) => time(race?.planned_start ?? null) ?? Date.parse(plan.plannedStart);
+
+/** estimate() takes a checkpoint this close to the finish as the finish or as good as there. */
+const FINISH_GAP_KM = 0.05;
+
+/**
+ * The checkpoints that count for the page. Left out are
+ * - sightings at the finish: any guest can send one past the page, and "Im Ziel" would stand there for everybody. The
+ *   finish comes from the button or the official time only.
+ * - official splits entered before the race: left over from a rehearsal, the reset clears only start and finish. The
+ *   planned start decides, not the pressed one, which may come late. A race with a result keeps all of them.
+ *   Wider than the rule in _shared/milestones.ts, which would drop every split of a start pressed more than 5 min late.
+ */
+export function countedCheckpoints(race: RaceRow | null, checkpoints: CheckpointRow[], plan: RacePlan): CheckpointRow[] {
+  const start = Math.min(plannedMs(race, plan), time(race?.actual_start ?? null) ?? Infinity);
+  const finishKm = (race?.distance_km || plan.distanceKm) - FINISH_GAP_KM;
+  return checkpoints.filter((c) => (c.src === "seen" ? c.km < finishKm : !!plan.netSec || !(Date.parse(c.created_at) < start)));
+}
 
 /** What estimate() gets for the race row and checkpoints from Supabase. The 3D view takes the same (058). */
 export function raceInputs(race: RaceRow | null, checkpoints: CheckpointRow[], plan: RacePlan, now: number): { state: RaceState; checkpoints: Checkpoint[]; distanceKm: number } {
-  const cps: Checkpoint[] = checkpoints.map((c) => ({ id: c.id, km: c.km, netSec: c.net_sec, at: time(c.seen_at ?? c.created_at), src: c.src }));
-  const plannedStart = time(race?.planned_start ?? null) ?? Date.parse(plan.plannedStart);
+  const cps: Checkpoint[] = countedCheckpoints(race, checkpoints, plan).map((c) => ({ id: c.id, km: c.km, netSec: c.net_sec, at: time(c.seen_at ?? c.created_at), src: c.src }));
+  const plannedStart = plannedMs(race, plan);
   const actualStart = time(race?.actual_start ?? null);
   // Without a finish in the database the result from the content file counts, once its finish time has passed.
   const resultAt = plan.netSec ? (actualStart ?? plannedStart) + plan.netSec * 1000 : null;
@@ -76,8 +94,34 @@ export function raceEstimate(race: RaceRow | null, checkpoints: CheckpointRow[],
   return estimate(i.state, i.checkpoints, i.distanceKm, now);
 }
 
-/** Passed like in the legacy list (finish, or the estimate is at or past the spot), otherwise the arrival in ms. */
+export interface LiveRun {
+  /** Wall time race time 0 stands for. */
+  startMs: number;
+  finishedMs: number | null;
+  /** The start button was pressed. Otherwise startMs is the planned start. */
+  pressed: boolean;
+}
+
+/**
+ * From when to when the page runs live, null while the 3D view shows the recording. The same start as in `est`, so a
+ * forgotten or late start button leaves card and view together (docs/decisions/2026-12-23-start-ohne-knopf.md).
+ * Without a pressed start it is live only while the estimate runs, and at a finish. Not before the planned
+ * start, not once the estimate is stale, not without a race row, and not for a race with a result in the race file.
+ * The finish is the one of the card, from the button or an official time.
+ */
+export function liveRun(race: RaceRow | null, est: Estimate, plan: RacePlan): LiveRun | null {
+  if (!race) return null;
+  const pressed = !!race.actual_start;
+  if (!pressed && (est.phase === "pre" || est.phase === "stale" || plan.netSec)) return null;
+  return { startMs: est.t0, finishedMs: est.phase === "done" ? est.finishAt : null, pressed };
+}
+
+/**
+ * Passed like in the legacy list (finish, or the estimate is at or past the spot), otherwise the arrival in ms.
+ * Without data neither: the card says "Keine Daten", and a time next to it would be made up.
+ */
 export function spotEta(est: Estimate, km: number): { passed: boolean; at: number | null } {
+  if (est.phase === "stale") return { passed: false, at: null };
   if (est.phase === "done" || km <= est.km) return { passed: true, at: null };
   return { passed: false, at: est.eta(km) };
 }

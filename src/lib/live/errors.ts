@@ -8,10 +8,11 @@ const FALLBACK = "Speichern hat nicht geklappt. Bitte nochmal versuchen.";
 /** Postgres code plus the message of the exception that raises it. */
 const KNOWN: [code: string, message: RegExp, text: string][] = [
   ["P0001", /rate limit exceeded/, "Zu viele Aktionen auf einmal. Kurz warten."],
+  ["P0001", /race write surge/, "Gerade kommen sehr viele Einträge rein. Warte einen Moment und versuch es nochmal."],
   ["P0001", /profile required/, "Setz zuerst deinen Namen."],
   ["P0001", /spot limit reached/, "Mehr als 3 Spots gehen nicht. Lösch einen, dann klappt es."],
   ["23514", /km beyond race distance/, "Dieser Punkt liegt hinter dem Ziel."],
-  ["22023", /livetrack link not allowed/, "Nur Links von livetrack.garmin.com."],
+  ["P0001", /push limit reached/, "Mehr Geräte gehen mit diesem Konto nicht."],
   // Auth errors on the anonymous sign-in carry a string code (supabase-js AuthApiError.code).
   ["captcha_failed", /./, "Die Prüfung gegen Bots hat nicht geklappt. Bitte nochmal versuchen."],
   ["anonymous_provider_disabled", /./, "Mitschreiben ist gerade abgeschaltet."],

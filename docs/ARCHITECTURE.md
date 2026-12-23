@@ -44,7 +44,7 @@ select id, 'NAME' from auth.users where email = 'CREW-MAIL'
 on conflict (id) do nothing;
 ```
 
-Der LiveTrack-Link liegt in `race_secrets` und ist über die API nicht lesbar. Setzen nur per `set_livetrack_link(slug, url)` (Admins, nur `https://livetrack.garmin.com`), Anzeige per `livetrack_link_status(slug)`. Lesen nur mit dem Service-Key.
+Der LiveTrack-Link wird nicht mehr gebraucht, das Feld in den Einstellungen ist seit 23.12.2026 weg. Tabelle und Funktionen gibt es noch: Er liegt in `race_secrets` und ist über die API nicht lesbar. Setzen nur per `set_livetrack_link(slug, url)` (Admins, nur `https://livetrack.garmin.com`), Anzeige per `livetrack_link_status(slug)`. Lesen nur mit dem Service-Key.
 
 ## Entscheidungen
 - **Astro statt SPA-Framework**: Rennseiten sind größtenteils statisch, Live-Teile sind Inseln. Kleinster JS-Footprint, schnellster erster Eindruck.

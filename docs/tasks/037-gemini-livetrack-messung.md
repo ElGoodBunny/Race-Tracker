@@ -1,6 +1,6 @@
 # 037 LiveTrack-Messung bei einem Trainingslauf
 Besitzer: gemini
-Status: offen
+Status: erledigt (überholt, die Messung vom 03.12. steht in `docs/decisions/2026-12-03-livetrack-messung.md`)
 Branch: gemini/037-livetrack-messung (von `phase-2`)
 Roadmap: Phase 2b, erster Punkt ("Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert"). Die Zahlen sind auch die Grundlage für die Schwelle "geschätzt" in Phase 2, Schritt 13
 

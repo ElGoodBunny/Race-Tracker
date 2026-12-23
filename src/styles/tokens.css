@@ -1,64 +1,86 @@
-/* Ported 1:1 from legacy/hamburg-2026.html (Designsystem Stand 03.11.2026). See docs/DESIGN.md. */
+/* Design system, see docs/DESIGN.md. Colours and type since docs/decisions/2026-12-22-apple-look.md, the rest from the legacy page. */
 :root{
   --s25:2px; --s50:4px; --s75:8px; --s100:12px; --s200:16px; --s300:24px; --s400:32px; --s500:40px; --s600:48px; --s700:64px; --s800:80px; --s900:96px;
   --ease:cubic-bezier(0.22,1,0.36,1); --t-move:500ms; --t-color:300ms;
-  --f-body:"Geist Variable","Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"Geist Mono Variable","Geist Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  /* San Francisco on Apple devices (-apple-system in Safari, BlinkMacSystemFont in Chrome), Geist everywhere else. Numbers use the same font with equal widths (tabular-nums). */
+  --f-body:-apple-system,BlinkMacSystemFont,"Geist Variable","Geist",system-ui,sans-serif;
+  --f-mono:var(--f-body);
 
-  --bg:#F5F5F4; --surface:#FFFFFF; --surface-2:#EEEEEC; --ink:#111111; --muted:#62625F; --line:#E2E2DF;
-  --pressed:#111111; --pressed-ink:#FFFFFF; --toast:#111111; --toast-ink:#FFFFFF;
-  --nav-bg:rgba(255,255,255,.72); --menu-bg:rgba(245,245,244,.94);
-  --glass:rgba(255,255,255,.72); --glass-clear:rgba(255,255,255,.40); --glass-edge:rgba(226,226,223,.5);
-  --head-from:#000000; --head-to:#666666;
+  --bg:#FFFFFF; --band:#F5F5F7; --surface:#FFFFFF; --surface-2:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73; --line:#D2D2D7;
+  /* tiles and the fields in them, on --bg. On a .band they swap, see global.css */
+  --tile:#F5F5F7; --field:#FFFFFF; --field-line:#86868B; --thumb:#FFFFFF;
+  /* the one action colour, same in both themes. --link is the readable version for text */
+  --accent:#1238E8; --accent-ink:#FFFFFF; --link:#1238E8;
+  --pressed:#1D1D1F; --pressed-ink:#FFFFFF; --toast:#1D1D1F; --toast-ink:#FFFFFF;
+  --nav-bg:rgba(255,255,255,.80);
+  /* grey text on glass and on the bar: darker (dark mode: lighter), route and house walls shine through */
+  --glass-muted:#515154; --glass:rgba(255,255,255,.72); --glass-clear:rgba(255,255,255,.40); --glass-edge:rgba(210,210,215,.5);
   --water:#C6DCE8; --water-line:#9FBFD1; --park:#D3E5D4; --land:#FAFAF9;
-  --route:#0A5CA8; --route-ink:#FFFFFF; --route-todo:#B4C8D6; --signal:#E2501B; --signal-ink:#FFFFFF;
+  --route:#1238E8; --route-ink:#FFFFFF; --route-todo:#BCC7F5;
+  /* coloured course of the result (Paket 080): the route blue in five steps, 3 is --route. Lines only, never surfaces or text */
+  --heat-1:#5B8AFE; --heat-2:#2E62FF; --heat-3:#1238E8; --heat-4:#0924AF; --heat-5:#051971;
+  /* the runner, live and pulse. Never for buttons or text */
+  --signal:#E8174B;
   /* stretches at the sea: rails beside the route band, 3D and 2D (Paket 053) */
   --sea:#14708F;
   --good:#1D7F55; --warn:#A86A12; --bad:#C22F2F;
-  --shadow:0 1px 2px rgba(17,17,17,.04),0 12px 32px rgba(17,17,17,.06);
   --flag-1:#E2501B; --flag-2:#E9B517; --flag-3:#1F6FC0; --flag-4:#1D7F55; --flag-5:#8A3FB8; --flag-6:#C2185B;
   /* 3D figures only (src/lib/figures.ts), not for UI surfaces */
   --figure-skin-1:#F0C4A0; --figure-skin-2:#C98E62; --figure-skin-3:#8D5A3C; --figure-hair-1:#2B2118; --figure-hair-2:#8A5A2B; --figure-hair-3:#D9A441;
   /* 3D city (src/lib/view3d/scene.ts), values from the legacy palette: ground, and roofs (walls come out darker from the light) */
   --ground:#E4E4E3; --building:#FFFFFF;
+  /* map details (src/lib/view3d/details.ts): carriageway, zebra bars, beach, sports pitches */
+  --street:#CBCDD1; --crossing:#F7F7F7; --sand:#EFE3C4; --pitch:#B9D6BE;
+  /* the sea at a coastal race (src/lib/view3d/sea.ts): open water, waves, surf */
+  --ocean:#9FCDE2; --ocean-wave:#B9DDEC; --surf:#FFFFFF;
   /* 3D landmarks (src/lib/view3d/landmarks.ts): stone, sand like `building:colour=tan` in OSM */
   --landmark:#D9C29B;
+  /* Sagrada Família close up: darker stone of the oldest parts, pale stone of the new towers, white glazed ceramic */
+  --landmark-old:#BA9876; --landmark-new:#EFE2C8; --landmark-glaze:#FFFFFF;
   /* Elbphilharmonie: brick and glass, mixed as in the legacy (signal with ink, water with surface) */
   --landmark-brick:#6F2D16; --landmark-glass:#DAE8F0;
+  /* Barcelona's sights (src/lib/view3d/sights.ts): red brick, golden steel, cast iron, blue concrete, glazed tiles */
+  --landmark-red:#BC6A49; --landmark-gold:#C98F45; --landmark-iron:#6E7671; --landmark-blue:#3F67B5; --landmark-tile:#78B0AC;
+  /* Arc de Triomf: its paler brick. Torre Glòries: red and blue metal sheets behind the glass */
+  --landmark-arc:#E0A684; --landmark-sheet-red:#C08779; --landmark-sheet-blue:#89AFC2;
   /* 3D trees (src/lib/view3d/trees.ts): crown and trunk */
   --tree:#6FA77A; --trunk:#8C7A66;
 }
-/* dark: surfaces only #000000 #181818 #1F1F1F #272727 #313131 #131209 */
+/* dark: surfaces only #000000 #1D1D1F #2C2C2E #424245 #636366 */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#000000; --surface:#181818; --surface-2:#1F1F1F; --ink:#EDEDED; --muted:#A1A1A1; --line:#313131;
-  --pressed:#EDEDED; --pressed-ink:#000000; --toast:#313131; --toast-ink:#EDEDED;
-  --nav-bg:rgba(24,24,24,.72); --menu-bg:rgba(0,0,0,.94);
-  --glass:rgba(24,24,24,.72); --glass-clear:rgba(24,24,24,.40); --glass-edge:rgba(49,49,49,.5);
-  --head-from:#FFFFFF; --head-to:#9B9B9B;
-  --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1F1F1F;
-  --route:#4DA3EE; --route-ink:#131209; --route-todo:#2E3E4A; --signal:#FF6A33; --signal-ink:#131209;
+  --bg:#000000; --band:#1D1D1F; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --field-line:#7C7C80; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
+  --pressed:#F5F5F7; --pressed-ink:#000000; --toast:#424245; --toast-ink:#F5F5F7;
+  --nav-bg:rgba(0,0,0,.80);
+  --glass-muted:#B8B8BD; --glass:rgba(29,29,31,.72); --glass-clear:rgba(29,29,31,.40); --glass-edge:rgba(66,66,69,.5);
+  --link:#7391FF;
+  --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1D1D1F;
+  --route:#5B82FF; --route-ink:#000000; --route-todo:#26335F; --signal:#FF375F;
+  --heat-1:#5268A5; --heat-2:#5575D4; --heat-3:#5B82FF; --heat-4:#7A9DFF; --heat-5:#99B6FF;
   --sea:#2A8FA6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
-  --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
-  --ground:#050505; --building:#434343; --landmark:#6E6252; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
+  --ground:#2A2A2E; --building:#5C5C61; --street:#3B3B41; --crossing:#77777C; --sand:#3A3323; --pitch:#1D4029; --ocean:#0F3A50; --ocean-wave:#1A4C66; --surf:#7FA9BC; --landmark:#6E6252; --landmark-old:#6D5843; --landmark-new:#8C8271; --landmark-glaze:#C9C9CE; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
+  --landmark-red:#8A4A32; --landmark-gold:#A8773A; --landmark-iron:#5A5F5C; --landmark-blue:#2F4F8F; --landmark-tile:#4F8583;
+  --landmark-arc:#9A6E58; --landmark-sheet-red:#7C5047; --landmark-sheet-blue:#4B6778;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000000; --surface:#181818; --surface-2:#1F1F1F; --ink:#EDEDED; --muted:#A1A1A1; --line:#313131;
-  --pressed:#EDEDED; --pressed-ink:#000000; --toast:#313131; --toast-ink:#EDEDED;
-  --nav-bg:rgba(24,24,24,.72); --menu-bg:rgba(0,0,0,.94);
-  --glass:rgba(24,24,24,.72); --glass-clear:rgba(24,24,24,.40); --glass-edge:rgba(49,49,49,.5);
-  --head-from:#FFFFFF; --head-to:#9B9B9B;
-  --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1F1F1F;
-  --route:#4DA3EE; --route-ink:#131209; --route-todo:#2E3E4A; --signal:#FF6A33; --signal-ink:#131209;
+  --bg:#000000; --band:#1D1D1F; --surface:#1D1D1F; --surface-2:#2C2C2E; --tile:#1D1D1F; --field:#2C2C2E; --field-line:#7C7C80; --thumb:#636366; --ink:#F5F5F7; --muted:#A1A1A6; --line:#424245;
+  --pressed:#F5F5F7; --pressed-ink:#000000; --toast:#424245; --toast-ink:#F5F5F7;
+  --nav-bg:rgba(0,0,0,.80);
+  --glass-muted:#B8B8BD; --glass:rgba(29,29,31,.72); --glass-clear:rgba(29,29,31,.40); --glass-edge:rgba(66,66,69,.5);
+  --link:#7391FF;
+  --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1D1D1F;
+  --route:#5B82FF; --route-ink:#000000; --route-todo:#26335F; --signal:#FF375F;
+  --heat-1:#5268A5; --heat-2:#5575D4; --heat-3:#5B82FF; --heat-4:#7A9DFF; --heat-5:#99B6FF;
   --sea:#2A8FA6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
-  --shadow:none;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
-  --ground:#050505; --building:#434343; --landmark:#6E6252; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
+  --ground:#2A2A2E; --building:#5C5C61; --street:#3B3B41; --crossing:#77777C; --sand:#3A3323; --pitch:#1D4029; --ocean:#0F3A50; --ocean-wave:#1A4C66; --surf:#7FA9BC; --landmark:#6E6252; --landmark-old:#6D5843; --landmark-new:#8C8271; --landmark-glaze:#C9C9CE; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
+  --landmark-red:#8A4A32; --landmark-gold:#A8773A; --landmark-iron:#5A5F5C; --landmark-blue:#2F4F8F; --landmark-tile:#4F8583;
+  --landmark-arc:#9A6E58; --landmark-sheet-red:#7C5047; --landmark-sheet-blue:#4B6778;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}
 
@@ -71,29 +93,28 @@
   --glass-bg:var(--surface); --glass-clear-bg:var(--surface); --glass-line:var(--line);
   --glass-filter:none; --glass-clear-filter:none}}
 @media (prefers-reduced-motion: reduce){
-  :root{--t-move:0ms}
-  html{scroll-behavior:auto}}
+  :root{--t-move:0ms}}
 
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:96px}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scroll-padding-top:var(--s700)}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 h1,h2,h3,p,dl,dd{margin:0}
 h1,h2,h3{text-wrap:balance}
 p,.hint,.basis,.map-foot span,.foot span,.empty,dd{text-wrap:pretty}
-a{color:var(--route)}
+a{color:var(--link)}
 :focus-visible{outline:2px solid var(--route);outline-offset:2px}
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .ico{width:16px;height:16px;flex:none;display:block}
-.btn.lg .ico{width:20px;height:20px}
 .glass{background:var(--glass-bg);border:1px solid var(--glass-line);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)}
 .glass-clear{background:var(--glass-clear-bg);border:1px solid var(--glass-line);-webkit-backdrop-filter:var(--glass-clear-filter);backdrop-filter:var(--glass-clear-filter)}
 
 /* ---------- text styles (B1), each defined once ---------- */
-.heading-1{font-size:60px;line-height:60px;font-weight:600}
-.heading-2{font-size:48px;line-height:48px;font-weight:600}
-.heading-3{font-size:36px;line-height:40px;font-weight:600}
+.heading-1{font-size:72px;line-height:72px;font-weight:600;letter-spacing:-0.03em}
+.heading-2{font-size:48px;line-height:48px;font-weight:600;letter-spacing:-0.025em}
+.heading-3{font-size:36px;line-height:40px;font-weight:600;letter-spacing:-0.02em}
 .heading-5{font-size:24px;line-height:32px;font-weight:600}
 .heading-6{font-size:20px;line-height:28px;font-weight:600}
 .title-1{font-size:20px;line-height:28px;font-weight:500}
@@ -104,9 +125,10 @@ a{color:var(--route)}
 .body-4{font-size:14px;line-height:20px;font-weight:600}
 .body-5{font-size:14px;line-height:20px;font-weight:500}
 .body-6{font-size:14px;line-height:20px;font-weight:400}
-.button-lg{font-size:18px;line-height:28px;font-weight:600}
-.button-md{font-size:16px;line-height:24px;font-weight:600}
-.button-sm{font-size:14px;line-height:20px;font-weight:600}
+.button-lg{font-size:18px;line-height:28px;font-weight:500}
+.button-md{font-size:16px;line-height:24px;font-weight:500}
+.button-sm{font-size:14px;line-height:20px;font-weight:500}
+@media (max-width:640px){.heading-1{font-size:48px;line-height:48px}.heading-2{font-size:36px;line-height:40px}}
 .caption-3{font-size:12px;line-height:16px;font-weight:600}
 .caption-4{font-size:12px;line-height:16px;font-weight:500}
 .caption-5{font-size:12px;line-height:16px;font-weight:400}

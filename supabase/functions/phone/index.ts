@@ -4,24 +4,14 @@
 // (keepPublic). Deploy with verify_jwt = false: Overland sends its own token as Bearer, not a Supabase JWT.
 // Never log the token or coordinates.
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
 import { THIN_MS, fromOverland, keepPublic, thin, toRows } from "../_shared/phone.ts";
+import { sameToken } from "../_shared/token.ts";
 import { ROUTES } from "./routes.ts";
 
 // Overland counts a request as done only with exactly this answer. Otherwise it keeps the points and sends them again.
 const OK = () => Response.json({ result: "ok" });
 const fail = (status: number, text: string) => new Response(text, { status });
-
-const enc = new TextEncoder();
-/** Compares hashes byte by byte, so the time does not tell how much of the token was right. */
-async function sameToken(a: string, b: string): Promise<boolean> {
-  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
-  const u = new Uint8Array(x);
-  const v = new Uint8Array(y);
-  let diff = 0;
-  for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
-  return diff === 0;
-}
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get("PHONE_TOKEN");

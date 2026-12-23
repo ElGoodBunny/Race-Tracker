@@ -2,6 +2,7 @@
 // Sign-in, race settings and split entry for Dima and the crew (docs/tasks/032-claude-einstellungen.md).
 // Markup and look from #ownerCard and #splitForm in legacy/hamburg-2026.html. Hidden until someone follows
 // the footer link or has a session. Roles only decide what is shown, RLS and the functions decide what works.
+import { MAX_RACE_MS } from "../../supabase/functions/_shared/phone.ts";
 import { splitPoints } from "../lib/live/splits";
 import TelemetryStatus from "./TelemetryStatus.astro";
 
@@ -18,13 +19,15 @@ interface Props {
 const { slug, timezone, plannedStart, targetSec, distanceKm, turnKm, bib, block } = Astro.props;
 const defaults = { plannedStart, targetSec, bib: bib ?? "", block: block ?? "" };
 const points = splitPoints(distanceKm, turnKm);
+// Without a key the page offers no messages, see Follow.astro.
+const push = !!import.meta.env.PUBLIC_VAPID_KEY;
 const city = timezone.split("/").pop()?.replace(/_/g, " ");
 ---
 
-<section class="wrap live-sec settings" id="einstellungen" aria-labelledby="set-h" hidden data-slug={slug} data-tz={timezone} data-defaults={JSON.stringify(defaults)}>
+<section class="wrap live-sec aside settings" id="einstellungen" aria-labelledby="set-h" hidden data-slug={slug} data-tz={timezone} data-defaults={JSON.stringify(defaults)}>
   <div class="section-head">
-    <p class="caption-4 muted">Nur für Dima und die Crew</p>
     <h2 id="set-h" class="heading-2">Einstellungen</h2>
+    <p class="body-3 muted">Nur für Dima und die Crew</p>
   </div>
 
   <div class="card set-card">
@@ -49,16 +52,21 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
 
       <div class="block" id="run-block" hidden>
         <h3 class="title-2">Rennen</h3>
+        <div class="old" id="run-old" role="status" hidden>
+          <p class="title-3">Gerade kommen keine Live-Daten auf die Seite</p>
+          <p class="body-6">Der Start ist über {MAX_RACE_MS / 3600_000} Stunden her und ein Ziel ist nicht eingetragen, oder das Ziel liegt vor dem geplanten Start. Der Server verwirft deshalb alle neuen Punkte. Setz Start und Ziel zurück, bevor es wieder losgeht.</p>
+        </div>
         <div class="row">
-          <button class="btn signal button-md" type="button" id="go-btn" disabled>Ich bin jetzt über die Startmatte</button>
+          <button class="btn primary button-md" type="button" id="go-btn" disabled>Ich bin jetzt über die Startmatte</button>
           <button class="btn button-md" type="button" id="fin-btn" disabled>Ich bin im Ziel</button>
           <button class="btn button-md" type="button" id="reset-btn" disabled>Start und Ziel zurücksetzen</button>
         </div>
+        {push && <p class="hint body-6">Meldungen aufs Handy gehen erst raus, wenn der Start gedrückt ist.</p>}
         <p class="hint body-6" id="run-hint" role="status"></p>
       </div>
 
       <div class="block" id="split-block" hidden>
-        <h3 class="title-2">Offizielle Zwischenzeit</h3>
+        <h3 id="split-add-h" class="title-2">Offizielle Zwischenzeit</h3>
         <form class="split-form" id="split-form" novalidate>
           <div class="field">
             <label class="caption-4" for="split-km">Punkt</label>
@@ -92,15 +100,6 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
           </div>
         </form>
 
-        <form class="stack lt" id="lt-form" novalidate>
-          <div class="field">
-            <label class="caption-4" for="lt-url">Link zu Garmin LiveTrack</label>
-            <input type="text" id="lt-url" class="body-5" inputmode="url" placeholder="https://livetrack.garmin.com/session/…" autocomplete="off" aria-describedby="lt-err lt-status" />
-            <p class="err body-6" id="lt-err" hidden></p>
-            <p class="hint body-6" id="lt-status"></p>
-          </div>
-          <div class="row"><button class="btn button-md" type="submit">Link speichern</button></div>
-        </form>
         <TelemetryStatus slug={slug} timezone={timezone} />
       </div>
     </div>
@@ -108,13 +107,20 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
 </section>
 
 <script>
-  import { startSettings } from "./settings";
+  import { loadSupabase } from "../lib/supabase";
   const root = document.getElementById("einstellungen");
-  if (root) startSettings(root);
+  if (root) {
+    // Coming back from the mail link: the token is in the hash until supabase-js has read it, so read it before loading.
+    const fromLink = /access_token=|type=magiclink/.test(location.hash);
+    // After the load event like supabase-js: hardly any visitor signs in. Without a backend there is nothing to sign in to,
+    // the footer link then leads nowhere visible, which is fine.
+    loadSupabase().then(async (db) => {
+      if (db) (await import("./settings")).startSettings(root, db, fromLink);
+    });
+  }
 </script>
 
 <style>
-  .set-card { max-width: 760px; }
   .muted { color: var(--muted); }
   .stack { display: flex; flex-direction: column; gap: var(--s200); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s75); align-items: center; }
@@ -124,15 +130,24 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .block { display: flex; flex-direction: column; gap: var(--s200); padding-top: var(--s300); border-top: 1px solid var(--line); }
   .block h3 { margin: 0; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); }
-  .lt { padding-top: var(--s200); }
+  /* Data gets lost until someone acts, so more than a hint line. */
+  .old { padding: var(--s200); border: 1px solid var(--warn); border-radius: 12px; }
+  .old p { margin: 0; }
+  .old p + p { margin-top: var(--s50); }
   .split-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s200); align-items: end; }
   .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
-  input[type=email], input[type=datetime-local], select { width: 100%; min-width: 0; padding: var(--s75) var(--s100); border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; transition: border-color var(--t-color) var(--ease); }
+  input[type=email], input[type=datetime-local], select { width: 100%; min-width: 0; min-height: 44px; padding: var(--s75) var(--s100); border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); font: inherit; transition: border-color var(--t-color) var(--ease); }
   input[type=email]:hover, input[type=datetime-local]:hover, select:hover { border-color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--bad); }
   .cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .cp-list :global(li) { display: flex; align-items: center; gap: var(--s100); padding-block: var(--s50); border-top: 1px solid var(--line); }
-  .cp-list :global(li .mono) { color: var(--muted); }
+  .cp-list :global(li span:first-child) { flex: none; }
+  .cp-list :global(li .mono) { color: var(--muted); overflow-wrap: anywhere; }
   .cp-list :global(li .x) { margin-left: auto; }
+  /* "Wirklich löschen?" lies over the end of the text, the button keeps its box: no row moves, the second tap meets it. */
+  .cp-list :global(li .x[data-armed]) { position: relative; outline: 0; }
+  .cp-list :global(li .ask) { position: absolute; right: 0; display: grid; place-items: center; height: 44px; padding-inline: var(--s100); border-radius: 9999px; background: var(--field); color: var(--ink); white-space: nowrap; }
+  .cp-list :global(li .x:focus-visible .ask) { outline: 2px solid var(--route); outline-offset: 2px; }
   .cp-list :global(li.none) { color: var(--muted); border-top: 0; }
   @media (max-width: 640px) {
     .grid { grid-template-columns: minmax(0, 1fr); }

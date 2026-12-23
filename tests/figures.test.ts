@@ -40,8 +40,8 @@ describe("figurePalette", () => {
 
   it("makes the runner stand out: dark shirt in light mode, light shirt in dark mode, bib inverted", () => {
     const l = figurePalette(light, false), d = figurePalette(dark, true);
-    expect([l.shirt, l.bib, l.bibInk]).toEqual(["#111111", "#FFFFFF", "#111111"]);
-    expect([d.shirt, d.bib, d.bibInk]).toEqual(["#EDEDED", "#000000", "#EDEDED"]);
+    expect([l.shirt, l.bib, l.bibInk]).toEqual(["#1D1D1F", "#FFFFFF", "#1D1D1F"]);
+    expect([d.shirt, d.bib, d.bibInk]).toEqual(["#F5F5F7", "#000000", "#F5F5F7"]);
     expect(l.ring).toBe(light["signal"]);
     expect(d.ring).toBe(dark["signal"]);
   });

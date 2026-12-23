@@ -73,7 +73,7 @@ const races = await Promise.all(
   .seg[hidden] { display: none; }
   .seg { display: inline-flex; flex-wrap: wrap; padding: var(--s25); border-radius: 24px; background: var(--surface-2); }
   .seg button { height: var(--s500); padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
-  .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--surface); color: var(--ink); }
+  .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--thumb); color: var(--ink); }
   .seg a { display: inline-flex; align-items: center; height: var(--s500); padding-inline: var(--s200); border-radius: 9999px; color: var(--muted); text-decoration: none; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   @media (max-width: 640px) {
     .page { padding-block: var(--s600) 0; }
@@ -239,9 +239,10 @@ const races = await Promise.all(
       }
     });
 
-    // Hooks for the measurement script (docs/decisions/2026-11-13-3d-konzept.md, step 5).
+    // Hooks for the measurement script (docs/decisions/2026-11-13-3d-konzept.md, step 5). Fixed keys, no user input.
     const gl = renderer.getContext();
     const px = new Uint8Array(4);
+    // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
     Object.assign(window, {
       __view3d: {
         buildMs,

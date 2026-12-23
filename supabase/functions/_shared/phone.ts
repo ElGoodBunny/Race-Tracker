@@ -33,11 +33,11 @@ export interface RaceTimes {
 
 /** More features in one request: 413, the app then sends smaller batches ("Locations per Batch"). */
 export const MAX_BATCH = 500;
-/** Without a pressed start, points count this close to the planned start only. Also the lead before it. */
+/** Without a pressed start, points count from this long before the planned one. */
 export const START_SLACK_MS = 10 * 60_000;
 /**
- * With a pressed start but no finish the window closes this long after the start. Without it a forgotten finish
- * button would make positions near the course public for days, at the hotel or on a walk through the city.
+ * Without a finish the window closes this long after the start, the pressed or the planned one. Without it a forgotten
+ * finish button would make positions near the course public for days, at the hotel or on a walk through the city.
  */
 export const MAX_RACE_MS = 7 * 3600_000;
 export const MAX_FUTURE_MS = 60_000;
@@ -110,8 +110,9 @@ export function raceWindow(race: RaceTimes): { from: number; to: number } | null
   const planned = race.planned_start ? Date.parse(race.planned_start) : NaN;
   const finished = race.finished_at ? Date.parse(race.finished_at) : Infinity;
   if (Number.isFinite(actual)) return { from: actual, to: Math.min(finished, actual + MAX_RACE_MS) };
-  // No start pressed: only around the planned start, so a phone that runs on days before or after shows nothing.
-  if (Number.isFinite(planned)) return { from: planned - START_SLACK_MS, to: Math.min(finished, planned + START_SLACK_MS) };
+  // No start pressed: the whole race from the planned start on, points dropped here are gone for good. A phone that
+  // runs on days before or after still shows nothing (docs/decisions/2026-12-23-start-ohne-knopf.md).
+  if (Number.isFinite(planned)) return { from: planned - START_SLACK_MS, to: Math.min(finished, planned + MAX_RACE_MS) };
   return null;
 }
 
