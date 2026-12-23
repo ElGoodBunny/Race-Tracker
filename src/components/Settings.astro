@@ -2,6 +2,7 @@
 // Sign-in, race settings and split entry for Dima and the crew (docs/tasks/032-claude-einstellungen.md).
 // Markup and look from #ownerCard and #splitForm in legacy/hamburg-2026.html. Hidden until someone follows
 // the footer link or has a session. Roles only decide what is shown, RLS and the functions decide what works.
+import { MAX_RACE_MS } from "../../supabase/functions/_shared/phone.ts";
 import { splitPoints } from "../lib/live/splits";
 import TelemetryStatus from "./TelemetryStatus.astro";
 
@@ -49,6 +50,10 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
 
       <div class="block" id="run-block" hidden>
         <h3 class="title-2">Rennen</h3>
+        <div class="old" id="run-old" role="status" hidden>
+          <p class="title-3">Gerade kommen keine Live-Daten auf die Seite</p>
+          <p class="body-6">Der Start ist über {MAX_RACE_MS / 3600_000} Stunden her und ein Ziel ist nicht eingetragen. Der Server verwirft deshalb alle neuen Punkte. Setz Start und Ziel zurück, bevor es wieder losgeht.</p>
+        </div>
         <div class="row">
           <button class="btn primary button-md" type="button" id="go-btn" disabled>Ich bin jetzt über die Startmatte</button>
           <button class="btn button-md" type="button" id="fin-btn" disabled>Ich bin im Ziel</button>
@@ -92,15 +97,6 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
           </div>
         </form>
 
-        <form class="stack lt" id="lt-form" novalidate>
-          <div class="field">
-            <label class="caption-4" for="lt-url">Link zu Garmin LiveTrack</label>
-            <input type="text" id="lt-url" class="body-5" inputmode="url" placeholder="https://livetrack.garmin.com/session/…" autocomplete="off" aria-describedby="lt-err lt-status" />
-            <p class="err body-6" id="lt-err" hidden></p>
-            <p class="hint body-6" id="lt-status"></p>
-          </div>
-          <div class="row"><button class="btn button-md" type="submit">Link speichern</button></div>
-        </form>
         <TelemetryStatus slug={slug} timezone={timezone} />
       </div>
     </div>
@@ -123,7 +119,10 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .block { display: flex; flex-direction: column; gap: var(--s200); padding-top: var(--s300); border-top: 1px solid var(--line); }
   .block h3 { margin: 0; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); }
-  .lt { padding-top: var(--s200); }
+  /* Data gets lost until someone acts, so more than a hint line. */
+  .old { padding: var(--s200); border: 1px solid var(--warn); border-radius: 12px; }
+  .old p { margin: 0; }
+  .old p + p { margin-top: var(--s50); }
   .split-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s200); align-items: end; }
   .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
   input[type=email], input[type=datetime-local], select { width: 100%; min-width: 0; min-height: 44px; padding: var(--s75) var(--s100); border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); font: inherit; transition: border-color var(--t-color) var(--ease); }

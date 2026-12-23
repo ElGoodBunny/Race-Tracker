@@ -1,22 +1,20 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
 import type { Session } from "@supabase/supabase-js";
-import { fmtClock, fmtDay, fmtDur } from "../lib/format";
+import { fmtDur } from "../lib/format";
 import {
   checkEmail,
-  checkLiveTrack,
   checkSettings,
   checkSplit,
   deleteSplit,
   isoToLocal,
-  liveTrackStatus,
   loadRole,
   loginRedirect,
   officialSplits,
   saveSettings,
   sendMagicLink,
-  setLiveTrack,
   setRaceTimes,
   setSplit,
+  startExpired,
   type Role,
   type SettingsInput,
 } from "../lib/live/admin";
@@ -30,6 +28,7 @@ import { turnstileWidget } from "./turnstile";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 const HASH = "#einstellungen";
+const OLD_CHECK_MS = 60_000;
 /** The reset asks twice, like the legacy button. */
 const ARM_MS = 4000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
@@ -66,6 +65,7 @@ export async function startSettings(root: HTMLElement): Promise<void> {
   const finBtn = $<HTMLButtonElement>("fin-btn");
   const resetBtn = $<HTMLButtonElement>("reset-btn");
   const runHint = $("run-hint");
+  const runOld = $("run-old");
   const splitBlock = $("split-block");
   const splitForm = $<HTMLFormElement>("split-form");
   const splitKmSel = $<HTMLSelectElement>("split-km");
@@ -75,10 +75,6 @@ export async function startSettings(root: HTMLElement): Promise<void> {
   const adminBlock = $("admin-block");
   const cfgForm = $<HTMLFormElement>("cfg-form");
   const cfgHint = $("cfg-hint");
-  const ltForm = $<HTMLFormElement>("lt-form");
-  const ltUrl = $<HTMLInputElement>("lt-url");
-  const ltErr = $("lt-err");
-  const ltStatus = $("lt-status");
   const cfgFields: Record<keyof SettingsInput, HTMLInputElement> = {
     runner: $("cfg-runner"),
     bib: $("cfg-bib"),
@@ -180,7 +176,6 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     runBlock.hidden = !can;
     splitBlock.hidden = !can;
     adminBlock.hidden = !role.admin;
-    if (role.admin) refreshLiveTrack();
     render();
   }
 
@@ -325,38 +320,14 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     say(cfgHint, "Gespeichert.");
   });
 
-  async function refreshLiveTrack() {
-    const s = await liveTrackStatus(db, slug);
-    ltStatus.textContent = !s
-      ? "Ob ein Link hinterlegt ist, lässt sich gerade nicht abrufen."
-      : s.isSet && s.at
-        ? `Link hinterlegt seit ${fmtDay(s.at, tz)}, ${fmtClock(s.at, tz)} Uhr. Er wird nirgends angezeigt.`
-        : "Noch kein Link hinterlegt.";
-  }
-
-  ltForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const checked = checkLiveTrack(ltUrl.value);
-    if ("error" in checked) {
-      fieldErr(ltUrl, ltErr, checked.error);
-      ltUrl.focus();
-      return;
-    }
-    setBusy(true);
-    const r = await setLiveTrack(db, slug, checked.url);
-    setBusy(false);
-    fieldErr(ltUrl, ltErr, r.error ?? "");
-    if (r.error) return;
-    // The link never stays on screen.
-    ltUrl.value = "";
-    refreshLiveTrack();
-  });
-
   // ---------- state ----------
+
+  /** By the clock too: the section can stay open for hours. */
+  const showOld = () => (runOld.hidden = !startExpired(state.race, Date.now()));
 
   function render() {
     const race = state.race;
+    showOld();
     // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
     goBtn.disabled = busy || !race || !!race.actual_start;
@@ -372,4 +343,5 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     render();
   });
   render();
+  window.setInterval(showOld, OLD_CHECK_MS);
 }

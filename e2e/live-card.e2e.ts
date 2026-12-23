@@ -178,3 +178,19 @@ test("hamburg-2026: mit Ergebnis bleibt es bei der Aufzeichnung, auch nach einer
   await expect(page.locator("#play")).toBeVisible();
   await expect(page.locator("#hud-who")).toContainText("geplanter Start 09:45");
 });
+
+test("Einstellungen: Hinweis, wenn ein alter Start ohne Ziel die Live-Daten sperrt, und kein LiveTrack-Feld mehr", async ({ page }) => {
+  const project = await fakeProject(page);
+  await project.signIn("00000000-0000-4000-9000-000000000001", { is_anonymous: false, email: "admin@example.org" });
+  project.functions.is_admin = true;
+  const old = { ...project.tables.races[0], actual_start: new Date(Date.now() - 8 * 3600_000).toISOString() };
+  project.tables.races = [old];
+  await page.goto(`/${SLUG}#einstellungen`);
+  const warning = page.locator("#run-old");
+  await expect(warning).toBeVisible({ timeout: 20_000 });
+  await expect(warning).toContainText("Der Start ist über 7 Stunden her");
+  await expect(page.locator("#admin-block")).toBeVisible();
+  await expect(page.locator("#einstellungen")).not.toContainText("LiveTrack");
+  project.change("races", "UPDATE", { ...old, actual_start: null });
+  await expect(warning).toBeHidden();
+});
