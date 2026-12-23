@@ -1,6 +1,6 @@
 # 082 Sagrada Família, detailliertes Modell aus der Nähe
 Besitzer: claude
-Status: offen
+Status: in Arbeit
 Branch: claude/082-sagrada-detail
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
