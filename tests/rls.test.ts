@@ -678,6 +678,63 @@ describe("what a guest can never do, whatever the last migration says", () => {
   });
 });
 
+// Notbremse gegen eine Flut aus vielen frischen Gastkonten (20261223030000_race_surge.sql, docs/decisions/2026-12-23-notbremse-spam.md).
+// Die Grenze pro Nutzer hält je Konto, sieht aber nicht, wenn hunderte Konten mit je wenig schreiben. Diese Bremse zählt die
+// Gast-Schreibvorgänge rennenweit in einem kurzen Fenster.
+describe("race write surge brake", () => {
+  const SURGE_MAX = 120; // muss zu surge_max in der Migration passen
+  const SEED = "a0000000-0000-0000-0000-000000000000"; // Besitzer der vorgezählten Zeilen, nie der Schreiber
+  const SG1 = "a1111111-1111-1111-1111-111111111111";
+  const SG2 = "a2222222-2222-2222-2222-222222222222";
+  const post = (uid: string, slug: string) => as("authenticated", uid, `insert into public.messages (race_slug, body) values ('${slug}', 'x')`);
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id) values ('${SEED}'), ('${SG1}'), ('${SG2}');
+      insert into public.profiles (id, display_name) values ('${SG1}', 'Flut eins'), ('${SG2}', 'Flut zwei');
+      insert into public.races (slug, distance_km) values ('surge-a', 42.195), ('surge-b', 42.195), ('surge-crew', 42.195);
+      insert into public.race_crew values ('surge-crew', '${CREW}');`);
+  });
+  afterAll(async () => {
+    await db.exec(`delete from public.guest_writes where race_slug like 'surge-%';
+      delete from public.races where slug like 'surge-%';
+      delete from auth.users where id in ('${SEED}', '${SG1}', '${SG2}')`);
+  });
+
+  // Fills guest_writes with n fresh race-wide lines for slug, owned by SEED so no single writer hits the per-user limit.
+  const seed = async (slug: string, n: number) => {
+    await db.exec(`delete from public.guest_writes where race_slug like 'surge-%' or user_id in ('${SG1}', '${SG2}')`);
+    if (n > 0) await db.exec(`insert into public.guest_writes (user_id, tbl, race_slug, at) select '${SEED}', 'messages', '${slug}', now() from generate_series(1, ${n})`);
+  };
+
+  it("lets a guest write just under the race-wide cap and blocks the one that reaches it", async () => {
+    await seed("surge-a", SURGE_MAX - 1);
+    expect(await post(SG1, "surge-a")).toBe("ok"); // the 120th write for this race
+    expect(await post(SG2, "surge-a")).toMatch(/race write surge/); // the 121st trips
+  });
+
+  it("counts each race on its own, a flood on one leaves another open", async () => {
+    await seed("surge-a", SURGE_MAX);
+    expect(await post(SG1, "surge-a")).toMatch(/race write surge/);
+    expect(await post(SG2, "surge-b")).toBe("ok");
+  });
+
+  it("lets the race breathe again once the burst is a few seconds old", async () => {
+    await seed("surge-a", SURGE_MAX);
+    expect(await post(SG1, "surge-a")).toMatch(/race write surge/);
+    await db.exec("update public.guest_writes set at = at - interval '20 seconds' where race_slug = 'surge-a'");
+    expect(await post(SG2, "surge-a")).toBe("ok");
+  });
+
+  it("never blocks admin or crew, even on a race drowning in guest writes", async () => {
+    await seed("surge-crew", SURGE_MAX + 50);
+    expect(await post(SG1, "surge-crew")).toMatch(/race write surge/);
+    expect(await as("authenticated", ADMIN, "insert into public.messages (race_slug, body) values ('surge-crew', 'Admin')")).toBe("ok");
+    expect(await as("authenticated", CREW, "insert into public.messages (race_slug, body) values ('surge-crew', 'Crew')")).toBe("ok");
+    // Their writes leave no line, so they cannot push the race over the cap either.
+    expect((await db.query<{ c: number }>("select count(*)::int c from public.guest_writes where race_slug = 'surge-crew' and user_id in ($1, $2)", [ADMIN, CREW])).rows[0].c).toBe(0);
+  });
+});
+
 // Stays last: it deletes accounts. Every person here is new, so that exactly one rule decides about each of them.
 describe("purge of guest data after the race", () => {
   const BEFORE = "2026-05-01T08:00:00Z";
