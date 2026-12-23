@@ -54,6 +54,12 @@ const BACKTRACK_KM = 0.2;
 const FAR_M = 30;
 /** No match nearer than this (m): the km stayed behind at a turn while the runner went on. Who stops beside the course is nearer. */
 const LOST_M = 100;
+/** Longer than this without a point (s) distance alone does not tell two legs side by side apart. */
+const HOLE_S = 60;
+/** Then every km away from where the pace so far puts the runner costs as much as this many metres off the route. */
+const HOLE_M_PER_KM = 20;
+/** Unless he is back this near (m) to where the points stopped: he stood there, with auto pause or a phone at rest. */
+const STOOD_M = 50;
 
 /**
  * For live positions: the runner is at the start line no earlier than this, in race time. Not 0, the start button may
@@ -88,8 +94,19 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
     const dt = input.time[i] - (i ? input.time[i - 1] : lineAt);
     // Once the runner is lost, the time since the last match counts, or the km would never catch up. But no more than
     // twice the straight line from there: who only stands, far from the course or in the start block, must not jump kilometres ahead.
-    const way = Math.min((input.time[i] - good.t) * MAX_SPEED, 2 * Math.hypot(x - good.x, y - good.y));
+    const away = Math.hypot(x - good.x, y - good.y);
+    const way = Math.min((input.time[i] - good.t) * MAX_SPEED, 2 * away);
     const maxKm = Math.max(lastKm + (dt * MAX_SPEED) / 1000, good.km + way / 1000);
+    // Not for the first point: its race time depends on the wave and the button, too vague to choose between two legs.
+    const hole = i > 0 && dt > HOLE_S && away > STOOD_M ? HOLE_M_PER_KM : 0;
+    let expected = 0;
+    if (hole) {
+      // From point to point, not since the start: with a late wave or a late button that says nothing about the pace.
+      const first = out.find((p) => p.km > MAT_KM);
+      const last = out[i - 1];
+      const pace = (first && (last.t - first.t) / (last.km - first.km)) || MAX_PACE;
+      expected = lastKm + dt / Math.max(MIN_PACE, Math.min(MAX_PACE, pace));
+    }
     let best = { cost: Infinity, km: lastKm, seg };
     const search = (from: number, to: number) => {
       for (let s = from; s <= to; s++) {
@@ -103,7 +120,7 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
         const raw = course.km[s - 1] + t * (course.km[s] - course.km[s - 1]);
         const km = Math.min(maxKm, raw);
         if (km < lastKm - BACKTRACK_KM) continue;
-        const cost = d + (raw - km + Math.max(0, lastKm - raw)) * 1000;
+        const cost = d + (raw - km + Math.max(0, lastKm - raw)) * 1000 + hole * Math.abs(raw - expected);
         if (cost < best.cost) best = { cost, km, seg: s };
       }
     };

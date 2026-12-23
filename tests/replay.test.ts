@@ -50,6 +50,12 @@ function barcelonaRun({ sigma = 0, seed = 1, from = 0, to = barcelonaJson.distan
   return { time, location, truth };
 }
 
+/** The run without its points in the `secs` seconds from race time `from` on. */
+function without({ time, location, truth }: ReturnType<typeof barcelonaRun>, from: number, secs: number) {
+  const seen = (_: unknown, i: number) => time[i] < from || time[i] >= from + secs;
+  return { time: time.filter(seen), location: location.filter(seen), truth: truth.filter(seen) };
+}
+
 /** How far the projected point is behind the runner and ahead of him at worst, in metres. */
 function worstLag(time: number[], location: LatLng[], truth: number[]) {
   const off = projectOnCourse(barcelona, { time, location }, false, LIVE_LINE_S).map((p, i) => (p.km - truth[i]) * 1000);
@@ -153,6 +159,46 @@ describe("projectOnCourse", () => {
       for (const [beside, sigma, limit] of [[0, 15, 250], [60, 5, 250], [-60, 5, 250], [120, 5, 500], [-120, 5, 500]]) {
         const run = barcelonaRun({ sigma, seed: km, from: km - 1, to: km + 1, stopAt: km, beside });
         expect(worstLag(run.time, run.location, run.truth).ahead, `km ${km}, ${beside} m beside`).toBeLessThan(limit);
+      }
+    }
+  });
+
+  it("lands on the right side of the road after a hole where the way there and back lie next to each other", () => {
+    // Way there km 31.0 to 33.05 and way back km 33.25 to 35.1 are 14 m apart, km 26.1 to 27.6 and km 38.6 to 40.0 13 m.
+    // With the GPS 16 m to one side the point stayed on the wrong one until the runner came by there, up to 13 km.
+    for (const [from, secs] of [[30, 600], [31.5, 780], [17.2, 3000]]) {
+      for (const m of [0, 8, 16]) {
+        for (let dir = 0; dir < 8; dir++) {
+          const [dx, dy] = [m * Math.cos((dir * Math.PI) / 4), m * Math.sin((dir * Math.PI) / 4)];
+          const run = without(barcelonaRun(), from * 320, secs);
+          const { behind, ahead } = worstLag(run.time, run.location.map((p) => shift(p, dx, dy)), run.truth);
+          expect(Math.max(behind, ahead), `${secs} s from km ${from}, ${m} m, direction ${dir}`).toBeLessThan(300);
+        }
+      }
+    }
+  });
+
+  it("does not take a stop without points for a hole on the run", () => {
+    // Auto pause or a phone that sends nothing while it lies still: the runner goes on where he stopped.
+    for (let km = 31; km < 32.8; km += 0.1) {
+      for (const secs of [600, 1200]) {
+        const run = barcelonaRun({ sigma: 5, seed: Math.round(km * 10), to: 36 });
+        const time = run.time.map((t, i) => (run.truth[i] < km ? t : t + secs));
+        const { behind, ahead } = worstLag(time, run.location, run.truth);
+        expect(Math.max(behind, ahead), `${secs} s at km ${km.toFixed(1)}`).toBeLessThan(300);
+      }
+    }
+  });
+
+  it("expects the same way in a hole whether the button came at the mat, late or before the wave", () => {
+    // Race time at the mat. Over the race time so far the average pace right after a late button would be 1 minute per km.
+    for (const mat of [-600, -300, 420, 1200]) {
+      for (let from = 1; from < 3; from += 0.1) {
+        const { time, location, truth } = barcelonaRun({ to: 12 });
+        const late = without({ time: time.map((t) => t + mat), location, truth }, from * 320 + mat, 1800);
+        const i = late.time.findIndex((t) => t >= 0);
+        const { behind, ahead } = worstLag(late.time.slice(i), late.location.slice(i), late.truth.slice(i));
+        expect(Math.max(behind, ahead), `mat at ${mat} s, hole from km ${from.toFixed(1)}`).toBeLessThan(300);
       }
     }
   });
