@@ -101,9 +101,8 @@ export function checkScale(rawKm: number, distanceKm: number): string | null {
 
 /** parseGpx joins all points of a file, so two tracks would silently give one double course. Null when fine. */
 export function checkGpx(xml: string): string | null {
-  const count = (tag: string) => [...xml.matchAll(new RegExp(`<${tag}(?=[\\s/>])`, "g"))].length;
-  const trk = count("trk");
-  const rte = count("rte");
+  const trk = [...xml.matchAll(/<trk(?=[\s/>])/g)].length;
+  const rte = [...xml.matchAll(/<rte(?=[\s/>])/g)].length;
   return trk + rte === 1 ? null : `Die GPX hat ${trk} <trk> und ${rte} <rte>, erwartet ist genau eine Spur`;
 }
 
