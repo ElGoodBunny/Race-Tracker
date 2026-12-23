@@ -901,85 +901,183 @@ function grainAttribute(ranges: readonly ColorRange[], count: number): BufferAtt
   return new BufferAttribute(a, 4);
 }
 
-/** Last value of a grain: blocks without panes, on walls whose direction does not shake from pixel to pixel (Arc de Triomf). */
-export const STEADY = -1;
-/** Surfaces of the Torre Glòries, last value of a grain: the first two are then the middle of the tower (scene x and z). */
-export const TOWER_WALL = 2;
-export const TOWER_DOME = 3;
-/** Colours of its metal sheets from the ground up, the last two for single sheets and the windows (sights.ts). */
-const SHEETS = ["landmark-red", "flag-1", "landmark-red", "landmark-blue", "flag-3", "landmark-blue", "landmark-glass", "landmark-gold", "landmark-iron"];
+/** Last value of a grain from here on: a surface of its own, the first two values are then its middle (scene x and z). */
+export const TOWER_SKIN = 2;
+/** Brickwork of the Arc de Triomf. The third value is how dark the wall is for `brick` and `shaft`, else the height where the pattern begins or, for tiles, its middle. */
+export const MASONRY = { brick: 4, shaft: 5, stars: 6, medal: 7, square: 8, leaves: 9, stripes: 10, ring: 11, chain: 12, corbels: 13, cupola: 14, wreath: 15, figures: 16 } as const;
+/** Colours of the Torre Glòries: red and blue metal sheets, the glass in front of them. */
+const SHEETS = ["landmark-sheet-red", "landmark-sheet-blue", "landmark-glass"];
+
+/** Tools for all patterns. The bars are exact for the width of a pixel, so far away they turn into their mean by themselves. */
+const PATTERNS = `
+/** Chance from 0 to 1 for a cell. Without a sine, graphics chips of phones lose the digits of a large one. */
+float roll(vec2 c) {
+  vec3 p = fract(c.xyx * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+/** Share of a pixel, px wide, under a bar of width w around 0. */
+float bar(float at, float w, float px) {
+  return clamp(min(at + 0.5 * px, 0.5 * w) - max(at - 0.5 * px, -0.5 * w), 0.0, px) / px;
+}
+/** The same for bars around every whole number. */
+float bars(float at, float w, float px) {
+  vec2 end = at + 0.5 * w + vec2(0.5, -0.5) * px;
+  vec2 run = floor(end) * w + min(fract(end), w);
+  return (run.x - run.y) / px;
+}`;
 
 /**
- * Wall and dome of the Torre Glòries, round the middle of the tower, so nothing breaks at the edges of the triangles.
- * Every pattern fades to its mean colour before it gets smaller than a pixel. `facing`: 1 where the wall looks at the
- * camera, 0 at its outline.
+ * Skin of the Torre Glòries, round the middle of the tower, so nothing breaks at the edges of the triangles: metal sheets
+ * behind glass louvres, a dark ring at every storey. `facing`: 1 where the wall looks at the camera, 0 at its outline.
  */
 const TOWER = `
 uniform vec3 sheets[${SHEETS.length}];
-float roll(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
-/** Slow noise between 0 and 1 around the tower, n knots per turn. */
-float drift(vec2 at, float n) {
-  vec2 i = floor(at), f = smoothstep(0.0, 1.0, fract(at));
-  vec2 a = vec2(mod(i.x, n), i.y), b = vec2(mod(i.x + 1.0, n), i.y);
-  return mix(mix(roll(a), roll(b), f.x), mix(roll(a + vec2(0.0, 1.0)), roll(b + vec2(0.0, 1.0)), f.x), f.y);
+/** How many of the sheets are red here: loose flames from the foot up to 60 m, single spots above. */
+float redness(float turn, float y) {
+  // Place round the tower, half width in turns, height.
+  vec3 flames[4] = vec3[4](vec3(0.955, 0.08, 64.0), vec3(0.46, 0.07, 66.0), vec3(0.7, 0.055, 50.0), vec3(0.2, 0.12, 40.0));
+  float r = 0.17 * (1.0 - smoothstep(28.0, 46.0, y));
+  for (int i = 0; i < 4; i++) {
+    float wide = max(flames[i].y * pow(max(1.0 - y / flames[i].z, 0.0), 1.25), 1e-4);
+    float off = abs(fract(turn - flames[i].x - 0.016 * sin(y * 0.13 + 2.0 * float(i)) + 0.5) - 0.5);
+    r = max(r, 0.8 * (1.0 - smoothstep(0.1, 2.0, off / wide)) * step(y, flames[i].z));
+  }
+  // Place, height and radius (m).
+  vec3 spots[4] = vec3[4](vec3(0.87, 84.0, 2.8), vec3(0.94, 108.0, 2.6), vec3(0.38, 82.0, 2.6), vec3(0.6, 102.0, 2.6));
+  for (int i = 0; i < 4; i++) {
+    vec2 off = vec2(117.0 * (abs(fract(turn - spots[i].x + 0.5) - 0.5)), 0.6 * (y - spots[i].y));
+    r = max(r, 0.8 * (1.0 - smoothstep(0.5, 1.6, length(off) / spots[i].z)));
+  }
+  return r;
 }
-/** Share of a pixel under a line of width w around the whole numbers, px wide pixels. */
-float line(float at, float w, float px) {
-  float d = abs(fract(at + 0.5) - 0.5);
-  return min(1.0, w / px) * (1.0 - smoothstep(0.5 * w, 0.5 * w + px, d));
+/** One sheet: red or blue by chance, deep, medium, pale, or silver where the glass in front of it shines. Some areas are deeper. */
+vec3 sheet(vec2 cell, vec2 place) {
+  float red = redness(place.x, place.y);
+  float shade = roll(cell + 17.0) + 0.13 * sin(18.85 * place.x + 0.05 * place.y) * sin(0.11 * place.y), hue = step(roll(cell), red);
+  vec3 deep = mix(vec3(0.2, 0.28, 0.42), vec3(0.42, 0.18, 0.18), hue), medium = mix(vec3(0.45, 0.56, 0.7), vec3(0.8, 0.34, 0.29), hue);
+  vec3 c = mix(sheets[1], sheets[0], hue) * (shade < 0.34 ? deep : shade < 0.66 ? medium : mix(vec3(0.75, 0.83, 0.9), vec3(0.95, 0.7, 0.66), hue));
+  return shade > 0.9 ? 0.6 * sheets[2] : c;
 }
-/** Colour at place p of the row, 0 at the foot to 6 under the dome. Red goes over into blue at once, or softly for the mean. */
-vec3 sheet(float p, float soft) {
-  int i = int(min(p, 5.99));
-  float f = min(p, 6.0) - float(i);
-  if (i == 2) f = mix(step(0.5, f), f, soft);
-  vec3 a = sheets[i], b = i == 5 ? mix(sheets[6], sheets[5], 0.4) : sheets[i + 1];
-  // The two bright flag colours only by half, or they glow in the dark theme.
-  if (i == 1 || i == 4) a = mix(a, b, 0.4);
-  if (i == 0 || i == 3) b = mix(b, a, 0.4);
-  return mix(a, b, f);
-}
-vec3 tower(vec3 spot, vec4 g, float facing, float gloss) {
-  vec2 d = spot.xz - g.xy;
+vec3 tower(vec3 spot, float facing, float gloss) {
+  vec2 d = spot.xz;
   // Turns round the tower, and its size in a pixel without the jump behind the tower.
   float turn = atan(d.y, d.x) / 6.2831853;
-  float step1 = max(min(fwidth(turn), fwidth(atan(-d.y, -d.x) / 6.2831853)), 1e-6);
-  float step2 = max(fwidth(spot.y), 1e-5);
-  vec3 glass = sheets[6];
-  float edge = pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.5);
-  if (g.w > 2.5) {
-    // 26 meridians, a parallel every 1.85 m, a pane between them.
-    vec2 at = vec2(turn * 26.0, (spot.y - 115.0) / 1.85);
-    vec2 px = vec2(step1 * 26.0, step2 / 1.85);
-    float seen = 1.0 - smoothstep(0.35, 0.9, max(px.x, px.y));
-    float pane = roll(vec2(mod(floor(at.x), 26.0), floor(at.y)));
-    vec3 c = mix(glass, sheets[5], 0.55 - 0.014 * at.y + 0.25 * (pane - 0.5) * seen);
-    float bar = max(line(at.x, 0.07, px.x), line(at.y, 0.1, px.y));
-    return mix(mix(c, glass, 0.5 * edge), 1.3 * glass, 0.8 * bar) + 0.3 * gloss;
+  float px = max(min(fwidth(turn), fwidth(atan(-d.y, -d.x) / 6.2831853)), 1e-6);
+  float py = max(fwidth(spot.y), 1e-5);
+  turn = fract(turn);
+  float red = redness(turn, spot.y);
+  // What a sheet looks like on average.
+  vec3 mean = mix(sheets[1] * vec3(0.39, 0.47, 0.58), sheets[0] * vec3(0.63, 0.34, 0.31), red) + 0.06 * sheets[2];
+  // Large sheets of 1.2 × 2.2 m still show in the pan on a phone, the real ones of 92.5 cm between them only from near.
+  vec2 at = vec2(turn * 98.0, spot.y / 2.2);
+  vec2 cell = floor(at);
+  float seen = 1.0 - smoothstep(0.35, 0.9, max(px * 98.0, py / 2.2));
+  vec3 c = mix(mean, sheet(cell, (cell + 0.5) * vec2(1.0 / 98.0, 2.2)), seen);
+  float glint = mix(0.5, roll(cell + 5.0), seen);
+  at = vec2(turn * 127.0, spot.y / 0.925);
+  cell = floor(at);
+  seen = 1.0 - smoothstep(0.35, 0.9, max(px * 127.0, py / 0.925));
+  c = mix(c, sheet(cell + 200.0, (cell + 0.5) * vec2(1.0 / 127.0, 0.925)), 0.5 * seen);
+  // The dome is glass on a frame: over ten metres the sheets fade out, and light bars come in.
+  float dome = smoothstep(108.0, 118.0, spot.y);
+  c = mix(c, 0.36 * mean, 0.8 * dome);
+  // Two storeys of machines with a row of dark windows.
+  float dark = max(bar(spot.y - 31.0, 1.8, py), bar(spot.y - 72.0, 1.8, py)) * mix(0.6, step(0.4, roll(vec2(floor(turn * 98.0), 3.0))), 1.0 - smoothstep(0.35, 0.9, px * 98.0));
+  c *= 1.0 - 0.6 * dark;
+  // Louvres 30 cm high, a dark ring every 4.4 m with a light edge, in the dome light bars between them.
+  c *= 1.0 - 0.14 * bars(spot.y / 0.3, 0.35, py / 0.3);
+  c = mix(c, 0.6 * sheets[2], 0.4 * bars(spot.y / 4.4 - 0.1, 0.08, py / 4.4));
+  c = mix(c, 0.4 * sheets[2], dome * max(0.4 * bars(spot.y / 1.47, 0.25, py / 1.47), 0.25 * bars(turn * 52.0, 0.12, px * 52.0)));
+  c *= 1.0 - 0.62 * bars(spot.y / 4.4, 0.125, py / 4.4);
+  // Seen from the side only the louvres are left, and the sun draws a silver streak on them.
+  c = mix(c, 0.45 * sheets[2], 0.5 * pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.0));
+  return mix(c, sheets[2], gloss * (0.3 + 0.6 * glint * glint));
+}
+`;
+
+/** Brickwork of the Arc de Triomf after photos (sights.ts), c is the brick of this wall, spot counts from the middle of its pattern. */
+const BRICKWORK = `
+/** Tiled square, side s: rim, ground and a star in the middle. */
+vec3 tile(vec3 c, vec2 p, float s, vec2 px, vec3 rim, vec3 ground) {
+  c = mix(c, rim, bar(p.x, s, px.x) * bar(p.y, s, px.y));
+  c = mix(c, ground, bar(p.x, 0.76 * s, px.x) * bar(p.y, 0.76 * s, px.y));
+  return mix(c, rim, bar(p.x + p.y, 0.6 * s, px.x + px.y) * bar(p.x - p.y, 0.6 * s, px.x + px.y));
+}
+/** Relief of the friezes: draped figures in loose groups with their shadows, a tall one in the middle. How bright it is here. */
+float relief(vec2 at, vec2 px) {
+  float light = 1.0;
+  for (int k = 0; k < 3; k++) {
+    float shift = float(k) / 3.0;
+    float id = floor(at.x / 1.35 + 0.5 + shift);
+    vec2 cell = vec2(id, shift + 3.0);
+    bool middle = k == 0 && id == 0.0;
+    if (!middle && (roll(cell + 40.0) < 0.2 || abs((id - shift) * 1.35) < 0.9)) continue;
+    float size = middle ? 1.3 : 0.82 + 0.2 * roll(cell);
+    vec2 p = vec2(at.x - (id - shift) * 1.35 - (middle ? 0.0 : 0.24 * (roll(cell + 7.0) - 0.5)), at.y) / size;
+    // Half as wide as the robe at this height, then neck and head.
+    float wide = p.y < 1.55 ? 0.2 + 0.1 * abs(p.y / 0.75 - 1.0) : 0.06;
+    wide = max(wide, sqrt(max(0.024 - (p.y - 1.84) * (p.y - 1.84), 0.0))) * step(p.y, 2.0);
+    float blur = 0.03 + px.x / size;
+    float body = 1.0 - smoothstep(wide - blur, wide + blur, abs(p.x));
+    float shadow = (1.0 - smoothstep(wide - 0.02, wide + 0.06 + blur, abs(p.x - 0.17))) * step(p.y, 1.95);
+    light = mix(min(light, 1.0 - 0.36 * shadow), 1.1 - 0.26 * smoothstep(-0.05, 0.25, p.x), body);
   }
-  // Sheets and windows on a grid of 92.5 cm, 127 of them round the foot.
-  vec2 at = vec2(turn * 127.0, spot.y / 0.925);
-  vec2 px = vec2(step1 * 127.0, step2 / 0.925);
-  float seen = 1.0 - smoothstep(0.2, 0.7, max(px.x, px.y));
-  vec2 cell = vec2(mod(floor(at.x), 127.0), floor(at.y));
-  // Place in the row of colours: by height, in drifts, and by chance from sheet to sheet.
-  float rise = clamp(spot.y / 20.0 + 2.2 * (drift(vec2(turn * 14.0, spot.y / 26.0), 14.0) - 0.5), 0.0, 6.0);
-  float chance = 2.0 * roll(cell) - 1.0;
-  vec3 one = sheet(clamp(rise + 0.5 * chance + 1.6 * chance * chance * chance, 0.0, 6.0), 0.0);
-  one = mix(one, sheets[7], step(0.97, roll(cell + 29.0))) * (0.88 + 0.06 * floor(5.0 * roll(cell + 17.0)));
-  vec3 all = sheet(rise, 1.0);
-  one = mix(one, all, 0.4);
-  // More windows to the north than to the south, 4,400 in all.
-  float share = 0.28 - 0.1 * d.y / length(d);
-  vec2 mid = abs(fract(at) - 0.5);
-  float open = step(roll(cell + 41.0), share) * (1.0 - smoothstep(0.36, 0.36 + px.x, mid.x)) * (1.0 - smoothstep(0.36, 0.36 + px.y, mid.y));
-  // Glass louvres in front, 1.2 m × 30 cm, some clearer than others, a fine shadow below each.
-  vec2 lat = vec2(turn * 98.0, spot.y / 0.3);
-  float near = 1.0 - smoothstep(0.3, 0.8, max(step1 * 98.0, step2 / 0.3));
-  vec3 c = mix(mix(all, sheets[8], 0.3 * share), mix(one, sheets[8], (0.6 + 0.2 * near) * open), seen);
-  float veil = 0.18 + 0.2 * (roll(vec2(mod(floor(lat.x), 98.0), floor(lat.y)) + 5.0) - 0.5) * near;
-  c = mix(c, glass, veil + 0.45 * edge);
-  return c * (1.1 - 0.16 * near * (1.0 - smoothstep(0.0, 0.35, fract(lat.y))) + 0.028 * near) + 0.3 * gloss;
+  return light;
+}
+vec3 masonry(vec3 c, vec3 spot, vec4 g, vec3 face) {
+  int kind = int(g.w + 0.5);
+  // Along the wall from the middle of the pattern, and up.
+  vec2 at = abs(face.y) > 0.9 ? spot.xz : vec2(dot(spot.xz, normalize(vec2(-face.z, face.x) + 1e-5)), spot.y);
+  vec2 px = max(fwidth(at), 1e-4);
+  if (kind == ${MASONRY.figures}) {
+    at.y -= g.z;
+    return c * mix(relief(at, px), 0.87, smoothstep(0.12, 0.35, px.x));
+  }
+  if (kind == ${MASONRY.wreath}) {
+    // Grey stone: shields side by side round the arch, pointed towards its middle, a moulding on both sides.
+    at.y -= g.z;
+    c *= 0.8;
+    float r = at.y > 0.0 ? length(at) : abs(at.x);
+    float along = at.y > 0.0 ? 25.0 * atan(at.x, at.y) / 3.1415927 : sign(at.x) * (12.5 - at.y / 0.8);
+    float pr = max(fwidth(r), 1e-4), pa = clamp(fwidth(along), 1e-4, 1.0);
+    float tip = 6.05 - 0.6 * abs(fract(along) - 0.5);
+    float dark = max(bars(along - 0.5, 0.16, pa) * (1.0 - smoothstep(6.8, 6.84, r)), 1.0 - smoothstep(tip - pr, tip + pr, r));
+    return c * (1.0 - 0.5 * max(dark * smoothstep(5.7, 5.74, r), bar(r - 6.84, 0.1, pr)));
+  }
+  vec2 brick = at / vec2(0.5, 0.17);
+  brick.x += 0.5 * mod(floor(brick.y), 2.0);
+  c *= 1.0 + 0.08 * (2.0 * roll(floor(brick) + 300.0) - 1.0) * (1.0 - smoothstep(0.35, 0.9, max(px.x / 0.5, px.y / 0.17)));
+  if (kind == ${MASONRY.brick}) return c * (1.0 - g.z);
+  // A slot in the middle of each side of the towers.
+  if (kind == ${MASONRY.shaft}) return c * (1.0 - g.z) * (1.0 - 0.55 * bar(at.x, 0.2, px.x));
+  at.y -= g.z;
+  vec3 cream = c * vec3(1.0, 1.26, 1.22), green = c * vec3(0.28, 0.4, 0.28);
+  if (kind == ${MASONRY.stars}) return tile(c, vec2(0.56 * (fract(at.x / 0.56) - 0.5), at.y), 0.46, px, cream, green);
+  if (kind == ${MASONRY.medal}) return tile(c, at.xy, 0.72, px, cream, green);
+  if (kind == ${MASONRY.square}) return tile(c, at.xy, 0.8, px, 1.08 * c, 0.55 * c);
+  if (kind == ${MASONRY.leaves}) {
+    c = mix(c, green, bar(at.y, 0.72, px.y));
+    return mix(c, cream, max(bars(at.x / 0.36, 0.55, px.x / 0.36) * bar(at.y + 0.08, 0.5, px.y), bar(at.y - 0.28, 0.1, px.y)));
+  }
+  if (kind == ${MASONRY.stripes}) {
+    // Slots standing side by side, five rows, a shadow above each.
+    float rows = bars(at.y / 0.83 - 0.18, 0.36, px.y / 0.83);
+    c *= 1.0 - 0.4 * bars(at.y / 0.83 - 0.4, 0.08, px.y / 0.83);
+    return mix(c, mix(cream, 0.6 * c, bars(at.x / 0.13, 0.4, px.x / 0.13)), rows);
+  }
+  if (kind == ${MASONRY.ring} || kind == ${MASONRY.chain}) {
+    // One square ring on each side of a tower, a chain of them on the walls, two mouldings below.
+    float gap = kind == ${MASONRY.ring} ? 1.4 : 0.56;
+    float x = at.x / gap, w = px.x / gap, y = at.y - 1.13;
+    float rings = bars(x, 0.5 / gap, w) * bar(y, 0.66, px.y) - bars(x, 0.26 / gap, w) * bar(y, 0.4, px.y);
+    return c * (1.0 - 0.45 * max(rings, max(bar(at.y - 0.08, 0.1, px.y), bar(at.y - 0.66, 0.1, px.y))));
+  }
+  if (kind == ${MASONRY.corbels}) return c * (1.0 - 0.6 * bars(at.x / 0.57, 0.55, px.x / 0.57));
+  // Cupola: a rib on every edge of the eight sides, between them a narrow dark window.
+  float side = abs(at.x) / (0.4142 * dot(spot.xz, normalize(face.xz))), ps = max(fwidth(side), 1e-4);
+  c *= 1.0 - 0.72 * bar(side, 0.62, ps) * bar(at.y - 0.85, 1.5, px.y);
+  return mix(0.92 * c, c * vec3(0.96, 0.8, 0.64), smoothstep(0.7 - ps, 0.7 + ps, side));
 }
 `;
 
@@ -990,32 +1088,34 @@ function drawGrain(m: MeshLambertMaterial): (tokens: Tokens) => void {
     s.uniforms.sheets = sheets;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 grain;\nvarying vec4 vGrain;\nvarying vec3 vSpot;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;\nvGrain = grain;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;${TOWER}`).replace(
+      // Seen from the middle of the pattern, or the digits do not reach for a straight line a kilometre from the origin.
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSpot = position;\nif (grain.w > ${TOWER_SKIN - 0.5}) vSpot.xz -= grain.xy;\nvGrain = grain;`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;${PATTERNS}${TOWER}${BRICKWORK}`).replace(
       "#include <color_fragment>",
       `#include <color_fragment>
-      if (vGrain.w > 1.5) {
+      vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+      if (vGrain.w > ${MASONRY.brick - 0.5}) diffuseColor.rgb = masonry(diffuseColor.rgb, vSpot, vGrain, face);
+      else if (vGrain.w > ${TOWER_SKIN - 0.5}) {
         vec3 side = normalize(vNormal), eye = normalize(vViewPosition);
         float gloss = 0.0;
         #if NUM_DIR_LIGHTS > 0
-        gloss = pow(max(dot(side, normalize(directionalLights[0].direction + eye)), 0.0), 40.0);
+        // The louvres stand level, so only the direction round the tower counts.
+        vec3 sun = directionalLights[0].direction, up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        vec3 half_ = sun + eye;
+        gloss = pow(max(dot(normalize(side - dot(side, up) * up), normalize(half_ - dot(half_, up) * up)), 0.0), 60.0) * step(0.0, dot(side, sun));
         #endif
-        diffuseColor.rgb = tower(vSpot, vGrain, dot(side, eye), gloss);
+        diffuseColor.rgb = tower(vSpot, dot(side, eye), gloss);
       } else if (vGrain.z > 0.0) {
-        vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
-        if (vGrain.w < 0.0) face = normalize(floor(32.0 * face + 0.5));
         vec2 at = abs(face.y) > 0.7 ? vSpot.xz : vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x) + 1e-5)), vSpot.y);
         at /= vGrain.xy;
         // Every second course starts half a block further, like in a wall.
         at.x += 0.5 * mod(floor(at.y), 2.0);
         vec2 px = max(fwidth(at), 1e-4);
         float seen = 1.0 - smoothstep(0.35, 0.9, max(px.x, px.y));
-        vec2 cell = mod(floor(at), 289.0);
-        float dice = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float shade = 1.0 + vGrain.z * (2.0 * dice - 1.0) * seen;
+        float shade = 1.0 + vGrain.z * (2.0 * roll(mod(floor(at), 289.0)) - 1.0) * seen;
         vec2 edge = min(fract(at), 1.0 - fract(at));
         float frame = 1.0 - min(smoothstep(0.03, 0.03 + px.x, edge.x), smoothstep(0.02, 0.02 + px.y, edge.y));
-        diffuseColor.rgb *= shade * (1.0 - 0.4 * max(vGrain.w, 0.0) * frame * seen);
+        diffuseColor.rgb *= shade * (1.0 - 0.4 * vGrain.w * frame * seen);
       }`,
     );
   };
