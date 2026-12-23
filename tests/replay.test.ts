@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import raceJson from "../src/content/races/hamburg-2026.json";
+import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import replay from "../public/data/hamburg-2026/replay.json";
 import type { CourseData } from "../src/lib/course";
-import { projectOnCourse, sampleAt, type ReplaySample } from "../src/lib/replay";
+import { mixedSource, replaySource, rescaleSource } from "../src/lib/live/source";
+import { projectOnCourse, sampleAt, withoutStalls, type ReplaySample } from "../src/lib/replay";
 
 const course = raceJson.course as unknown as CourseData;
 const samples: ReplaySample[] = replay.t.map((t, i) => ({
@@ -82,4 +84,39 @@ describe("projectOnCourse", () => {
     const b = sampleAt(samples, 1004);
     expect(b.km).toBeGreaterThanOrEqual(a.km);
   });
+});
+
+describe("withoutStalls", () => {
+  const at = (t: number, m: number): ReplaySample => ({ t, km: m / 1000, lat: 0, lng: 0, hr: null, cad: null, alt: null });
+
+  it("leaves out points that got ahead slower than 1 m/s since the last kept one, never the first or the last", () => {
+    const run = [at(0, 0), at(5, 15), at(10, 16), at(15, 16), at(20, 60), at(25, 75), at(30, 76)];
+    expect(withoutStalls(run).map((p) => p.t)).toEqual([0, 5, 20, 25, 30]);
+    expect(withoutStalls(run.slice(0, 1))).toEqual(run.slice(0, 1));
+    expect(withoutStalls([])).toEqual([]);
+  });
+
+  it("drops only the two stuck points at the turn, the slow stretches at km 17.26 and 19.3 stay", () => {
+    const kept = new Set(withoutStalls(samples));
+    expect(samples.filter((s) => !kept.has(s)).map((s) => s.t)).toEqual([5121, 5125]);
+  });
+
+  for (const race of [raceJson, barcelonaJson]) {
+    it(`${race.slug}: the runner keeps moving through the turn, measured all the way`, () => {
+      const to = race.course as unknown as CourseData;
+      const recorded = replaySource(replay);
+      const demo = race === raceJson ? recorded : rescaleSource(recorded, replay.km.at(-1)!, to);
+      const stretch = demo.duration / recorded.duration;
+      const points = replay.t.map((t) => demo.sampleAt(t * stretch));
+      const source = mixedSource(withoutStalls(points), { staleS: 30, course: to, targetSec: race.targetSec });
+      for (let t = 5095 * stretch; t < 5165 * stretch; t += 0.5) {
+        const [a, b] = [source.sampleAt(t), source.sampleAt(t + 0.5)];
+        expect((b.km - a.km) * 2000, `t=${t}`).toBeGreaterThan(2);
+        expect(a.quality).toBe("measured");
+        // 4:40 to 7:10 per km. With the stuck points it jumped from 12:30 to 3:52.
+        expect(a.pace).toBeGreaterThan(280);
+        expect(a.pace).toBeLessThan(430);
+      }
+    });
+  }
 });

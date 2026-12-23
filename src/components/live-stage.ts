@@ -8,6 +8,7 @@ import { createSpotTracker, type Spot } from "../lib/live/events";
 import { upcomingSpots } from "../lib/live/upcoming";
 import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample, timeAtKm } from "../lib/live/source";
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
+import { withoutStalls } from "../lib/replay";
 import { detailsFor, type PackedDetails } from "../lib/details";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
@@ -73,7 +74,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const STALE_S = 30;
   const outages: [number, number][] = [];
   const known = () => points.filter((p) => !outages.some(([a, b]) => p.t >= a && p.t < b));
-  const build = () => mixedSource(known(), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
+  // The statistics keep every point, so the splits stay the ones of the result.
+  const build = () => mixedSource(withoutStalls(known()), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
   let source = build();
   let stats = createStats(known());
   const clock = createClock(source.duration);
