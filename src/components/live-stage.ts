@@ -537,7 +537,12 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       for (const x of document.querySelectorAll("[data-speed]")) x.setAttribute("aria-pressed", String(x === b));
     });
   }
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.addEventListener("click", () => view.setMode(b.dataset.mode as Mode));
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
+    b.addEventListener("click", () => {
+      clearTimeout(opening);
+      view.setMode(b.dataset.mode as Mode);
+    });
+  }
   // Always to the runner, also from the overview: there it used to stay in the overview and nothing seemed to happen.
   el("center").addEventListener("click", () => view.setMode("follow"));
   el("zoom-in").addEventListener("click", () => view.zoom(1 / 1.6));
@@ -565,7 +570,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   } catch {
     // Storage blocked: every visit opens with the overview.
   }
-  const opening = window.setTimeout(() => view.setMode("follow"), opened ? 0 : 1500);
+  const opening = window.setTimeout(() => {
+    // Whoever has moved the map in the meantime keeps the camera.
+    if (!view.free) view.setMode("follow");
+  }, opened ? 0 : 1500);
 
   // Hooks for measurement and screenshots, like /dev/view3d.
   // Fixed keys, no user input.

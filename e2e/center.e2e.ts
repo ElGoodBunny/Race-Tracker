@@ -1,6 +1,6 @@
 // "Zentrieren" on the phone (Dima, 22.12.: did nothing on his iPhone): it always goes to the runner, also from the
 // overview, and it sits on the map, so the button and the runner are in view together.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
 
@@ -62,3 +62,28 @@ test("barcelona-2027: Zentrieren führt aus Folgen und Übersicht zum Läufer", 
   await drag();
   await atRunner();
 });
+
+for (const [how, act] of [
+  ["gezogen", async (page: Page) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 150, y: 280, id: 1 }] });
+    for (let i = 1; i <= 4; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150 + 12 * i, y: 280 + 8 * i, id: 1 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }],
+  ["die Übersicht gewählt", (page: Page) => page.locator('#controls [data-mode="overview"]').dispatchEvent("click")],
+] as const) {
+  test(`Startflug: wer vorher ${how} hat, behält die Kamera`, async ({ page }) => {
+    await page.goto("/barcelona-2027");
+    await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
+    await page.evaluate(() => document.getElementById("stage")!.scrollIntoView());
+    await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 50 });
+    const view = () => page.evaluate(() => ({ mode: (window as any).__live.view.mode, free: (window as any).__live.view.free }));
+    // Still the overview of the opening, the flight to the runner starts 1.5 s after it.
+    expect(await view()).toEqual({ mode: "overview", free: false });
+    await act(page);
+    const taken = { mode: "overview", free: how === "gezogen" };
+    await expect.poll(view).toEqual(taken);
+    await page.waitForTimeout(2500);
+    expect(await view()).toEqual(taken);
+  });
+}
