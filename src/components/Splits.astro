@@ -1,7 +1,12 @@
 ---
 // Split table of a race (docs/tasks/028-claude-zwischenzeiten.md). Markup and look from the "#ergebnis" part of
 // legacy/hamburg-2026.html, the times from the estimate on Supabase data. Entering official splits comes with Dima's login.
-import { splitPoints } from "../lib/live/splits";
+// With a result the rows are already in the page, and with the race's own recording their times are the measured ones, like
+// the map below (ResultCourse.astro).
+import { splitPoints, splitRows } from "../lib/live/splits";
+import { raceEstimate } from "../lib/live/spots";
+import { ownRecording } from "../lib/recording";
+import { splitTimes } from "../lib/result";
 
 interface Props {
   slug: string;
@@ -15,6 +20,10 @@ interface Props {
 const { slug, timezone, plannedStart, targetSec, distanceKm, turnKm, netSec } = Astro.props;
 const plan = { plannedStart, targetSec, distanceKm, netSec };
 const points = splitPoints(distanceKm, turnKm);
+if (netSec) splitTimes(ownRecording(slug), points.map((p) => p.km), distanceKm, netSec).forEach((t, i) => (points[i].measuredSec = t ?? undefined));
+const rows = netSec
+  ? splitRows(raceEstimate(null, [], plan, Date.parse(plannedStart) + netSec * 1000), points, timezone)
+  : points.map(({ name }) => ({ name, time: "·", clock: "·", pace: "·", src: null }));
 ---
 
 <section class="wrap live-sec aside splits-sec" id="ergebnis" aria-labelledby="split-h" data-slug={slug} data-tz={timezone} data-plan={JSON.stringify(plan)} data-points={JSON.stringify(points)}>
@@ -27,7 +36,7 @@ const points = splitPoints(distanceKm, turnKm);
       <table class="splits title-3">
         <thead><tr><th class="caption-4" scope="col">Punkt</th><th class="caption-4" scope="col">Zeit</th><th class="caption-4" scope="col">Uhrzeit</th><th class="caption-4" scope="col">Pace</th><th class="caption-4" scope="col">Quelle</th></tr></thead>
         <tbody id="split-body">
-          {points.map((p) => <tr><td>{p.name}</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td></td></tr>)}
+          {rows.map((r) => <tr><td>{r.name}</td><td class="num">{r.time}</td><td class="num">{r.clock}</td><td class="num">{r.pace}</td><td>{r.src && <span class={`chip caption-4 ${r.src.kind}`}>{r.src.text}</span>}</td></tr>)}
         </tbody>
       </table>
     </div>

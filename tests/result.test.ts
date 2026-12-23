@@ -1,9 +1,11 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import replayJson from "../public/data/hamburg-2026/replay.json";
+import { fmtDur } from "../src/lib/format";
 import { replaySource, type ReplayFile } from "../src/lib/live/source";
 import { createStats } from "../src/lib/live/stats";
 import type { ReplaySample } from "../src/lib/replay";
-import { RESULT_STEPS, replaySamples, resultLegend, resultSegments, resultSummary, stepBounds, stepOf, timeAtKm } from "../src/lib/result";
+import { RESULT_STEPS, replaySamples, resultLegend, resultSegments, resultSummary, splitTimes, stepBounds, stepOf, timeAtKm } from "../src/lib/result";
 
 const HM = 21.0975;
 const replay = replayJson as ReplayFile;
@@ -113,6 +115,41 @@ describe("timeAtKm", () => {
   it("sorts by time and skips a point that goes back", () => {
     const pts = [{ t: 360, km: 1.2 }, { t: 310, km: 0.9 }, { t: 300, km: 1 }];
     expect(timeAtKm(pts, 1.1)).toBeCloseTo(330, 9);
+  });
+});
+
+describe("splitTimes", () => {
+  it("Hamburg: measured times, fitted to the official net time", () => {
+    const kms = [5, 10, 15, 17, 20, HM];
+    const times = splitTimes(points, kms, HM, 6425);
+    expect(times.map((t) => fmtDur(t!))).toEqual(["25:03", "50:05", "1:14:59", "1:25:24", "1:41:16", "1:47:05"]);
+    // The watch ran 4 s longer. No time moves by more, and the last stretch has the pace of km 21 on the map.
+    kms.forEach((km, i) => expect(Math.abs(times[i]! - timeAtKm(points, km)!)).toBeLessThan(4));
+    expect(Math.round((times[5]! - times[4]!) / (HM - 20))).toBe(resultSegments(points, HM)[20].pace);
+  });
+
+  it("takes the last point as the finish up to 50 m before it", () => {
+    const pts = steady(42.195);
+    expect(splitTimes(pts, [21], 42.195, 12650)[0]).toBeCloseTo(6300, 6);
+  });
+
+  it("has no time inside a gap, and none at all when the recording ends early", () => {
+    const gap = steady(10).filter((p) => !(p.t > 1200 && p.t < 2400));
+    expect(splitTimes(gap, [3, 5, 9], 10, 3000)).toEqual([900, null, 2700]);
+    expect(splitTimes(steady(8), [5], 10, 3000)).toEqual([null]);
+    expect(splitTimes([], [5], 10, 3000)).toEqual([null]);
+  });
+
+  // More than that is no longer a watch pressed a bit early or late. Then decide again how the times are fitted
+  // (docs/decisions/2026-12-18-ergebnisseite.md).
+  it("every finished race with its own recording: the watch is within 10 s of the official time", () => {
+    const races = readdirSync("src/content/races").map((f) => JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")));
+    const own = races.filter((r) => r.result && existsSync(`public/data/${r.slug}/replay.json`));
+    expect(own.map((r) => r.slug)).toContain("hamburg-2026");
+    for (const r of own) {
+      const file = JSON.parse(readFileSync(`public/data/${r.slug}/replay.json`, "utf8")) as ReplayFile;
+      expect(Math.abs(file.t.at(-1)! - r.result.netSec), r.slug).toBeLessThanOrEqual(10);
+    }
   });
 });
 

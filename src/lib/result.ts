@@ -22,6 +22,8 @@ type Point = Pick<ReplaySample, "t" | "km">;
 
 /** A recording that ends at most this far (km) before the finish counts as run to the finish. */
 const FINISH_GAP_KM = 0.05;
+/** A split point counts as measured with a measurement at most this far (km) away. */
+const NEAR_KM = 0.1;
 /** With fewer measurements a segment counts as not measured. */
 const MIN_POINTS = 2;
 
@@ -54,6 +56,20 @@ export function timeAtKm(points: readonly Point[], km: number): number | null {
   const a = pts[i - 1];
   const b = pts[i];
   return a.t + ((km - a.km) / (b.km - a.km)) * (b.t - a.t);
+}
+
+/**
+ * Net times in seconds at the given km for the split table, null where nothing was measured. The watch never runs exactly
+ * the official net time and does not say whether the difference is at the start or at the finish, so all times are fitted
+ * to the official one by the same factor, like the km to the official distance (docs/decisions/2026-12-18-ergebnisseite.md).
+ */
+export function splitTimes(points: readonly Point[], kms: readonly number[], distanceKm: number, netSec: number): (number | null)[] {
+  const last = forward(points).at(-1)!;
+  const finish = timeAtKm(points, distanceKm) ?? (last.km >= distanceKm - FINISH_GAP_KM ? last.t : null);
+  return kms.map((km) => {
+    if (finish == null || !points.some((p) => Math.abs(p.km - km) <= NEAR_KM)) return null;
+    return (Math.min(timeAtKm(points, km) ?? finish, finish) * netSec) / finish;
+  });
 }
 
 /**

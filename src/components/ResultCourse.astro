@@ -3,19 +3,18 @@
 // Drawn at build time from the race's own recording, readable without JavaScript. The script only switches data-metric.
 // Renders nothing for a race without a result or without its own recording: the 3D view plays Hamburg on other courses,
 // here that would be a wrong result. The base map is drawn like in CourseMap.astro, without sea rails and water stations.
-import { existsSync, readFileSync } from "node:fs";
 import type { CollectionEntry } from "astro:content";
 import { latLngAt, makeProjection, type LatLng } from "../lib/course";
 import { fmtPace } from "../lib/format";
 import { routeBetween } from "../lib/live/map";
-import { replaySamples, resultLegend, resultSegments, resultSummary, stepBounds, stepOf, type Metric } from "../lib/result";
+import { ownRecording } from "../lib/recording";
+import { resultLegend, resultSegments, resultSummary, stepBounds, stepOf, type Metric } from "../lib/result";
 
 interface Props {
   race: CollectionEntry<"races">["data"];
 }
 const { race } = Astro.props;
-const file = `public/data/${race.slug}/replay.json`;
-const points = race.result && existsSync(file) ? replaySamples(JSON.parse(readFileSync(file, "utf8"))) : [];
+const points = race.result ? ownRecording(race.slug) : [];
 const segments = resultSegments(points, race.distanceKm);
 const has = (m: Metric) => segments.some((s) => s[m] != null);
 const metrics: Metric[] = has("hr") ? ["hr", "pace"] : ["pace"];

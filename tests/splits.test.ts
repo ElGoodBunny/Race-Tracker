@@ -55,4 +55,24 @@ describe("splitRows", () => {
     expect(r[5]).toMatchObject({ name: "Ziel", time: "1:47:05", clock: "10:32", src: { kind: "official", text: "Ziel" } });
     expect(r[0].src?.text).toBe("geschätzt");
   });
+
+  describe("with times from the own recording", () => {
+    const fin = START + 6425_000;
+    const measured = points.map((p) => ({ ...p, measuredSec: { 5: 1503, 10: 3005, 20: 6076 }[p.km] }));
+
+    it("at the finish: measured where the recording has a time, estimated where not, the finish stays official", () => {
+      const r = splitRows(est(fin + 1, [], fin), measured, tz);
+      expect(r[0]).toEqual({ name: "5 km", time: "25:03", clock: "09:10", pace: "5:01", src: { kind: "seen", text: "gemessen" } });
+      expect(r.map((x) => x.src?.text)).toEqual(["gemessen", "gemessen", "geschätzt", "geschätzt", "gemessen", "Ziel"]);
+      expect(r[5]).toMatchObject({ time: "1:47:05", pace: "5:18" });
+    });
+    it("an official split goes before the measured time", () => {
+      const r = splitRows(est(fin + 1, [{ km: 10, netSec: 3010, at: null, src: "official" }], fin), measured, tz);
+      expect(r[1]).toMatchObject({ time: "50:10", src: { kind: "official", text: "offiziell" } });
+      expect(r[0].src?.text).toBe("gemessen");
+    });
+    it("a recording never changes the table before the finish", () => {
+      for (const t of [START - 1000, START + 3600_000]) expect(splitRows(est(t), measured, tz)).toEqual(splitRows(est(t), points, tz));
+    });
+  });
 });

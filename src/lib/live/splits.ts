@@ -6,6 +6,8 @@ import { fmtClock, fmtDur, fmtPace } from "../format";
 export interface SplitPoint {
   km: number;
   name: string;
+  /** Net time from the own recording, set at build time for a race with a result (Splits.astro). */
+  measuredSec?: number;
 }
 export interface SplitRow {
   name: string;
@@ -34,7 +36,7 @@ export function splitRows(est: Estimate, points: SplitPoint[], tz: string): Spli
   const finishKm = points[points.length - 1]?.km;
   let prevKm = 0;
   let prevT = est.t0;
-  return points.map(({ km, name }) => {
+  return points.map(({ km, name, measuredSec }) => {
     const a = est.kept.find((x) => Math.abs(x.km - km) < MATCH_KM && x.src === "official");
     let at: number | null;
     let src: SplitRow["src"];
@@ -44,6 +46,9 @@ export function splitRows(est: Estimate, points: SplitPoint[], tz: string): Spli
     } else if (est.phase === "done" && km === finishKm) {
       at = est.finishAt;
       src = { kind: "official", text: "Ziel" };
+    } else if (est.phase === "done" && measuredSec != null) {
+      at = est.t0 + measuredSec * 1000;
+      src = { kind: "seen", text: "gemessen" };
     } else if (km <= est.km && est.phase !== "pre") {
       at = estPassTime(est, km);
       src = { kind: "seen", text: "geschätzt" };

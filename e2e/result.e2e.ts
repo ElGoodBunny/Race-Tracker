@@ -12,6 +12,16 @@ const card = (page: Page) => page.locator("#ergebnis [data-result]");
 /** Stretch of the course by km number, the first one is km 1. */
 const seg = (page: Page, km: number) => card(page).locator(".seg").nth(km - 1);
 const legend = (page: Page) => card(page).locator("[data-legend] li:visible");
+/** The table above the map, as in tests/result.test.ts: point, time, clock, pace on the stretch, source. */
+const SPLITS = [
+  ["5 km", "25:03", "10:10", "5:01", "gemessen"],
+  ["10 km", "50:05", "10:35", "5:00", "gemessen"],
+  ["15 km", "1:14:59", "10:59", "4:59", "gemessen"],
+  ["Wende", "1:25:24", "11:10", "5:12", "gemessen"],
+  ["20 km", "1:41:16", "11:26", "5:17", "gemessen"],
+  ["Ziel", "1:47:05", "11:32", "5:18", "Ziel"],
+];
+const splits = (page: Page) => page.locator("#split-body tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent!.trim())));
 const theme = (page: Page, t: "light" | "dark") => page.evaluate((v) => (document.documentElement.dataset.theme = v), t);
 
 test("hamburg-2026: Strecke nach Puls, dann nach Pace, hell und dunkel", async ({ page }) => {
@@ -68,12 +78,28 @@ test("hamburg-2026: Tabelle mit denselben Werten", async ({ page }) => {
   await expect(rows.nth(12).locator("th, td")).toHaveText(["13", "4:57", "175"]);
 });
 
+test("hamburg-2026: Zwischenzeiten kommen aus derselben Aufzeichnung wie die Karte", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (r) => loaded.push(r.url()));
+  // So low that the 3D view stays out of sight, it loads the recording for itself (e2e/race-page.e2e.ts).
+  await page.setViewportSize({ width: 1280, height: 240 });
+  await page.goto("/hamburg-2026");
+  // The script draws the table again every 15 s, wait for that instead of the rows from the build.
+  await page.evaluate(() => document.querySelector("#split-body tr")!.setAttribute("data-old", ""));
+  await expect(page.locator("#split-body tr[data-old]")).toHaveCount(0, { timeout: 20_000 });
+  expect(await splits(page)).toEqual(SPLITS);
+  expect(loaded.filter((u) => u.includes("replay.json"))).toEqual([]);
+  // The last stretch is km 21 on the map.
+  await expect(seg(page, 21).locator("title")).toContainText(`${SPLITS[5][3]} /km`);
+});
+
 test("barcelona-2027: keine Hamburger Daten als Ergebnis", async ({ page }) => {
   await page.goto("/barcelona-2027");
   await expect(page.locator("#ergebnis")).toHaveCount(1);
   await expect(page.locator("[data-result]")).toHaveCount(0);
   // Not ".seg" alone: the button groups below the 3D view have the same class.
   await expect(page.locator("path.seg, #ergebnis .seg")).toHaveCount(0);
+  await expect(page.locator("#split-body")).not.toContainText("gemessen");
 });
 
 test("hamburg-2026: auf dem Handy lesbar und nichts ragt heraus", async ({ page }) => {
@@ -122,5 +148,9 @@ test.describe("ohne JavaScript", () => {
     await expect(card(page).locator(".seg")).toHaveCount(21);
     await expect(legend(page)).toHaveText(HR_LEGEND);
     await expect(card(page).locator("tbody tr")).toHaveCount(21);
+  });
+  test("hamburg-2026: Zwischenzeiten stehen schon in der Seite", async ({ page }) => {
+    await page.goto("/hamburg-2026");
+    expect(await splits(page)).toEqual(SPLITS);
   });
 });
