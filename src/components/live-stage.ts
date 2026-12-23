@@ -75,7 +75,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const outages: [number, number][] = [];
   const known = () => points.filter((p) => !outages.some(([a, b]) => p.t >= a && p.t < b));
   // The statistics keep every point, so the splits stay the ones of the result.
-  const build = () => mixedSource(withoutStalls(known()), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
+  const build = () => mixedSource(withoutStalls(known(), stretch), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
   let source = build();
   let stats = createStats(known());
   const clock = createClock(source.duration);

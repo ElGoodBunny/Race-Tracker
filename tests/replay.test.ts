@@ -179,6 +179,18 @@ describe("withoutStalls", () => {
     expect(samples.filter((s) => !kept.has(s)).map((s) => s.t)).toEqual([5121, 5125]);
   });
 
+  it("keeps a real stop, only a short hang is left out", () => {
+    // Hamburg with a stop at t = 3000: 4 s between the points, the rest of the race comes later.
+    const i = samples.findIndex((s) => s.t >= 3000);
+    for (const stop of [20, 45, 180]) {
+      const hold = samples[i];
+      const waiting = Array.from({ length: stop / 4 }, (_, k) => ({ ...hold, t: hold.t + (k + 1) * 4 })).filter((p) => p.t < hold.t + stop);
+      const run = [...samples.slice(0, i + 1), ...waiting, ...samples.slice(i + 1).map((s) => ({ ...s, t: s.t + stop }))];
+      const kept = new Set(withoutStalls(run));
+      expect(run.filter((s) => !kept.has(s)).map((s) => s.t - stop), `${stop} s`).toEqual([5121, 5125]);
+    }
+  });
+
   for (const race of [raceJson, barcelonaJson]) {
     it(`${race.slug}: the runner keeps moving through the turn, measured all the way`, () => {
       const to = race.course as unknown as CourseData;
@@ -186,7 +198,7 @@ describe("withoutStalls", () => {
       const demo = race === raceJson ? recorded : rescaleSource(recorded, replay.km.at(-1)!, to);
       const stretch = demo.duration / recorded.duration;
       const points = replay.t.map((t) => demo.sampleAt(t * stretch));
-      const source = mixedSource(withoutStalls(points), { staleS: 30, course: to, targetSec: race.targetSec });
+      const source = mixedSource(withoutStalls(points, stretch), { staleS: 30, course: to, targetSec: race.targetSec });
       for (let t = 5095 * stretch; t < 5165 * stretch; t += 0.5) {
         const [a, b] = [source.sampleAt(t), source.sampleAt(t + 0.5)];
         expect((b.km - a.km) * 2000, `t=${t}`).toBeGreaterThan(2);
