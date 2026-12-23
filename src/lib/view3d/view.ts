@@ -12,10 +12,12 @@ import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
-import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors } from "./scene";
+import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
+import { glances } from "./glance";
+import { SIGHTS, SIGHT_TOKENS } from "./sights";
 import { lookAt, marksOf } from "./moment";
 import { DETAIL_TOKENS, createDetails } from "./details";
 import { SEA_TOKENS, createSea, seaLooks } from "./sea";
@@ -25,13 +27,16 @@ import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
 export const VIEW_TOKENS = [
-  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-brick", "landmark-glass", "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
+  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
   ...[1, 2, 3, 4, 5, 6].map((i) => `flag-${i}`),
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
 /** Distance for depth and fog while the camera shows a landmark (package 047). */
 const MOMENT_DEPTH_M = 145;
+/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1.1 km. Reached
+ * at a quarter of the weight, before the camera is flat enough to see that far. */
+const GLANCE_DEPTH_M = 110;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -116,6 +121,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV_DEG, 1, 1, 10_000);
   const city = createCity(o.scene, o.details ?? undefined);
+  /** Drawn together with the near tiles of the city, which leave their blocks out. */
+  const sights = o.details && createLandmarks(o.details.sights, SIGHTS);
+  const gone = new Set(o.details?.replaced);
+  const glanceAt = glances(track, o.scene.buildings.filter((_, i) => !gone.has(i)), sights ? o.details!.sights.map((s, i) => ({ ...s, top: sights.tops[i] })) : []);
   scene.add(city.group);
   const layers: Layer[] = [];
 
@@ -288,6 +297,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     drawnKm = sample ? km : -1;
     dirty = false;
 
+    let look: Anchor["look"];
     if (rig.free) {
       if (dolly) {
         dolly.elapsed += dt;
@@ -303,16 +313,19 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       controls.update();
       pose = poseOfCamera();
     } else {
+      look = sample ? (lookAt(marks, km) ?? glanceAt(km)) : undefined;
       // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
-      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look: sample ? lookAt(marks, km) : undefined, sea });
+      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea });
       applyPose(pose);
     }
     // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
     // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
     // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
     // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
-    const depth = pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
-    city.setDistance(camera, scene, Math.min(pose.dist, depth));
+    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    const seen = Math.min(pose.dist, depth);
+    city.setDistance(camera, scene, seen);
+    if (sights) sights.object!.visible = seen <= FINE_UNTIL_M;
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -362,6 +375,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
   add(createTrees(o.scene.trees, o.details?.palms));
   add(createLandmarks(o.scene.landmarks ?? []));
+  if (sights) add(sights);
   const actors = createActors(track);
   add(actors);
   setColors();

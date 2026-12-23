@@ -215,7 +215,7 @@ export interface Anchor {
   y: number;
   heading: number;
   /** A landmark to show (package 047): where it stands and how much to look at it (moment.ts, 0 to 1). */
-  look?: { x: number; y: number; weight: number };
+  look?: { x: number; y: number; weight: number; /** A glance from above the roofs (glance.ts) instead of the level view: this flat, looking this high. */ tilt?: number; lift?: number };
   /** On a stretch at the sea: direction to the water and how much to look there (sea.ts). */
   sea?: { bearing: number; weight: number };
 }
@@ -236,6 +236,8 @@ export function seaHeading(heading: number, bearing: number, weight: number): nu
 export const MOMENT_TILT = 2 * DEG;
 export const MOMENT_LIFT_M = 70;
 export const MOMENT_REACH_M = 100;
+/** At a glance the camera stays nearer: this share of the distance at a landmark, and at least the follow distance. */
+const GLANCE_NEARER = 0.55;
 
 export interface Rig {
   readonly mode: Mode;
@@ -298,9 +300,9 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
     if (w <= 0) return pose;
     return {
       ...pose,
-      dist: followDist + (Math.max(followDist, momentDist) - followDist) * w,
-      tilt: tilt + (MOMENT_TILT - tilt) * w,
-      lift: MOMENT_LIFT_M * w,
+      dist: followDist + (Math.max(followDist, a.look!.tilt === undefined ? momentDist : momentDist * GLANCE_NEARER) - followDist) * w,
+      tilt: tilt + ((a.look!.tilt ?? MOMENT_TILT) - tilt) * w,
+      lift: (a.look!.lift ?? MOMENT_LIFT_M) * w,
     };
   };
   const clampFollow = (d: number) => Math.max(FOLLOW_MIN_M, Math.min(FOLLOW_MAX_M, d));

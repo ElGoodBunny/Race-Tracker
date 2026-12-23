@@ -54,6 +54,33 @@ function flatLayer(geometry: BufferGeometry, order: number): Mesh<BufferGeometry
   return mesh;
 }
 
+/** Windows on the walls: one per storey (FLOOR_M in details.ts) and WINDOW_M of wall, this much darker than the wall. */
+const STOREY_M = 3.2;
+const WINDOW_M = 3;
+const WINDOW_SHADE = 0.2;
+
+/**
+ * Draws rows of windows on the walls in the shader, without a single triangle more. A pattern, not data: OSM knows the
+ * storeys of most houses here, but no windows. They fade out where they get smaller than a few pixels, so nothing flickers.
+ */
+function drawWindows(m: MeshLambertMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+      if (abs(face.y) < 0.3) {
+        vec2 wall = vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x))) / ${WINDOW_M.toFixed(1)}, vSpot.y / ${STOREY_M.toFixed(1)});
+        vec2 px = max(fwidth(wall), 1e-4);
+        vec2 off = abs(fract(wall) - 0.5);
+        vec2 pane = 1.0 - smoothstep(vec2(0.2, 0.28) - px, vec2(0.2, 0.28) + px, off);
+        diffuseColor.rgb *= 1.0 - ${WINDOW_SHADE.toFixed(2)} * pane.x * pane.y * (1.0 - smoothstep(0.15, 0.45, max(px.x, px.y)));
+      }`,
+    );
+  };
+}
+
 export interface City {
   group: Group;
   /** Building triangles over all tiles. */
@@ -77,6 +104,7 @@ export function createCity(data: SceneData, details?: Details): City {
   // One mesh per 400 m tile, so three.js skips tiles outside the view by itself. Close up a 400 m tile is drawn whole
   // as soon as a corner is in view, so the follow mode draws its 200 m cells instead, on the same buffers (Paket 036).
   const buildingMat = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  drawWindows(buildingMat);
   let triangles = 0;
   const tiles = groupTiles(data.buildings);
   const coarse = new Group();
@@ -122,8 +150,9 @@ export function createCity(data: SceneData, details?: Details): City {
   group.add(coarse, fine);
 
   // Roofs facing up get hemi + sun ≈ π, so they show the token colour. Walls come out darker,
-  // the ones facing the sun (south west, 50° high) lighter than the others.
-  const hemi = new HemisphereLight(0xffffff, 0x666666, 1.6);
+  // the ones facing the sun (south west, 50° high) lighter than the others. The light from below is bright, or the walls
+  // in the shade look like dark holes in the pale city.
+  const hemi = new HemisphereLight(0xffffff, 0xe0e0e0, 1.6);
   const sun = new DirectionalLight(0xffffff, 2.0);
   sun.position.set(-0.45, 0.77, 0.45);
   group.add(hemi, sun);

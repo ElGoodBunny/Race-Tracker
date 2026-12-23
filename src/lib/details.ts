@@ -20,6 +20,8 @@ export interface Details {
   blocks: { ring: number[]; h: number; base?: number }[];
   /** Index in scene.json of every building that is drawn by its parts close up. */
   replaced: number[];
+  /** Well-known buildings with a model of their own (view3d/sights.ts), their OSM outline as footprint. Their blocks are in `replaced`. */
+  sights: { key: string; ring: number[]; holes?: number[][] }[];
   /** sceneKey of the scene.json these indexes belong to. */
   scene: number;
   /** Trees that OSM names as palms, flat [x, y, ...], the same points as in trees.json. */
@@ -29,6 +31,23 @@ export interface Details {
 /** Width of the carriageway (m) by highway class, when OSM has neither width nor lanes. Footways and cycleways are left out. */
 const STREET_W: Record<string, number> = {
   motorway: 14, trunk: 14, primary: 13, secondary: 11, tertiary: 9, unclassified: 7, residential: 7, living_street: 6, pedestrian: 6, service: 4,
+};
+/** OSM elements with a model in view3d/sights.ts. Only those near the course are used, so the list is the same for every race. */
+export const SIGHT_OSM: Record<string, string> = {
+  "relation/4091450": "monumental",
+  "relation/9427554": "casa-batllo",
+  "relation/8974896": "casa-mila",
+  "way/1288798874": "casa-punxes",
+  "relation/21213771": "xemeneies",
+  "way/126451774": "colom",
+  "way/51260215": "santa-maria-del-mar",
+  "way/33570474": "tres-dragons",
+  "way/35816740": "hotel-arts",
+  "way/1219078280": "peix",
+  "way/54747170": "torre-mapfre",
+  "way/36990744": "forum",
+  "way/44213122": "torre-glories",
+  "way/377875377": "arc-de-triomf",
 };
 const LANE_M = 3.2;
 /** Crossings and raised roofs only near the course (m), further out they are too small to see. */
@@ -47,6 +66,8 @@ const LINE_TOL_M = 0.75;
 const RING_TOL_M = 1.5;
 /** Roof parts: coarser, they carry most of the triangles. */
 const PART_TOL_M = 2;
+/** Sights keep the waves of their outline. */
+const SIGHT_TOL_M = 0.3;
 const FLOOR_M = 3.2;
 
 export function detailQueries(b: Bounds): { category: string; query: string }[] {
@@ -66,6 +87,7 @@ out geom;`;
   relation["leisure"~"^(park|garden|pitch)$"](${bbox});
   nwr["landuse"~"^(flowerbed|cemetery)$"](${bbox});
   relation["landuse"~"^(grass|forest|meadow|recreation_ground|village_green)$"](${bbox});`) },
+    { category: "sights", query: q(Object.keys(SIGHT_OSM).map((id) => `  ${id.replace("/", "(")});`).join("\n")) },
     { category: "parts", query: q(`  way["building:part"](${bbox});`) },
   ];
 }
@@ -198,18 +220,26 @@ export function osmToDetails(elements: OverpassElement[], route: LatLng[], corri
     for (let i = 0; i < l.length; i += 2) if (toRoute(l[i], l[i + 1]) <= m) return true;
     return false;
   };
-  const rings = (el: OverpassElement): number[][] => {
-    const parts = el.type === "way" ? [el.geometry ?? []] : (el.members ?? []).filter((m) => m.role === "outer" && m.geometry).map((m) => m.geometry!);
+  const rings = (el: OverpassElement, role = "outer"): number[][] => {
+    const parts = el.type === "way" ? (role === "outer" ? [el.geometry ?? []] : []) : (el.members ?? []).filter((m) => m.role === role && m.geometry).map((m) => m.geometry!);
     return joinRings(parts).rings.map(xy).filter((r) => r.length >= 8);
   };
 
-  const out: Details = { streets: [], crossings: [], sand: [], pitches: [], green: [], blocks: [], replaced: [], scene: sceneKey(buildings), palms: [] };
+  const out: Details = { streets: [], crossings: [], sand: [], pitches: [], green: [], blocks: [], replaced: [], sights: [], scene: sceneKey(buildings), palms: [] };
   const known = new Set(parks.map(ringKey));
   const zebras: [number, number][] = [];
   const parts: { ring: number[]; h: number }[] = [];
   for (const el of elements) {
     const t = el.tags ?? {};
-    if (el.type === "node") {
+    const sight = SIGHT_OSM[`${el.type}/${el.id}`];
+    if (sight) {
+      const holes = rings(el, "inner").map((h) => simplifyRing(h, LINE_TOL_M));
+      for (const r of rings(el)) {
+        if (!near(r, corridorM)) continue;
+        const own = holes.filter((h) => inside(r, ...pointInside(h)));
+        out.sights.push({ key: sight, ring: simplifyRing(r, SIGHT_TOL_M), ...(own.length ? { holes: own } : {}) });
+      }
+    } else if (el.type === "node") {
       if (t.natural === "tree" && isPalm(t) && el.lat != null && el.lon != null) {
         const [x, y] = xy([{ lat: el.lat, lon: el.lon }]);
         if (toRoute(x, y) <= corridorM) out.palms.push(x, y);
@@ -256,11 +286,18 @@ export function osmToDetails(elements: OverpassElement[], route: LatLng[], corri
       }
     }
   });
+  // A sight takes the place of every block that stands on its footprint.
+  const taken = new Set<number>();
+  buildings.forEach((b, i) => {
+    const [x, y] = pointInside(b.ring);
+    if (out.sights.some((s) => inside(s.ring, x, y) && !s.holes?.some((h) => inside(h, x, y)))) taken.add(i);
+  });
+  out.replaced.push(...taken);
   const partsOf = new Map<number, typeof parts>();
   for (const p of parts) {
     const [x, y] = pointInside(p.ring);
     const home = grid.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`)?.find((i) => inside(buildings[i].ring, x, y));
-    if (home === undefined) continue;
+    if (home === undefined || taken.has(home)) continue;
     const list = partsOf.get(home);
     if (list) list.push(p);
     else partsOf.set(home, [p]);
@@ -304,6 +341,7 @@ function mapDetails(d: Details, line: (l: number[]) => number[], ring: (r: numbe
     green: d.green.map(ring),
     blocks: d.blocks.map((b) => ({ ...b, ring: ring(b.ring) })),
     replaced: d.replaced,
+    sights: d.sights.map((s) => ({ key: s.key, ring: ring(s.ring), ...(s.holes ? { holes: s.holes.map(ring) } : {}) })),
     scene: d.scene,
     palms: d.palms,
   };
