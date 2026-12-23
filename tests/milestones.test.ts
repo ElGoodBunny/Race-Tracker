@@ -1,5 +1,5 @@
 // Milestones for the push messages (docs/tasks/081-claude-gaeste-push.md), checked with the recording from Hamburg.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseRecording, planTicks } from "../scripts/lib/replay-telemetry";
 import barcelona from "../src/content/races/barcelona-2027.json";
@@ -22,8 +22,10 @@ const gps = (r: MilestoneRow, km = r.km!) => ({ ...r, km: null, lat: latLngAt(c,
 const split = (km: number, net_sec: number, enteredS = net_sec + 20) => ({ km, net_sec, created_at: new Date(at(enteredS)).toISOString() });
 
 describe("copy of the races", () => {
-  it("matches the content files", () => {
-    for (const r of [barcelona, hamburg]) expect(RACES[r.slug], r.slug).toEqual({ timezone: r.timezone, km: r.course.km });
+  it("has every race in src/content/races, no other, and matches the content files", () => {
+    const races = readdirSync("src/content/races").filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")));
+    for (const r of races) expect(RACES[r.slug], r.slug).toEqual({ timezone: r.timezone, km: r.course.km });
+    expect(Object.keys(RACES).sort()).toEqual(races.map((r) => r.slug).sort());
   });
 });
 

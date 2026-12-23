@@ -1,7 +1,8 @@
-// Adds a race in one fixed order: config, course, scene, sea, route copy for the phone, link preview, budgets.
+// Adds a race in one fixed order: config, course, scene, map details, sea, copies for the Edge Functions, link preview, budgets.
 // Usage in the repo root: node scripts/add-race.ts <config.json> [--fetch]
 // Runs the existing scripts as child processes and prints a report in Markdown, exit code 1 when a step is red.
-// Without --fetch no request goes to Overpass, the scene comes from the cache (OSM_CACHE, else .cache/osm).
+// Without --fetch no request goes to Overpass, scene and details come from the cache (OSM_CACHE, else .cache/osm).
+// A details.json that fits its scene.json is never replaced, not even with --fetch.
 // Can be repeated, but never twice at the same time: og-images.ts uses a fixed port and builds into dist/.
 // Config example: scripts/races/barcelona-2027.json. Order and reasons: docs/tasks/078-claude-neues-rennen.md.
 
@@ -18,8 +19,11 @@ import {
   checkGpx,
   checkScale,
   cityTriangles,
+  detailsProblem,
+  fetchDetailsArgs,
   fetchOsmArgs,
   landmarkOffsets,
+  milestonesModule,
   raceRowSql,
   reportText,
   routesModule,
@@ -37,7 +41,7 @@ interface Config {
   waterKm?: number[];
   seaKm?: [number, number][];
 }
-type Race = Parameters<typeof raceRowSql>[0] & { course: CourseData };
+type Race = Parameters<typeof raceRowSql>[0] & { timezone: string; course: CourseData };
 
 const { values, positionals } = parseArgs({ options: { fetch: { type: "boolean", default: false } }, allowPositionals: true });
 if (positionals.length !== 1) {
@@ -48,6 +52,7 @@ const [configPath] = positionals;
 
 const RACES = "src/content/races";
 const ROUTES = "supabase/functions/phone/routes.ts";
+const MILESTONES = "supabase/functions/milestones/races.ts";
 /** Same distance to the coast as the default of scripts/sea-km.ts. */
 const SEA_MAX_M = 300;
 
@@ -82,7 +87,7 @@ function step(name: string, run: () => string): boolean {
     return false;
   }
 }
-const LATER = ["strecke", "szene", "meer", "handy", "bild", "budget"];
+const LATER = ["strecke", "szene", "details", "meer", "handy", "bild", "budget"];
 const skipFrom = (name: string, why: string) => {
   for (const later of LATER.slice(LATER.indexOf(name))) steps.push({ name: later, state: "ausgelassen", detail: `${why} rot` });
 };
@@ -94,6 +99,7 @@ let scale = 0;
 let overwrites = false;
 let budget: BudgetLine[] = [];
 let routesChanged = false;
+let racesChanged = false;
 
 const configOk = step("konfig", () => {
   if (!existsSync(RACES)) throw new Error(`Kein ${RACES} im Arbeitsordner. Im Repo-Root starten`);
@@ -151,11 +157,22 @@ else {
 if (courseOk) {
   const cfg: Config = raw;
 
-  step("szene", () => {
-    const r = runScript(fetchOsmArgs(slug, values.fetch), `Cache: ${cacheDir(slug)}${values.fetch ? "" : ", ohne --fetch wird nichts nachgeladen"}`);
+  const cacheHint = `Cache: ${cacheDir(slug)}${values.fetch ? "" : ", ohne --fetch wird nichts nachgeladen"}`;
+  const sceneOk = step("szene", () => {
+    const r = runScript(fetchOsmArgs(slug, values.fetch), cacheHint);
     // fetch-osm.ts indents its warnings by two spaces on stderr
     const warnings = lines(r.stderr).filter((l) => l.startsWith("  ")).length;
     return `${lines(r.stdout).at(-1)}, Warnungen: ${warnings}`;
+  });
+
+  step("details", () => {
+    const [scene, details] = [readJson(`${dataDir}/scene.json`), `${dataDir}/details.json`];
+    const problem = detailsProblem(existsSync(details) ? readFileSync(details, "utf8") : null, scene);
+    if (!problem) return "passt zur Szene, nicht neu erzeugt";
+    // The scene.json on disk is an old one then, details for it would be out of date after the next run.
+    if (!sceneOk) throw new Error(`${problem}. Neu erzeugt wird sie erst, wenn szene bestanden ist`);
+    const r = runScript(fetchDetailsArgs(slug, values.fetch), `${problem}\n${cacheHint}`);
+    return `${problem}, neu erzeugt: ${lines(r.stdout).at(-1)}`;
   });
 
   step("meer", () => {
@@ -172,12 +189,20 @@ if (courseOk) {
     const races = readdirSync(RACES)
       .filter((f) => f.endsWith(".json"))
       .map((f) => readJson(`${RACES}/${f}`) as Race);
-    const text = routesModule(races.map((r) => ({ slug: r.slug, route: r.course.route })));
-    const same = existsSync(ROUTES) && readFileSync(ROUTES, "utf8") === text;
-    if (!same) writeFileSync(ROUTES, text);
-    // Against the last commit, not this run: a race by the sea needs two runs, and the report of the second one counts.
-    routesChanged = !same || spawnSync("git", ["diff", "--quiet", "HEAD", "--", ROUTES]).status === 1;
-    return same ? "unverändert" : "neu geschrieben";
+    const written: string[] = [];
+    /** Writes the copy when it is out of date and returns whether it differs from what is deployed. */
+    const update = (file: string, text: string) => {
+      const same = existsSync(file) && readFileSync(file, "utf8") === text;
+      if (!same) {
+        writeFileSync(file, text);
+        written.push(file);
+      }
+      // Against the last commit, not this run: a race by the sea needs two runs, and the report of the second one counts.
+      return !same || spawnSync("git", ["diff", "--quiet", "HEAD", "--", file]).status === 1;
+    };
+    routesChanged = update(ROUTES, routesModule(races.map((r) => ({ slug: r.slug, route: r.course.route }))));
+    racesChanged = update(MILESTONES, milestonesModule(races.map((r) => ({ slug: r.slug, timezone: r.timezone, km: r.course.km }))));
+    return written.length ? `neu geschrieben: ${written.join(", ")}` : "unverändert";
   });
 
   step("bild", () => {
@@ -202,7 +227,7 @@ if (courseOk) {
 }
 
 // The config first: the package of the race has to allow it too.
-const files = [`scripts/races/${slug}.json`, raceFile, `${dataDir}/scene.json`, `${dataDir}/trees.json`, ogFile, ROUTES];
+const files = [`scripts/races/${slug}.json`, raceFile, `${dataDir}/scene.json`, `${dataDir}/trees.json`, `${dataDir}/details.json`, ogFile, ROUTES, MILESTONES];
 process.stdout.write(
   reportText({
     slug,
@@ -212,6 +237,7 @@ process.stdout.write(
     budget,
     sql: courseOk ? raceRowSql(readJson(raceFile)) : null,
     routesChanged,
+    racesChanged,
     waterCount: Array.isArray(raw?.waterKm) ? raw.waterKm.length : 0,
   }),
 );
