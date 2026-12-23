@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
-import { Color } from "three";
-import { paintModel, sagradaGeometry, sagradaModel, sagradaParts } from "../src/lib/view3d/landmarks";
-import { VIEW_TOKENS } from "../src/lib/view3d/view";
+import { Box3, BufferAttribute, Color, Vector3, type Mesh } from "three";
+import { createLandmarks, paintModel, sagradaDetail, sagradaGeometry, sagradaModel, sagradaParts } from "../src/lib/view3d/landmarks";
+import { VIEW_TOKENS, momentDepth } from "../src/lib/view3d/view";
 
 // Package 042. Heights from the English Wikipedia article "Sagrada Família" (wikitext read 02.12.2026): Jesus tower
 // 172.5 m, finished 2026; nave vault 45 m, central vault 60 m, apse vault 75 m; fourteen spires stand, the Glory
@@ -111,5 +112,158 @@ describe("Sagrada Família tokens on the race page (package 043)", () => {
   it("are read by the race page, so the model is painted there and on a theme change", () => {
     const { ranges } = sagradaModel(ring);
     for (const key of new Set(ranges.map((r) => r.key))) expect(VIEW_TOKENS as readonly string[]).toContain(key);
+  });
+});
+
+// Package 082: a second model for close up. Heights from sagradafamilia.org (booklets 5, 7 and 10, see landmarks.ts).
+describe("Sagrada Família close up (package 082)", () => {
+  const { geometry, ranges } = sagradaDetail(ring);
+  const position = geometry.getAttribute("position");
+  const jesus = towers.find((t) => t.name === "jesus")!;
+  /** Box of all pieces of a part, in scene metres (x east, y up, z south). */
+  const box = (part: string, key?: string) => {
+    const b = new Box3();
+    const v = new Vector3();
+    for (const r of ranges) if (r.part === part && (!key || r.key === key)) for (let i = r.start; i < r.start + r.count; i++) b.expandByPoint(v.fromBufferAttribute(position, i));
+    return b;
+  };
+  const middle = (part: string) => box(part).getCenter(new Vector3());
+
+  it("has the parts one knows the church by", () => {
+    const parts = new Set(ranges.map((r) => r.part));
+    for (const part of [
+      "apostle", "pinnacle", "evangelist", "ox", "lion", "eagle", "angel", "mary", "crown", "star", "jesus", "cross",
+      "nativity", "portal", "cypress", "passion", "column", "gallery", "nave", "aisle", "pediment", "fruit", "roof",
+      "apse", "chapel", "sacristy", "cloister", "glory",
+    ]) expect(parts, part).toContain(part);
+  });
+
+  it("stands on the ground and ends with the cross at 172.5 m, at most 30,000 triangles in one geometry", () => {
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.min.y).toBeCloseTo(0, 3);
+    expect(geometry.boundingBox!.max.y).toBeCloseTo(172.5, 3);
+    expect(box("cross").max.y).toBeCloseTo(172.5, 3);
+    expect(position.count / 3).toBeLessThanOrEqual(30_000);
+    expect(geometry.index).toBeNull();
+    for (const v of position.array as Float32Array) if (!Number.isFinite(v)) throw new Error("a corner without a place");
+  });
+
+  it("has the measured heights: cross 17 × 13.5 m, star 138 m, Evangelists 135 m, sacristy 43 m, apse pinnacles below 50 m", () => {
+    const cross = box("cross");
+    expect(cross.max.y - cross.min.y).toBeCloseTo(17, 1);
+    // Turned with the church by about 45°, so the box is the diagonal of the four arms.
+    expect(Math.hypot(cross.max.x - cross.min.x, cross.max.z - cross.min.z)).toBeGreaterThan(13.5);
+    expect(box("star").max.y).toBeCloseTo(138, 1);
+    for (const f of ["ox", "lion", "eagle", "angel"]) expect(box(f).max.y).toBeLessThanOrEqual(135.01);
+    expect(Math.max(...["ox", "lion", "eagle", "angel", "wings"].map((f) => box(f).max.y))).toBeCloseTo(135, 1);
+    expect(box("sacristy").max.y).toBeCloseTo(43, 1);
+    expect(box("chapel").max.y).toBeLessThanOrEqual(50);
+    expect(box("chapel").max.y).toBeGreaterThan(47);
+    expect(box("pinnacle").max.y).toBeLessThanOrEqual(120);
+    expect(box("pinnacle").max.y).toBeGreaterThan(98.5);
+  });
+
+  it("counts the pieces of the sources: 18 columns above 6 on the Passion facade, 7 chapels, 3 portals, 4 figures", () => {
+    const n = (part: string) => ranges.filter((r) => r.part === part).length;
+    expect(n("column")).toBe(6);
+    expect(n("bone")).toBe(18);
+    expect(n("window-apse")).toBe(7);
+    expect(n("portal")).toBe(3);
+    expect(n("apostle")).toBe(8);
+    expect(n("evangelist")).toBe(4);
+    expect(n("pediment-aisle")).toBe(12);
+    expect(n("fruit")).toBe(12);
+  });
+
+  it("turns the facades the right way: Nativity north east, Passion south west, sacristy north west, Glory south east", () => {
+    // Scene x is east, z is south.
+    const nativity = middle("nativity");
+    expect(nativity.x).toBeGreaterThan(jesus.x + 15);
+    expect(-nativity.z).toBeGreaterThan(jesus.y + 15);
+    const passion = middle("gallery");
+    expect(passion.x).toBeLessThan(jesus.x - 15);
+    expect(-passion.z).toBeLessThan(jesus.y - 15);
+    const sacristy = middle("sacristy");
+    expect(sacristy.x).toBeLessThan(jesus.x - 40);
+    const glory = middle("glory");
+    expect(glory.x).toBeGreaterThan(jesus.x + 15);
+    expect(-glory.z).toBeLessThan(jesus.y - 15);
+  });
+
+  it("gives every vertex exactly one colour from a token of the view", () => {
+    let at = 0;
+    for (const r of ranges) {
+      expect(r.start).toBe(at);
+      at += r.count;
+      expect(VIEW_TOKENS as readonly string[]).toContain(r.key);
+    }
+    expect(at).toBe(position.count);
+    expect(geometry.getAttribute("color").count).toBe(at);
+  });
+
+  it("has the sound openings of the bell towers as a pattern of the shader, not as triangles", () => {
+    const carve = geometry.getAttribute("carve") as BufferAttribute;
+    expect(carve.count).toBe(position.count);
+    for (const r of ranges.filter((r) => r.part === "apostle")) {
+      const kinds = new Set<number>();
+      for (let i = r.start; i < r.start + r.count; i++) kinds.add(carve.getZ(i));
+      expect(kinds.has(1)).toBe(true);
+    }
+  });
+
+  it("leaves the model for the overview as it was", () => {
+    const far = sagradaModel(ring);
+    const cm = Int32Array.from(far.geometry.getAttribute("position").array as Float32Array, (v) => Math.round(v * 100));
+    expect(cm.length / 9).toBe(6224);
+    expect(createHash("sha256").update(cm).digest("hex")).toBe("99ca7492a5574840a47d9417da2cfcf9812d66fff7ad093464aa3b686b806270");
+    expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("00138d0360c7246eade8923044dec1e1c570ca0fd065c0153b4f20304b8e5b09");
+  });
+});
+
+describe("Sagrada Família, one model at a time (package 082)", () => {
+  const tokens = (hex: string) => Object.fromEntries(VIEW_TOKENS.map((k) => [k, hex]));
+  const meshes = (l: ReturnType<typeof createLandmarks>) => l.object!.children as Mesh[];
+  const tris = (m: Mesh) => m.geometry.getAttribute("position").count / 3;
+
+  it("shows either the plain or the detailed model, never both, never none", () => {
+    const layer = createLandmarks(bcn.landmarks!);
+    expect(meshes(layer)).toHaveLength(2);
+    const seen = () => meshes(layer).filter((m) => m.visible).map(tris);
+    expect(seen()).toEqual([6224]);
+    layer.setNear(true);
+    expect(seen()).toHaveLength(1);
+    expect(seen()[0]).toBeGreaterThan(6224);
+    layer.setNear(false);
+    expect(seen()).toEqual([6224]);
+  });
+
+  it("keeps a landmark without a second model visible at any distance", () => {
+    const hh = unpackScene(JSON.parse(readFileSync("public/data/hamburg-2026/scene.json", "utf8")));
+    const layer = createLandmarks(hh.landmarks!);
+    layer.setNear(true);
+    expect(meshes(layer).map((m) => m.visible)).toEqual([true]);
+  });
+
+  it("paints both models again on a theme change", () => {
+    const layer = createLandmarks(bcn.landmarks!);
+    for (const hex of ["#D9C29B", "#6E6252"]) {
+      layer.setColors!(tokens(hex), false);
+      const want = new Color(hex);
+      for (const m of meshes(layer)) {
+        const c = m.geometry.getAttribute("color");
+        for (const i of [0, Math.floor(c.count / 2), c.count - 1]) expect(c.getX(i)).toBeCloseTo(want.r, 5);
+      }
+    }
+  });
+});
+
+describe("how far one sees in the moment (package 082)", () => {
+  it("ends behind the landmark, never further than before and never closer than the city around the runner", () => {
+    // Fog starts at 900/140 of this depth (depthRange in scene.ts).
+    const clear = (d: number) => (momentDepth(d) * 900) / 140;
+    for (const d of [300, 500, 680, 800]) expect(clear(d)).toBeGreaterThan(d);
+    expect(momentDepth(2000)).toBe(145);
+    expect(momentDepth(0)).toBeGreaterThanOrEqual(80);
+    expect(momentDepth(500)).toBeLessThanOrEqual(momentDepth(700));
   });
 });
