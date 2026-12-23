@@ -1,6 +1,6 @@
 # 080 Ergebnisseite: eingefärbte Strecke im Abschnitt Zeiten
 Besitzer: claude
-Status: offen
+Status: review
 Branch: claude/080-ergebnis-ansicht (von `phase-2`)
 Roadmap: VISION 5, Ergebnisseite. Klasse Oberfläche, Risiko normal
 
@@ -27,20 +27,22 @@ In `src/styles/tokens.css`, in allen drei Blöcken (hell, dunkel per Media Query
 
 | Token | hell | dunkel |
 |---|---|---|
-| `--heat-1` | `#4B92E2` | `#0470B8` |
-| `--heat-2` | `#2E76C4` | `#2E88D2` |
-| `--heat-3` | `#0A5CA8` | `#4DA3EE` |
-| `--heat-4` | `#014380` | `#78BEFE` |
-| `--heat-5` | `#002E5A` | `#B2D9FE` |
+| `--heat-1` | `#5B8AFE` | `#5268A5` |
+| `--heat-2` | `#2E62FF` | `#5575D4` |
+| `--heat-3` | `#1238E8` | `#5B82FF` |
+| `--heat-4` | `#0924AF` | `#7A9DFF` |
+| `--heat-5` | `#051971` | `#99B6FF` |
+
+Am 23.12. neu gerechnet, weil `--route` seit dem 22.12. ein anderes Blau ist (`docs/decisions/2026-12-22-apple-look.md`). Herleitung in `docs/decisions/2026-12-18-ergebnisseite.md`.
 
 Stufe 0 aus Paket 079 bekommt `--heat-1`, Stufe 4 bekommt `--heat-5`.
 
 Begründung gegen `docs/DESIGN.md`:
 - "Akzente: Blau für die Route". Die Skala ist das Routenblau in fünf Helligkeiten, `--heat-3` ist in beiden Themen genau `--route`. Es kommt kein neuer Farbton auf die Seite, Orange bleibt Signal
 - Eine Messgröße von wenig nach viel bekommt einen Farbton mit steigender Helligkeit. Hell läuft die Skala von hell nach dunkel, dunkel umgekehrt, damit die höchste Stufe sich in beiden Themen am stärksten vom Kartengrund abhebt
-- "3:1 für Icons und Linien": Die schwächste Stufe hat gegen `--land` 3,09:1 (hell) und 3,15:1 (dunkel), gegen `--surface` in der Legende 3,23:1 und 3,39:1. Gemessen am 18.12. Gegen `--water` wären es nur 2,27:1 und 2,64:1, deshalb liegt unter der Linie eine Unterlage in `--land` (Schritt 2)
+- "3:1 für Icons und Linien": Die schwächste Stufe hat gegen `--land` 3,09:1 (hell) und 3,11:1 (dunkel), gegen die Kachel unter der Legende (`--bg` auf dem grauen Streifen) 3,23:1 und 3,88:1. Gemessen am 23.12. Gegen `--water` wären es nur 2,27:1 und 2,56:1, deshalb liegt unter der Linie eine Unterlage in `--land` (Schritt 2)
 - Die Skala ist keine Fläche der Oberfläche, die Regel für dunkle Flächen gilt wie beim 3D-Band nicht
-- Abstand der Stufen: OKLCH-Helligkeit hell 0,65 0,56 0,47 0,38 0,30, dunkel 0,53 0,61 0,70 0,78 0,87, also rund 0,08 von Stufe zu Stufe bei gleichem Farbton (kleinster Abstand 0,079)
+- Abstand der Stufen: OKLCH-Helligkeit hell 0,66 0,56 0,47 0,37 0,28, dunkel 0,53 0,59 0,64 0,71 0,78, bei gleichem Farbton. Kleinster Abstand hell 0,093, dunkel 0,057
 
 Dazu eine Zeile in `docs/DESIGN.md` unter "Regeln", direkt nach der Zeile zu `--sea`:
 `- Blau in fünf Helligkeiten (--heat-1 bis --heat-5) nur für die eingefärbte Strecke im Ergebnis und ihre Legende. Nie als Fläche, nie für Text. Begründung: docs/decisions/2026-12-18-ergebnisseite.md`
@@ -123,9 +125,9 @@ Keine Datei in src/lib wird geändert, auch nicht die aus Paket 079. Die Grundka
    - Die Helligkeit (relative Leuchtdichte nach WCAG) fällt hell von `--heat-1` nach `--heat-5` streng, dunkel steigt sie streng
    - `--heat-1` hat gegen `--land` und gegen `--surface` mindestens 3:1, hell und dunkel
 2. `e2e/result.e2e.ts` gegen den gebauten Stand, Thema über `data-theme` am `html`:
-   - `/hamburg-2026`, 1280 × 900, hell: In `#ergebnis` gibt es genau ein `[data-result]` mit 21 `.seg`. Der 13. hat `data-hr="4"` und die berechnete Farbe `rgb(0, 46, 90)`. Der 1. hat `data-hr="0"` und `rgb(75, 146, 226)`. Dunkel hat der 13. `rgb(178, 217, 254)`
+   - `/hamburg-2026`, 1280 × 900, hell: In `#ergebnis` gibt es genau ein `[data-result]` mit 21 `.seg`. Der 13. hat `data-hr="4"` und die berechnete Farbe `rgb(5, 25, 113)`. Der 1. hat `data-hr="0"` und `rgb(91, 138, 254)`. Dunkel hat der 13. `rgb(153, 182, 255)`
    - Überschrift `Die Strecke nach Puls`, Legende mit den fünf Texten `unter 170`, `170 bis 171`, `172 bis 173`, `174`, `ab 175`, Kernaussage `Im Schnitt 170 bpm. Am höchsten lag der Puls auf km 21, dort im Mittel bei 181 bpm.`
-   - Nach Klick auf `Pace`: `aria-pressed` wechselt, Überschrift `Die Strecke nach Pace`, der 6. Abschnitt hat `rgb(0, 46, 90)`, der 20. `rgb(75, 146, 226)`, Legende `ab 5:10`, `5:07 bis 5:09`, `5:02 bis 5:06`, `4:57 bis 5:01`, `unter 4:57`, Kernaussage `Am schnellsten war km 6 mit 4:48 /km, am langsamsten km 20 mit 5:27 /km.`
+   - Nach Klick auf `Pace`: `aria-pressed` wechselt, Überschrift `Die Strecke nach Pace`, der 6. Abschnitt hat `rgb(5, 25, 113)`, der 20. `rgb(91, 138, 254)`, Legende `ab 5:10`, `5:07 bis 5:09`, `5:02 bis 5:06`, `4:57 bis 5:01`, `unter 4:57`, Kernaussage `Am schnellsten war km 6 mit 4:48 /km, am langsamsten km 20 mit 5:27 /km.`
    - Tabelle: 21 Zeilen, die 13. enthält `13`, `4:57` und `175`
    - `/barcelona-2027`: kein `[data-result]` und kein `.seg` im DOM
    - 390 × 844: Die Zahl einer km-Marke ist auf dem Bildschirm mindestens 10 px hoch, die Linie eines Abschnitts hat `stroke-width` 6 px, `document.documentElement.scrollWidth` ist höchstens 390
@@ -173,6 +175,38 @@ Keine Datei in src/lib wird geändert, auch nicht die aus Paket 079. Die Grundka
    - **D:** Fünf Farbtöne wie die Pulszonen einer Sportuhr (grau, blau, grün, orange, rot). Vertraut für Läufer. Dagegen: drei neue Farbtöne gegen die Regel mit zwei Akzenten. Zonen bräuchten außerdem Dimas Maximalpuls, der nicht in den Daten steht
 
 ## Ergebnis
+Stand 23.12.2026, gebaut auf `nacht/ergebnis` nach Paket 079, eigene Commits. Alle Teile des Auftrags sind gebaut. Begründungen und Messwerte in `docs/decisions/2026-12-18-ergebnisseite.md`.
+
+Geprüft
+- Rot zuerst: `tests/result-tokens.test.ts` 4 von 4 rot, `e2e/result.e2e.ts` 4 von 5 rot (der Check für Barcelona ist ohne die Komponente schon grün). Danach 4 und 6 grün, ein Check für die Beschriftung kam dazu
+- Wächter unverändert und grün: `e2e/bundle.e2e.ts`, `e2e/race-page.e2e.ts`, `e2e/privacy.e2e.ts`, `e2e/theme.e2e.ts`, `e2e/follow-budget.e2e.ts` (höchstens 95.545 Dreiecke), mit `e2e/result.e2e.ts` zusammen `23 passed`
+- Bundle Hamburg vorher und nachher gleich: `Laden 28.2 kB gzip; Supabase 55.4 kB gzip; nach 3D ohne Supabase 200.5 kB gzip`. Das Skript steht direkt im HTML
+- Gewicht von `dist/hamburg-2026/index.html` (gzip): vorher 16473, nachher 20817 Bytes, Zuwachs 4344 (Grenze 6144). Barcelona 15563 und 15829, nur Styles und Skript
+- `npm run check` 0 errors, 0 warnings. `npm test` 60 Dateien, 788 Tests grün
+- Nicht gelaufen: der ganze `npm run e2e`. Laut Auftrag nur die betroffenen Dateien
+
+Gegenproben, je einmal, danach zurückgenommen
+- `--heat-1` hell auf `#B4C8D6`: `keeps the weakest step at 3:1 …` rot, `land: expected 1.65… to be greater than or equal to 3`
+- Aufzeichnung fest aus `hamburg-2026`: Der Check für `/barcelona-2027` bleibt grün, weil das Rennen kein `result` hat und die zweite Bedingung greift. Erst wenn auch die fehlt, wird er rot: `Expected: 0, Received: 1`. Die erste Bedingung habe ich einzeln geprüft: Barcelona mit einem `result` zur Probe und ohne eigene Aufzeichnung baut keine Karte
+- `--heat-5` an Stufe 0: Check der Farben rot, `Expected: "rgb(91, 138, 254)", Received: "rgb(5, 25, 113)"`. `data-hr` und `data-pace` vertauscht: rot, `Expected: "rgb(5, 25, 113)", Received: "rgb(9, 36, 175)"`
+
+Sichtprüfung, acht Bilder in `docs/decisions/2026-12-18-ergebnisseite/`
+- `puls-1280-hell`, `pace-1280-hell`: keine
+- `puls-1280-dunkel`, `pace-1280-dunkel`: Stufe 0 und 1 liegen dunkel enger beieinander als hell. Auf der Karte ist der Wechsel zu sehen (Westufer der Alster, km 18 zu 19 bei Pace), eine einzelne Stufe ohne Nachbarn liest man aber eher aus der Tabelle ab
+- `puls-390-hell`, `puls-390-dunkel`, `pace-390-hell`, `pace-390-dunkel`: Die beiden Brücken in km 11 berühren sich. Der Rückweg (km 20) und km 12 sind durch die eigene Unterlage getrennt
+- Behoben nach dem ersten Durchgang: Name am rechten Rand abgeschnitten, Name auf der Marke von km 10, Name auf der Linie an den Landungsbrücken, feine Linien an den Stößen, km 20 und km 11 zu einem Fleck verschmolzen. Bei 320 px war "Landungsbrücken" unten abgeschnitten
+- Fokusrahmen an beiden Tasten gesehen, Tab und Leertaste laufen im Test. Dazu angesehen: offene Tabelle, 1010, 760 und 320 px, km ohne Messung (von Hand gesetzt, in den Daten gibt es keinen), Kontrastmodus
+
+Abweichungen vom Paket
+- Farben neu gerechnet, siehe oben. Die Schritte sind dunkel nicht ganz gleich (0,057 bis 0,071), weil 3:1 gegen `--land` nach unten begrenzt
+- Stand vom 22.12. statt der Angaben im Paket: Zahlen in `.mono` und nicht in Geist Mono, gewählte Taste in `--thumb`, Tasten 44 px hoch in einer Gruppe von 48 px. Die Tabelle der Zwischenzeiten ist keine Kachel mehr. Die neue Karte hat dieselbe Breite wie die Tabelle, Radius 24 und Innenabstand wie die anderen Kacheln der Seite. Die Breite von 760 px gibt es nicht mehr, der Abschnitt hat Überschrift links und Inhalt rechts
+- Zur Unterlage unter der ganzen Route kommt eine pro Abschnitt, und jeder Abschnitt läuft 20 m unter den nächsten
+- "Schöne Aussicht" fehlt, auf kleinen Karten steht "Start" statt "Start Reeperbahn". Die Handyregel für Namen gilt ab einer Kartenbreite unter 600 px statt unter 640 px Fensterbreite
+- Der Check für Barcelona sucht `path.seg` und `#ergebnis .seg`. `.seg` allein trifft auch die Tastengruppen unter der 3D-Ansicht
+
+Offen
+- Ein km ohne Messung ist gestrichelt in `--route-todo`, wie im Paket. Der Ton liegt gegen `--land` unter 3:1 und ist dunkel kaum zu sehen. In Hamburg kommt der Fall nicht vor
+- Die Tabelle darüber zeigt weiter überall 5:05 aus der Schätzung, die Karte darunter gemessene Werte. Das steht im Paket unter "Nicht Teil des Pakets", fällt jetzt aber auf
 
 ## Tore
 
