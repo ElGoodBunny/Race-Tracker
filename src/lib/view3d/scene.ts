@@ -197,7 +197,7 @@ export function createCity(data: SceneData, details?: Details): City {
 /* ---------- course ribbon ---------- */
 
 /** Width on the ground in the follow mode, and the least width on screen from far away. */
-const RIBBON_M = 10;
+export const RIBBON_M = 10;
 const RIBBON_MIN_PX = 5;
 /** Length of one arrow of the texture and how fast it flows along the course. */
 const PATTERN_M = 24;

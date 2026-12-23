@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SIGHT_OSM, detailsFor, osmToDetails } from "../src/lib/details";
 import { unpackScene, type OverpassElement } from "../src/lib/osm";
 import { FOLLOW_DIST_M, createRig, type Pose } from "../src/lib/view3d/camera";
+import { fitRoads } from "../src/lib/view3d/geometry";
 import { GLANCE_TILT, glances } from "../src/lib/view3d/glance";
 import { createLandmarks } from "../src/lib/view3d/landmarks";
 import { SIGHTS } from "../src/lib/view3d/sights";
@@ -106,5 +107,36 @@ describe("glances", () => {
     expect(settle(false).tilt).toBeCloseTo(GLANCE_TILT, 6);
     expect(settle(false).heading).toBeCloseTo(Math.PI / 4, 3);
     expect(settle(true).lift).toBeUndefined();
+  });
+});
+
+describe("fitRoads: trees and streets fit together", () => {
+  const street = { w: 12, line: [0, 0, 100, 0] };
+  const course = [0, 50, 100, 50];
+  const fit = (trees: number[]) => fitRoads(trees, [street], course, 10);
+
+  it("draws a street as narrow as the trees at its kerb say", () => {
+    const { streets, trees } = fit([20, 4.5, 60, -5]);
+    expect(trees).toEqual([20, 4.5, 60, -5]);
+    expect(streets[0].w).toBe(8);
+  });
+
+  it("leaves out a tree in the middle of a street or on the course, and keeps the width", () => {
+    const { streets, trees } = fit([20, 1, 40, 53, 60, 20]);
+    expect(trees).toEqual([60, 20]);
+    expect(streets[0]).toBe(street);
+  });
+
+  it("keeps a tree beside the street and beside the course", () => {
+    expect(fit([20, 7, 40, 56]).trees).toEqual([20, 7, 40, 56]);
+  });
+
+  it("leaves no tree on a carriageway or on the course band in Barcelona", () => {
+    const trees: number[] = json("public/data/barcelona-2027/trees.json");
+    const line = track.xy.flat();
+    const { streets, trees: kept } = fitRoads(trees, details.streets, line, 10);
+    expect(kept.length / 2).toBeGreaterThan(0.9 * (trees.length / 2));
+    expect(fitRoads(kept, streets, line, 10).trees).toHaveLength(kept.length);
+    expect(Math.min(...streets.map((s) => s.w))).toBeGreaterThanOrEqual(2);
   });
 });

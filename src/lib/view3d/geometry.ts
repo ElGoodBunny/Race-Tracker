@@ -226,6 +226,74 @@ export function rangeSphere(m: Mesh, start: number, count: number): [number, num
 
 /* ---------- trees (step 6) ---------- */
 
+/** A trunk is kept this far (m) from the edge of a carriageway and of the course band. */
+const KERB_M = 0.5;
+/** A tree up to this far (m) inside a carriageway stands at its kerb: the street is drawn narrower. Deeper in, the tree is left out. */
+const KERB_TREE_M = 2.5;
+const MIN_STREET_M = 3;
+const ROAD_CELL_M = 40;
+
+export interface Road {
+  w: number;
+  line: readonly number[];
+}
+
+/**
+ * Streets and trees that fit together (docs/decisions/2026-12-23-wahrzeichen-barcelona.md). Trees are surveyed points, the
+ * width of most streets is only a guess from their class. So a street with trees just inside its edge gets as narrow as
+ * its trees say. A tree deep inside a carriageway, or on the band of the course (courseM wide), is left out: where
+ * it really stands next to a lane is not known.
+ */
+export function fitRoads<T extends Road>(trees: readonly number[], streets: readonly T[], course: readonly number[], courseM: number): { streets: T[]; trees: number[] } {
+  const cells = new Map<string, number[]>();
+  // Per segment: ax, ay, bx, by, index of its street (-1: the course).
+  const segs: number[] = [];
+  const add = (line: readonly number[], half: number, street: number) => {
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const id = segs.length;
+      segs.push(line[i], line[i + 1], line[i + 2], line[i + 3], street);
+      const [x0, x1] = [Math.min(line[i], line[i + 2]) - half, Math.max(line[i], line[i + 2]) + half].map((v) => Math.floor(v / ROAD_CELL_M));
+      const [y0, y1] = [Math.min(line[i + 1], line[i + 3]) - half, Math.max(line[i + 1], line[i + 3]) + half].map((v) => Math.floor(v / ROAD_CELL_M));
+      for (let ix = x0; ix <= x1; ix++) {
+        for (let iy = y0; iy <= y1; iy++) {
+          const key = `${ix},${iy}`;
+          const c = cells.get(key);
+          if (c) c.push(id);
+          else cells.set(key, [id]);
+        }
+      }
+    }
+  };
+  streets.forEach((s, i) => add(s.line, s.w / 2 + KERB_M, i));
+  add(course, courseM / 2 + KERB_M, -1);
+
+  const widths = streets.map((s) => s.w);
+  const kept: number[] = [];
+  for (let i = 0; i + 1 < trees.length; i += 2) {
+    const [x, y] = [trees[i], trees[i + 1]];
+    let out = false;
+    const kerbs: [number, number][] = [];
+    for (const id of cells.get(`${Math.floor(x / ROAD_CELL_M)},${Math.floor(y / ROAD_CELL_M)}`) ?? []) {
+      const [ax, ay, bx, by, street] = [segs[id], segs[id + 1], segs[id + 2], segs[id + 3], segs[id + 4]];
+      const [dx, dy] = [bx - ax, by - ay];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      const half = (street < 0 ? courseM : streets[street].w) / 2 + KERB_M;
+      if (d >= half) continue;
+      const fits = 2 * (d - KERB_M);
+      if (street < 0 || half - d > KERB_TREE_M || fits < MIN_STREET_M) {
+        out = true;
+        break;
+      }
+      kerbs.push([street, fits]);
+    }
+    if (out) continue;
+    for (const [street, fits] of kerbs) widths[street] = Math.min(widths[street], fits);
+    kept.push(x, y);
+  }
+  return { streets: streets.map((s, i) => (widths[i] < s.w ? { ...s, w: widths[i] } : s)), trees: kept };
+}
+
 /** Trees are drawn around the camera target up to this distance (m), at most TREE_MAX of them, the nearest first. */
 export const TREE_RADIUS_M = 400;
 export const TREE_MAX = 1600;
