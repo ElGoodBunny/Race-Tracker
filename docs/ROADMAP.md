@@ -31,7 +31,7 @@ In dieser Reihenfolge:
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt
 - [x] Die Figur blieb in 3D bei km 34 stehen, Bäume standen auf der Straße (PR 12 und Nacharbeit vom 23.12.)
-- [ ] Im Demo-Lauf steht der Boden an der Sagrada Família bei 10× rund 7 s fast still, weil die Kamera flach kippt. Dima entscheidet, ob das so bleibt
+- [ ] Im Demo-Lauf steht der Boden an der Sagrada Família bei 10× rund 7 s fast still. Dima hat am 23.12. die höhere Kamera gewählt, seitdem verdecken ihn die Häuser nie mehr ganz (PR 19, `docs/decisions/2026-12-23-wahrzeichen-detail.md`). Langsam bleibt der Boden, weil die Kamera weit weg steht, damit die ganze Kirche ins Bild passt. Dima schaut auf dem iPhone, ob das stört
 
 ## Phase 0: Fundament (erledigt 12.11.)
 - [x] Astro 7 + TypeScript strict + three.js + Supabase-Client

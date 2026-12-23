@@ -131,3 +131,8 @@ Helligkeit im Verhältnis zum geschlossenen Band der Türme, Foto und Modell: Ke
 ## Tore
 
 ## Review
+Zweites Gegenlesen auf dem zusammengeführten Stand (Opus 5.6 und Fable 5.2, 23.12.): zusammenführen, am Modell nichts mehr ändern. Der Disponent hat nachgezogen:
+- Aus der Nähe rauschte der Stein, weil das Muster vom Nullpunkt der Szene aus zählte. Jetzt zählt es von der Mitte des Gebäudes
+- Der fleckige Stein (`patches`) rechnete noch mit einem Sinus und füllte einen Vektor in einer Schleife, beides rechnen ältere Handys falsch
+- Marienturm und Apsis stehen in der Übersicht jetzt am Platz des Detailmodells, vorher 7,5 m weiter hinten und schmaler
+- `docs/DESIGN.md` nennt nur noch die Farben, die an der Kirche vorkommen

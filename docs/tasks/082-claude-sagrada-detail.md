@@ -92,3 +92,7 @@ Die Wahrzeichen in `sights.ts` (Paket 083 läuft parallel und ändert in `landma
 
 ## Review
 Gegenleser (Opus, 23.12.): Änderungswünsche, vom Disponenten umgesetzt. Dunst sprang beim Anfassen der Karte im Moment (`view.ts`, letzte Tiefe bleibt). Türme wurden in der Ferne heller (`drawCarve`, Rippenschatten blendet in den Mittelwert). Kein Test merkte ein nie gezeichnetes Detailmodell (`stats().closeUp`, geprüft in `e2e/follow-budget.e2e.ts`). Sechs Mutationen wurden rot. Geometrie ohne NaN und ohne entartete Dreiecke.
+
+Gegenprüfung mit Fotos (Opus 5.6 und Fable 5.2, 23.12.): Aufbau und Quellen stimmen, das Aussehen nicht. Die Glockentürme standen gleichmäßig verteilt statt in zwei Paaren und hatten bunte Spitzen mit Ringen statt grauer Kegel mit kleinen gefüllten Scheiben. Nachgebaut in Paket 086, die Fehler an Kamera und Dunst in Paket 084. Der Versatz des Marienturms beim Wechsel des Modells ist weg.
+
+Zweites Gegenlesen (23.12.), nachgezogen vom Disponenten: Beim ersten Erscheinen der Kirche stand das Bild kurz still, weil Shader und Punkte des Detailmodells erst dann an die Grafikkarte gingen. Jetzt beim Start des Folgemodus, geprüft in `e2e/follow-budget.e2e.ts`.

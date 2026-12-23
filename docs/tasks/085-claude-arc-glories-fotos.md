@@ -139,3 +139,4 @@ Die Silhouette stimmt auf 2 % und bleibt. Nur die Farbe, das Muster und die Kupp
 ## Tore
 
 ## Review
+Zweites Gegenlesen auf dem zusammengeführten Stand (Opus 5.6 und Fable 5.2, 23.12.): zusammenführen, an Bogen und Turm nichts mehr ändern. Nachgezogen: `join` steht nur noch in `landmarks.ts`. Am Handy ist der Bogen nur von km 42,08 bis 42,12 ganz zu sehen.

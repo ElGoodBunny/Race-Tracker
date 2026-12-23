@@ -127,3 +127,8 @@ Dazu: Beim Verlassen des Moments sprang die Tiefe in einem Bild um 142 %, jetzt 
 ## Tore
 
 ## Review
+Zweites Gegenlesen auf dem zusammengeführten Stand (Opus 5.6 und Fable 5.2, 23.12.): zusammenführen. Der Disponent hat nachgezogen:
+- Die Kamera an der Sagrada Família steht jetzt auf 16° statt 2°, Dima hat sich am 23.12. dafür entschieden. Damit ist auch der Sprung beim Anfassen im Moment weg, er war älter als dieses Paket
+- Der Schwenk verlangt den Abstand der Kamera ausdrücklich (`reach`), sonst hätte er ohne Hinweis mit dem vom Desktop gerechnet. Test für die Tiefe bei einem Achtel des Gewichts
+
+Richtigstellung zu "Arc de Triomf" oben (Schwenk bis 14 %): Gemeint ist der Schwenk bei km 25,06 bis 25,30, und der gilt dem Castell dels Tres Dragons. Der Arc de Triomf steht bei km 42,12 und bekommt keinen Schwenk.

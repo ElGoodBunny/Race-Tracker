@@ -49,7 +49,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das geht nur auf deinem Gerät. In der Cloud gibt es weder iPhone noch Grafikkarte
 - Optionen mit Empfehlung: Zwei Fragen dazu. Soll ein Finger auf der Karte die Seite scrollen statt die Karte zu bewegen? Bleibt die flache Kamera an der Sagrada? Empfehlung: erst ansehen
 - Hängt an Paket: Roadmap, Phase 2, Schritt 15
-- Antwort:
+- Antwort: Zur Kamera an der Sagrada "Höher, Läufer bleibt sichtbar" (Dima, 23.12.2026, auf der Karte im Chat), eingebaut mit PR 19. Das Übrige ist noch offen
 
 ### 23.12.2026 Grüner Basislauf für neue Rennen
 - Was: Den Befehl aus `docs/tasks/078-claude-neues-rennen.md`, Abschnitt "Ergebnis", am Mac laufen lassen
