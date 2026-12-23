@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3, type MeshLambertMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import { SIGHT_OSM, detailsFor, osmToDetails } from "../src/lib/details";
 import { unpackScene, type OverpassElement } from "../src/lib/osm";
@@ -68,7 +68,7 @@ describe("sights of Barcelona", () => {
   });
 });
 
-describe("Torre Glòries and Arc de Triomf in detail (package 083)", () => {
+describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)", () => {
   const make = (key: string) => {
     const { ring, holes } = details.sights.find((s) => s.key === key)!;
     const m = SIGHTS[key](ring, holes);
@@ -80,27 +80,28 @@ describe("Torre Glòries and Arc de Triomf in detail (package 083)", () => {
     return (Math.min(...vs) + Math.max(...vs)) / 2;
   });
 
-  it("the tower has a wall, a glass dome with its frame and a ring of water, within 9,000 triangles", () => {
+  it("the tower is one skin of wall and dome, without the water at its foot, within 3,500 triangles", () => {
     const { geometry, ranges, triangles } = make("torre-glories");
-    expect(new Set(ranges.map((r) => r.part))).toEqual(new Set(["wall", "dome", "cap", "water"]));
-    expect(triangles).toBeLessThanOrEqual(9000);
+    expect(new Set(ranges.map((r) => r.part))).toEqual(new Set(["skin"]));
+    expect(triangles).toBeLessThanOrEqual(3500);
     geometry.computeBoundingBox();
     expect(geometry.boundingBox!.max.y).toBeCloseTo(144.4, 1);
   });
 
   it("the tower is as wide as documented: 39.4 × 35.4 m up to 76 m, about 32 × 28 m where the dome starts at 115 m", () => {
-    const { geometry, ranges } = make("torre-glories");
+    const { geometry } = make("torre-glories");
     geometry.computeBoundingBox();
     const { x: cx, z: cz } = geometry.boundingBox!.getCenter(new Vector3());
-    const pos = geometry.getAttribute("position");
+    const mesh = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
     const reach = (y: number) => {
-      const ds: number[] = [];
-      for (const r of ranges.filter((r) => r.part === "wall")) for (let i = r.start; i < r.start + r.count; i++) {
-        if (Math.abs(pos.getY(i) - y) < 0.01) ds.push(Math.hypot(pos.getX(i) - cx, pos.getZ(i) - cz));
-      }
-      return [2 * Math.max(...ds), 2 * Math.min(...ds)];
+      const ds = Array.from({ length: 180 }, (_, i) => {
+        const out = new Vector3(Math.cos((i * Math.PI) / 180), 0, Math.sin((i * Math.PI) / 180));
+        const hits = new Raycaster(new Vector3(cx, y, cz).addScaledVector(out, -50), out, 0, 100).intersectObject(mesh);
+        return hits.at(-1)!.distance - hits[0].distance;
+      });
+      return [Math.max(...ds), Math.min(...ds)];
     };
-    for (const y of [0, 76]) {
+    for (const y of [1, 75]) {
       expect(Math.abs(reach(y)[0] - 39.4), String(y)).toBeLessThan(1);
       expect(Math.abs(reach(y)[1] - 35.4), String(y)).toBeLessThan(1);
     }
@@ -109,10 +110,10 @@ describe("Torre Glòries and Arc de Triomf in detail (package 083)", () => {
   });
 
   it("the tower is smooth: neighbouring faces share their normals", () => {
-    const { geometry, ranges } = make("torre-glories");
+    const { geometry } = make("torre-glories");
     const [pos, normal] = [geometry.getAttribute("position"), geometry.getAttribute("normal")];
     const seen = new Map<string, Vector3>();
-    for (const r of ranges.filter((r) => r.part === "wall" || r.part === "dome")) for (let i = r.start; i < r.start + r.count; i++) {
+    for (let i = 0; i < pos.count; i++) {
       const at = new Vector3().fromBufferAttribute(pos, i);
       if (at.y > 144) continue;
       const key = at.toArray().map((v) => v.toFixed(2)).join();
@@ -123,46 +124,112 @@ describe("Torre Glòries and Arc de Triomf in detail (package 083)", () => {
     expect(seen.size).toBeGreaterThan(500);
   });
 
-  it("the arch has the parts of the real one, within 7,000 triangles", () => {
-    const { count, triangles } = make("arc-de-triomf");
-    // 24 provinces on each face around the shield of Barcelona on the keystone.
-    expect(count("shield")).toBe(48);
-    expect(count("keystone")).toBe(2);
-    expect(count("frieze")).toBe(4);
-    expect(count("column")).toBe(8);
-    expect(count("fame")).toBe(12);
-    expect(count("cupola")).toBe(8);
-    expect(count("crown")).toBe(8);
-    expect(count("crest")).toBe(2);
-    expect(count("lion")).toBe(4);
-    expect(count("bat")).toBe(4);
-    expect(triangles).toBeLessThanOrEqual(7000);
+  it("the pattern of the tower goes round the middle of its outline", () => {
+    const { ranges, ring } = make("torre-glories");
+    const [cx, cy] = middle(ring);
+    for (const r of ranges) {
+      expect(Math.abs(r.grain![0] - cx)).toBeLessThan(0.5);
+      expect(Math.abs(r.grain![1] + cy)).toBeLessThan(0.5);
+    }
   });
 
-  it("the way through the arch is free, 12 m wide and up to 20 m high, and the course runs through it", () => {
+  /** Lowest and highest point and reach along the promenade front (u) of all runs of a part. */
+  const span = (m: ReturnType<typeof make>, part: string) => {
+    const [cx, cy] = middle(m.ring);
+    const pos = m.geometry.getAttribute("position");
+    const [us, hs]: number[][] = [[], []];
+    for (const r of m.ranges.filter((r) => r.part === part)) for (let i = r.start; i < r.start + r.count; i++) {
+      us.push((pos.getX(i) - cx + (-pos.getZ(i) - cy)) * Math.SQRT1_2);
+      hs.push(pos.getY(i));
+    }
+    return { from: Math.min(...hs), to: Math.max(...hs), wide: Math.max(...us) - Math.min(...us) };
+  };
+
+  it("the arch has the parts of the real one at the heights measured on photos, within 6,900 triangles", () => {
+    const m = make("arc-de-triomf");
+    const parts: Record<string, number> = { cupola: 8, crown: 8, fame: 12, frieze: 4, wreath: 2, crest: 2, lion: 4, bat: 4, square: 12 };
+    for (const [part, n] of Object.entries(parts)) expect(m.count(part), part).toBe(n);
+    const heights: Record<string, [number, number]> = {
+      stone: [0, 0.45], splay: [0.45, 2.2], plinth: [2.2, 4.1], stripes: [4.4, 8.3], band: [8.85, 10.5], wreath: [10.35, 19],
+      corbels: [19.5, 20.1], frieze: [20.4, 22.9], fame: [20.85, 24], cornice: [24.1, 25.5], gallery: [24.1, 26], crest: [24.3, 27.5], cupola: [26, 28.1], crown: [28.4, 29.8],
+    };
+    for (const [part, [from, to]] of Object.entries(heights)) {
+      expect(Math.abs(span(m, part).from - from), `${part} from`).toBeLessThan(0.3);
+      expect(Math.abs(span(m, part).to - to), `${part} to`).toBeLessThan(0.3);
+    }
+    expect(Math.abs(span(m, "gallery").wide - 29.8)).toBeLessThan(0.4);
+    m.geometry.computeBoundingBox();
+    expect(m.geometry.boundingBox!.max.y).toBeCloseTo(29.8, 1);
+    expect(m.triangles).toBeLessThanOrEqual(6900);
+  });
+
+  it("the arch is brick and stone, nothing green, golden or white", () => {
+    expect(new Set(make("arc-de-triomf").ranges.map((r) => r.key))).toEqual(new Set(["landmark-arc", "landmark-red", "landmark", "landmark-new"]));
+  });
+
+  it("the way through the arch is free, 10.6 m wide and up to 16.5 m high, and the course runs through it", () => {
     const { geometry, ring } = make("arc-de-triomf");
     const mesh = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
     const [cx, cy] = middle(ring);
     // Along the promenade, north west to south east, and across it.
     const [along, across] = [new Vector3(1, 0, 1).normalize(), new Vector3(1, 0, -1).normalize()];
     const hits = (u: number, h: number) => new Raycaster(new Vector3(cx, h, -cy).addScaledVector(across, u).addScaledVector(along, -40), along, 0, 80).intersectObject(mesh).length;
-    for (const u of [-6, -4, -2, 0, 2, 4, 6]) for (const h of [0.2, 1, 3, 6, 10, 13]) expect(hits(u, h), `${u}, ${h}`).toBe(0);
-    for (const h of [15, 17, 19]) for (const u of [-1.5, 0, 1.5]) expect(hits(u, h), `${u}, ${h}`).toBe(0);
-    expect(hits(0, 21)).toBeGreaterThan(0);
-    expect(hits(8, 5)).toBeGreaterThan(0);
+    for (const u of [-4.7, -4, -2, 0, 2, 4, 4.7]) for (const h of [0.2, 1, 3, 6, 10, 13]) expect(hits(u, h), `${u}, ${h}`).toBe(0);
+    for (const u of [-5.1, 5.1]) for (const h of [3, 6]) expect(hits(u, h), `${u}, ${h}`).toBe(0);
+    expect(hits(0, 16.2)).toBe(0);
+    expect(hits(0, 17)).toBeGreaterThan(0);
+    for (const u of [-5.8, 5.8]) expect(hits(u, 6), String(u)).toBeGreaterThan(0);
     const near = Array.from({ length: 60 }, (_, i) => track.at(42.09 + i * 0.001)).filter((p) => Math.hypot(p.x - cx, p.y - cy) < 7);
     expect(near.length).toBeGreaterThan(5);
     for (const p of near) expect(Math.abs((p.x - cx) * across.x - (p.y - cy) * across.z)).toBeLessThan(1);
   });
 
-  it("each is one mesh, and only the tower brings a surface of its own", () => {
+  it("the arch is closed: from above and from all sides one sees outsides only, never through a tower to the ground", () => {
+    const { geometry, ring } = make("arc-de-triomf");
+    const mesh = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
+    const [cx, cy] = middle(ring);
+    const target = new Vector3(cx, 0, -cy);
+    let seen = 0;
+    for (const [turn, tilt] of [[0, 90], [45, 60], [45, 35], [135, 50], [225, 60], [225, 35], [315, 50], [15, 40], [100, 45], [190, 40], [280, 45]]) {
+      const [t, e] = [turn * DEG, tilt * DEG];
+      const back = new Vector3(Math.sin(t) * Math.cos(e), Math.sin(e), Math.cos(t) * Math.cos(e));
+      const right = new Vector3(Math.cos(t), 0, -Math.sin(t));
+      const up = new Vector3().crossVectors(back, right);
+      for (let i = -24; i <= 24; i++) for (let j = -8; j <= 40; j++) {
+        const from = target.clone().addScaledVector(right, 0.73 * i + 0.11).addScaledVector(up, 0.73 * j + 0.07).addScaledVector(back, 80);
+        const hit = new Raycaster(from, back.clone().negate(), 0, 200).intersectObject(mesh)[0];
+        if (!hit) continue;
+        seen++;
+        expect(hit.face!.normal.dot(back), `${turn}°, ${tilt}°, ${hit.point.toArray().map((v) => v.toFixed(1))}`).toBeGreaterThan(-1e-3);
+      }
+    }
+    expect(seen).toBeGreaterThan(5000);
+  });
+
+  it("each is one mesh, and only these two bring a surface of their own", () => {
     const layer = createLandmarks(details.sights, SIGHTS);
     const own = details.sights.map((s, i) => {
       const grain = (layer.object!.children[i] as Mesh).geometry.getAttribute("grain");
       return { key: s.key, own: Array.from({ length: grain.count }, (_, k) => grain.getW(k)).some((w) => w > 1) };
     });
     expect(layer.object!.children).toHaveLength(details.sights.length);
-    expect(own.filter((o) => o.own).map((o) => o.key)).toEqual(["torre-glories"]);
+    expect(own.filter((o) => o.own).map((o) => o.key).sort()).toEqual(["arc-de-triomf", "torre-glories"]);
+  });
+
+  it("the surfaces reach the shader of three.js, and the tower gets its colours from the tokens", () => {
+    const layer = createLandmarks(details.sights, SIGHTS);
+    const material = (layer.object!.children[0] as Mesh).material as MeshLambertMaterial;
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+    // Each stands behind a chunk of three.js that has to be there under this name.
+    for (const s of ["attribute vec4 grain;", "vGrain = grain;", "vSpot = position;"]) expect(shader.vertexShader, s).toContain(s);
+    for (const s of ["varying vec4 vGrain;", "vec3 tower(", "vec3 masonry(", "diffuseColor.rgb = tower(", "diffuseColor.rgb = masonry("]) expect(shader.fragmentShader, s).toContain(s);
+    // Handsets lose the digits of a large sine: chance comes without one.
+    expect(shader.fragmentShader).not.toMatch(/fract\(\s*sin/);
+    const tokens = Object.fromEntries(VIEW_TOKENS.map((t, i) => [t, `#${(0x102030 + i * 0x010305).toString(16)}`]));
+    layer.setColors(tokens, false);
+    const want = ["landmark-sheet-red", "landmark-sheet-blue", "landmark-glass"].map((t) => new Color(tokens[t]).getHex());
+    expect((shader.uniforms.sheets.value as Color[]).map((c) => c.getHex())).toEqual(want);
   });
 });
 
