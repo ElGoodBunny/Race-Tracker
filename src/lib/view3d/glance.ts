@@ -12,7 +12,7 @@ import type { Track } from "./world";
 export const GLANCE_TILT = (16 * Math.PI) / 180;
 const LIFT_SHARE = 0.25;
 const GLANCE_LIFT_M = 35;
-/** A tower would stand with its top outside the frame: from TALL_M up the camera gets flatter and looks higher, fully at TOWER_M. */
+/** Of a tower only the foot would be in the frame: from TALL_M up the camera gets flatter and looks higher, fully at TOWER_M. */
 const [TALL_M, TOWER_M] = [50, 140];
 const TOWER_TILT = (12 * Math.PI) / 180;
 const TOWER_LIFT_M = 44;

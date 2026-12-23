@@ -29,9 +29,10 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
     L.view.setMode("follow");
   });
   // 13.86 and 14.08 are the fullest spots around the Sagrada Família with its detailed model (package 082).
-  // The last five are zoomed out (1.6 is one tap on the button, further taps end at 400 m): the most city in view.
+  // 25.29 all the way out has the Arc de Triomf in view (package 083), the far trees make room for it.
+  // The last six are zoomed out (1.6 is one tap on the button, further taps end at 400 m): the most city in view.
   // With details.json also the narrow old town (24.3) and the open sea (27.6), where the camera is flat and sees far.
-  for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [13.86, 1], [24.3, 1], [27.6, 1], [21.0, 1.6], [23.7, 1.6], [33.0, 1.6], [13.83, 1.6], [14.08, 1.6]]) {
+  for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [13.86, 1], [24.3, 1], [27.6, 1], [21.0, 1.6], [23.7, 1.6], [33.0, 1.6], [13.83, 1.6], [14.08, 1.6], [25.29, 4]]) {
     await seekKm(page, km);
     await page.evaluate((z) => (window as any).__live.view.zoom(z), zoom);
     // The camera glides after the jump, in the landmark moment out to about 380 m.
@@ -42,6 +43,8 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
       return v.stats();
     });
     console.log(`km ${km}, Abstand mal ${zoom}: ${s.triangles} Dreiecke, ${s.calls} Aufrufe`);
+    // Close to the Sagrada Família its detailed model stands (package 082), in the overview below the plain one.
+    if (km === 13.86) expect.soft(s.closeUp, "Detailmodell im Folgemodus").toBe(true);
     expect.soft(s.triangles, `km ${km}: ${s.triangles} Dreiecke, Grenze ${MAX_TRIANGLES}`).toBeLessThanOrEqual(MAX_TRIANGLES);
   }
   // The overview draws the houses without their parts and without streets: at most 400,000 triangles and 200 calls.
@@ -55,4 +58,5 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
   console.log(`Übersicht: ${o.triangles} Dreiecke, ${o.calls} Aufrufe`);
   expect(o.triangles).toBeLessThanOrEqual(400_000);
   expect(o.calls).toBeLessThanOrEqual(200);
+  expect(o.closeUp, "einfaches Modell in der Übersicht").toBe(false);
 });

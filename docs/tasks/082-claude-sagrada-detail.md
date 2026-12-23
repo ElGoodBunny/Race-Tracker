@@ -91,3 +91,4 @@ Die Wahrzeichen in `sights.ts` (Paket 083 läuft parallel und ändert in `landma
 ## Tore
 
 ## Review
+Gegenleser (Opus, 23.12.): Änderungswünsche, vom Disponenten umgesetzt. Dunst sprang beim Anfassen der Karte im Moment (`view.ts`, letzte Tiefe bleibt). Türme wurden in der Ferne heller (`drawCarve`, Rippenschatten blendet in den Mittelwert). Kein Test merkte ein nie gezeichnetes Detailmodell (`stats().closeUp`, geprüft in `e2e/follow-budget.e2e.ts`). Sechs Mutationen wurden rot. Geometrie ohne NaN und ohne entartete Dreiecke.

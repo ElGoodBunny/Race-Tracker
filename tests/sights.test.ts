@@ -185,7 +185,7 @@ describe("glances", () => {
     }
   });
 
-  it("look flatter and higher at a tower than at a house, so its top is in the frame", () => {
+  it("look flatter and higher at a tower than at a house, so more of it is in the frame", () => {
     const [low, tower] = [look(1.4)!, look(32.9)!];
     expect(low.tilt).toBeCloseTo(GLANCE_TILT, 6);
     expect(tower.tilt!).toBeLessThan(GLANCE_TILT * 0.75);

@@ -82,6 +82,8 @@ export interface ViewStats {
   frameMs: number;
   geometries: number;
   textures: number;
+  /** Whether the landmarks stand in their detailed models (package 082). */
+  closeUp: boolean;
 }
 
 export interface View {
@@ -162,6 +164,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   let lastNow = 0;
   let frameMs = 0;
   let pose: Pose = rig.step(0, { x: 0, y: 0, heading: 0 });
+  let closeUp = false;
+  /** Depth of the last frame of a landmark moment. */
+  let heldDepth = MOMENT_DEPTH_M;
   /** Zoom of the free camera, on the logarithm of the distance. */
   let dolly: { from: number; to: number; elapsed: number } | null = null;
   function setCameraDist(d: number) {
@@ -340,11 +345,13 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
     // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
     // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
-    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? (look ? momentDepth(Math.hypot(camera.position.x - look.x, camera.position.z + look.y), pose.dist) : MOMENT_DEPTH_M) : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? (look ? (heldDepth = momentDepth(Math.hypot(camera.position.x - look.x, camera.position.z + look.y), pose.dist)) : rig.free ? heldDepth : MOMENT_DEPTH_M) : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    // A hand on the map in the moment keeps the depth it had, or the fog would jump back by 300 m in one frame.
     const seen = Math.min(pose.dist, depth);
     city.setDistance(camera, scene, seen);
-    if (sights) sights.object!.visible = seen <= FINE_UNTIL_M;
-    landmarks.setNear(seen <= FINE_UNTIL_M);
+    closeUp = seen <= FINE_UNTIL_M;
+    if (sights) sights.object!.visible = closeUp;
+    landmarks.setNear(closeUp);
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -487,6 +494,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       frameMs,
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
+      closeUp,
     }),
     dispose() {
       renderer.setAnimationLoop(null);

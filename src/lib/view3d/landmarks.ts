@@ -1071,7 +1071,7 @@ function drawCarve(m: MeshLambertMaterial): (tokens: Tokens) => void {
           mean = 0.33;
         }
         // The wall between two ribs lies in their shade, also on the side away from the sun.
-        if (vCarve.z < 2.5) diffuseColor.rgb *= 1.0 - 0.2 * (1.0 - 2.0 * off.x) * (1.0 - smoothstep(0.3, 0.75, px.x));
+        if (vCarve.z < 2.5) diffuseColor.rgb *= 1.0 - 0.2 * mix(0.5, 1.0 - 2.0 * off.x, 1.0 - smoothstep(0.3, 0.75, px.x));
         diffuseColor.rgb *= 1.0 - ${OPENING_SHADE.toFixed(2)} * mix(mean, hole, near);
       }
       #include <lights_lambert_fragment>`,

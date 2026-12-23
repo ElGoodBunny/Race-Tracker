@@ -86,3 +86,4 @@ Stand 23.12.2026, gebaut in der Cloud-Umgebung (ohne Grafikkarte), Basis `origin
 ## Tore
 
 ## Review
+Gegenleser (Opus, 23.12.): kein Fehler an Geometrie und Shader. Änderungswünsche zum Stand nach dem Zusammenführen, vom Disponenten umgesetzt: km 25,29 ganz herausgezoomt im e2e, Bilder neu und in `docs/decisions/2026-12-23-wahrzeichen-detail.md` verlinkt, Gestaltung dort begründet. Die Änderung an `glance.ts` und `trees.ts` stand in keinem Paket und ist dort als Entscheidung des Disponenten beschrieben. Offen: Am Handy liegt die Turmspitze beim Schwenk weiter hinter den HUD-Karten.
