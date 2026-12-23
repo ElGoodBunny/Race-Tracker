@@ -937,9 +937,9 @@ uniform vec3 sheets[${SHEETS.length}];
 float redness(float turn, float y) {
   // Place round the tower, half width in turns, height.
   vec3 flames[4] = vec3[4](vec3(0.955, 0.08, 64.0), vec3(0.46, 0.07, 66.0), vec3(0.7, 0.055, 50.0), vec3(0.2, 0.12, 40.0));
-  float r = 0.17 * (1.0 - smoothstep(20.0, 42.0, y));
+  float r = 0.17 * (1.0 - smoothstep(28.0, 46.0, y));
   for (int i = 0; i < 4; i++) {
-    float wide = max(flames[i].y * pow(max(1.0 - y / flames[i].z, 0.0), 1.4), 1e-4);
+    float wide = max(flames[i].y * pow(max(1.0 - y / flames[i].z, 0.0), 1.25), 1e-4);
     float off = abs(fract(turn - flames[i].x - 0.016 * sin(y * 0.13 + 2.0 * float(i)) + 0.5) - 0.5);
     r = max(r, 0.8 * (1.0 - smoothstep(0.1, 2.0, off / wide)) * step(y, flames[i].z));
   }
@@ -981,14 +981,14 @@ vec3 tower(vec3 spot, float facing, float gloss) {
   c = mix(c, sheet(cell + 200.0, (cell + 0.5) * vec2(1.0 / 127.0, 0.925)), 0.5 * seen);
   // The dome is glass on a frame: over ten metres the sheets fade out, and light bars come in.
   float dome = smoothstep(108.0, 118.0, spot.y);
-  c = mix(c, 0.72 * mean, 0.6 * dome);
+  c = mix(c, 0.36 * mean, 0.8 * dome);
   // Two storeys of machines with a row of dark windows.
   float dark = max(bar(spot.y - 31.0, 1.8, py), bar(spot.y - 72.0, 1.8, py)) * mix(0.6, step(0.4, roll(vec2(floor(turn * 98.0), 3.0))), 1.0 - smoothstep(0.35, 0.9, px * 98.0));
   c *= 1.0 - 0.6 * dark;
   // Louvres 30 cm high, a dark ring every 4.4 m with a light edge, in the dome light bars between them.
   c *= 1.0 - 0.14 * bars(spot.y / 0.3, 0.35, py / 0.3);
   c = mix(c, 0.6 * sheets[2], 0.4 * bars(spot.y / 4.4 - 0.1, 0.08, py / 4.4));
-  c = mix(c, 0.6 * sheets[2], dome * max(0.5 * bars(spot.y / 1.47, 0.25, py / 1.47), 0.25 * bars(turn * 52.0, 0.12, px * 52.0)));
+  c = mix(c, 0.4 * sheets[2], dome * max(0.4 * bars(spot.y / 1.47, 0.25, py / 1.47), 0.25 * bars(turn * 52.0, 0.12, px * 52.0)));
   c *= 1.0 - 0.62 * bars(spot.y / 4.4, 0.125, py / 4.4);
   // Seen from the side only the louvres are left, and the sun draws a silver streak on them.
   c = mix(c, 0.45 * sheets[2], 0.5 * pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.0));

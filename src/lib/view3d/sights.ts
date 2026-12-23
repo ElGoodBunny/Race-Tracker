@@ -15,31 +15,28 @@
 //   Torre Mapfre: 154 m (WP), 43 storeys (OSM), mirrored window bands
 //   El Peix: 35 m (OSM), 54 to 56 m long, golden steel, faces the sea (aviewoncities.com, waymarking.com)
 //   Edifici Fòrum: triangle, 180 m sides, 25 m, seems to float (WP, aviewoncities.com)
-//   Torre Glòries (package 083), "MDPI" is Garrido Torres et al., Buildings 2025, 15(9), 1454 (mdpi.com/2075-5309/15/9/1454):
-//     144.4 m (WP). Oval of 39.4 × 35.4 m, leaning in from 76 m, at 115 m an oval of 32 × 28 m with the dome on it (MDPI)
-//     Dome of glass and steel, 26 meridians and 17 fields between two of them (MDPI), the lower rings 1.85 m apart
-//       (mainproject-arquitectos.blogspot.com), a small cap built on its own (MDPI)
-//     Wall on a grid of 92.5 cm (same blog), about 4,400 square windows without order, more to the north (auladehistoria.org)
-//     Metal sheets in 25 colours, earthy and red at the foot, bluish at the top (arquitecturaviva.com), white, grey, yellow (MDPI)
-//     In front 59,619 glass louvres of 120 × 30 cm, some clearer than others (es.wikipedia.org)
-//     Stands in a crater with water at the bottom (arquitecturaviva.com). How wide the water is: an assumption
-//   Arc de Triomf (package 083), "COAC" is arquitecturacatalana.cat/en/works/arc-de-triomf:
-//     29.8 × 27.7 × 12.4 m (WP), opening 20 m high (OSM building part), feet of the piers on the OSM outline
-//     Red brick, plinth with stone of Montjuïc, bands of yellow and red brick and a yellow and green tiled frieze (COAC)
-//     Two pairs of giant half columns on each side of the arch, with brick capitals (COAC)
-//     Stone wreath with the arms of 49 provinces, Barcelona's on the keystone (COAC), 24 others on each face (willysplan.com)
-//     Bats, the emblem of James I, where the arch begins, brick reliefs and earth coloured tiles in the spandrels (COAC)
-//     Four stone friezes over a row of corbels (COAC), the main one 3.47 × 15.86 m (es.wikipedia.org)
-//     Twelve winged Fames on spheres, with iron trumpets, on the capitals beside the friezes (COAC), at the corners (willysplan.com)
-//     Yellow stars in the cornice, the royal arms between two lions in the middle of the long faces (COAC)
-//     Eight brick cupolas in yellow and green tiles with earth coloured crowns of a count (COAC), at the four corners
-//       (modernismobarcelona.com)
-//     Assumptions: heights inside the 29.8 m, three Fames to a corner, stripes on the cupolas, number and pose of the figures
-//       in the friezes, the fields of the shields. Only the outline of the figures is meant, not the real scenes.
+//   Torre Glòries and Arc de Triomf: "photo" is measured in photos of the Google Landmarks Dataset v2 (Wikimedia Commons)
+//   Torre Glòries, "MDPI" is Garrido Torres et al., Buildings 2025, 15(9), 1454 (mdpi.com/2075-5309/15/9/1454):
+//     144.4 m (WP). Oval of 39.4 × 35.4 m, leaning in from 76 m (MDPI), the outline in one curve from there to the top (photo)
+//     Metal sheets of 92.5 cm (mainproject-arquitectos.blogspot.com) behind glass louvres 30 cm high (es.wikipedia.org)
+//     Blue grey with a silver streak. Up to 32 m about a third of the sheets are red, single flames reach 60 m, single
+//       spots stand between 70 and 110 m (photo). Where round the tower they stand is an assumption
+//     A dark ring every 4.4 m up into the dome, rows of dark windows at 31 and 72 m, the dome a tenth darker (photo)
+//   Arc de Triomf, "COAC" is arquitecturacatalana.cat/en/works/arc-de-triomf:
+//     29.8 m high, 12.4 m deep at the feet (WP), 29.8 m wide at the galleries of the towers, all heights of the parts (photo)
+//     Opening 10.6 m wide, arch from 11.2 to 16.5 m (photo). OSM has 20 m, that is the edge of the wreath
+//     Brick all round, stone only up to 45 cm. Eight towers with eight sides from the ground to the galleries (photo)
+//     Cream stars on dark green in the band at 9 m, in the galleries and the cornice (photo)
+//     Stone wreath with the arms of 49 provinces, Barcelona's on the keystone, bats where the arch begins (COAC), 24 others
+//       on each face (willysplan.com). It is 1.8 m wide and one grey (photo)
+//     Four stone friezes over a row of corbels (COAC), the main one 3.47 × 15.86 m (es.wikipedia.org), 2.5 m of it to be seen (photo)
+//     Twelve winged Fames on the capitals beside the friezes, the royal arms between two lions over the long faces (COAC)
+//     Eight brick cupolas with dark windows between the ribs and red crowns of a count (photo)
+//     Assumptions: the roof, of which there is no photo, and number and pose of the figures in the friezes
 // The surfaces (brick, stone, tiles, panes) are a pattern from the shader in landmarks.ts, not the real joints.
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, TetrahedronGeometry, Vector2 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MASONRY, TOWER_SKIN, flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
 
