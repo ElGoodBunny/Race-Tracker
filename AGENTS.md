@@ -152,3 +152,5 @@ Roadmap: <Phase und Schritt>
 - 079 Ergebnisseite: Abschnitte und Stufen (VISION 5): claude, erledigt, `docs/tasks/079-claude-ergebnis-logik.md`
 - 080 Ergebnisseite: eingefärbte Strecke (VISION 5, nach 079): claude, erledigt, `docs/tasks/080-claude-ergebnis-ansicht.md`
 - 081 Google-Anmeldung und Meldungen bei Meilensteinen (Phase 4): claude, erledigt, `docs/tasks/081-claude-gaeste-push.md`
+- 082 Sagrada Família, Detailmodell aus der Nähe (Phase 2, Schritt 14): claude, offen, `docs/tasks/082-claude-sagrada-detail.md`
+- 083 Torre Glòries und Arc de Triomf, detaillierter (Phase 2, Schritt 14): claude, offen, `docs/tasks/083-claude-glories-arc-detail.md`
