@@ -19,15 +19,21 @@ async function seekKm(page: Page, km: number) {
   }, km);
 }
 
-test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+async function openFollow(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
   await page.goto("/barcelona-2027");
+  // On the phone the map starts below the first screen and is only built when it comes near.
+  await page.locator("#stage").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => (window as any).__live?.view);
   await page.evaluate(() => {
     const L = (window as any).__live;
     L.pause();
     L.view.setMode("follow");
   });
+}
+
+test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => {
+  await openFollow(page, 1280, 800);
   // 13.86 and 14.08 are the fullest spots around the Sagrada Família with its detailed model (package 082).
   // 25.29 all the way out has the Arc de Triomf in view (package 083), the far trees make room for it.
   // The last six are zoomed out (1.6 is one tap on the button, further taps end at 400 m): the most city in view.
@@ -43,7 +49,7 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
       return v.stats();
     });
     console.log(`km ${km}, Abstand mal ${zoom}: ${s.triangles} Dreiecke, ${s.calls} Aufrufe`);
-    // Close to the Sagrada Família its detailed model stands (package 082), in the overview below the plain one.
+    // Close to the Sagrada Família its detailed model is drawn (package 082), in the overview below the plain one.
     if (km === 13.86) expect.soft(s.closeUp, "Detailmodell im Folgemodus").toBe(true);
     expect.soft(s.triangles, `km ${km}: ${s.triangles} Dreiecke, Grenze ${MAX_TRIANGLES}`).toBeLessThanOrEqual(MAX_TRIANGLES);
   }
@@ -59,4 +65,44 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
   expect(o.triangles).toBeLessThanOrEqual(400_000);
   expect(o.calls).toBeLessThanOrEqual(200);
   expect(o.closeUp, "einfaches Modell in der Übersicht").toBe(false);
+});
+
+test("Moment und Schwenk am Handy bleiben unter 120.000 Dreiecken und zeigen das Detailmodell", async ({ page }) => {
+  await openFollow(page, 390, 844);
+  // The camera stands about 590 m back in the moment and 650 m at the towers, beyond the 400 m of the zoom (package 084).
+  for (const km of [13.7, 26.9, 32.75, 32.9, 33.0]) {
+    await seekKm(page, km);
+    const s = await page.evaluate(() => {
+      const v = (window as any).__live.view;
+      // Jumps of a second: the camera is there at once.
+      let now = performance.now();
+      for (let i = 0; i < 4; i++) v.render((now += 1000));
+      return v.stats();
+    });
+    console.log(`Handy, km ${km}: ${s.triangles} Dreiecke, ${s.calls} Aufrufe`);
+    expect.soft(s.closeUp, `Detailmodell bei km ${km}`).toBe(true);
+    expect.soft(s.triangles, `km ${km}`).toBeLessThanOrEqual(MAX_TRIANGLES);
+  }
+});
+
+test("Vom Moment in die Übersicht und zurück ist die Karte auf keinem Bild leer", async ({ page }) => {
+  await openFollow(page, 390, 844);
+  await seekKm(page, 13.7);
+  const calls = await page.evaluate(() => {
+    const v = (window as any).__live.view;
+    let now = performance.now();
+    for (let i = 0; i < 4; i++) v.render((now += 1000));
+    // 1.2 s of flight at 60 frames per second, there and back. In one go, so the page's own loop does not draw in between.
+    return ["overview", "follow"].map((mode) => {
+      v.setMode(mode);
+      return Array.from({ length: 75 }, () => {
+        v.render((now += 1000 / 60));
+        return v.stats().calls as number;
+      });
+    });
+  });
+  for (const [i, way] of ["hin", "zurück"].entries()) {
+    console.log(`Flug ${way}: mindestens ${Math.min(...calls[i])} Aufrufe je Bild`);
+    expect(Math.min(...calls[i]), way).toBeGreaterThanOrEqual(10);
+  }
 });
