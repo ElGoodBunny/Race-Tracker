@@ -1,7 +1,7 @@
 // Cheering spots (docs/tasks/025-claude-spots.md): checks like the database, writes, ETA, own spots. Fake Supabase client.
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SPOT_NAME_MAX, TAP_PX, addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, kmRange, raceEstimate, spotEta, tapSpotKm } from "../src/lib/live/spots";
+import { SPOT_NAME_MAX, TAP_PX, addSpot, checkSpotKm, checkSpotName, countedCheckpoints, deleteSpot, isMine, kmRange, raceEstimate, spotEta, tapSpotKm } from "../src/lib/live/spots";
 import type { CheckpointRow, RaceRow, SpotRow } from "../src/lib/live/supabase";
 
 const SLUG = "barcelona-2027";
@@ -134,9 +134,59 @@ describe("raceEstimate and spotEta", () => {
     expect(spotEta(est, 15).at).toBe(START + 3000_000 + 5 * est.pace * 1000);
   });
 
+  const pressed = row({ actual_start: new Date(START).toISOString() });
+  const cp = (km: number, src: "official" | "seen", sec: number, enteredMs = START + sec * 1000): CheckpointRow => ({ id: `${src}${km}`, race_slug: SLUG, km, src, net_sec: src === "official" ? sec : null, seen_at: src === "seen" ? new Date(START + sec * 1000).toISOString() : null, author_name: "Anna", created_by: null, created_at: new Date(enteredMs).toISOString() });
+
+  it("a sighting at the finish does not end the race, any guest can send one past the page", () => {
+    for (const km of [42.145, 42.19, 42.195]) {
+      expect(raceEstimate(pressed, [cp(km, "seen", 600)], content, START + 720_000), String(km)).toMatchObject({ phase: "run", last: null });
+      expect(raceEstimate(row(), [cp(km, "seen", 600)], content, START + 720_000), String(km)).toMatchObject({ phase: "run", last: null });
+    }
+    // The last tenth the page itself offers still counts, and so does the official time.
+    expect(raceEstimate(pressed, [cp(42.1, "seen", 14300)], content, START + 14360_000)).toMatchObject({ phase: "arriving", last: { km: 42.1 } });
+    expect(raceEstimate(pressed, [cp(42.195, "official", 14400)], content, START + 14500_000)).toMatchObject({ phase: "done", netSec: 14400 });
+  });
+
+  describe("official split left over from a rehearsal", () => {
+    const DAY = 86400_000;
+    const old = cp(10, "official", 3000, START - 3 * DAY);
+    it("does not count on race day, with and without a pressed start", () => {
+      expect(raceEstimate(row(), [old], content, START + 3600_000).last).toBeNull();
+      expect(raceEstimate(pressed, [old], content, START + 3600_000).last).toBeNull();
+      expect(countedCheckpoints(pressed, [old, cp(5, "official", 1700)], content).map((c) => c.km)).toEqual([5]);
+      expect(raceEstimate(pressed, [cp(42.195, "official", 3600, START - DAY)], content, START + 3700_000).phase).toBe("run");
+    });
+    it("counts during the rehearsal itself", () => {
+      const rehearsal = row({ actual_start: new Date(START - 3 * DAY).toISOString() });
+      const split = cp(10, "official", 3000, START - 3 * DAY + 3010_000);
+      expect(raceEstimate(rehearsal, [split], content, START - 3 * DAY + 3020_000).last).toMatchObject({ km: 10 });
+    });
+    it("splits of the race count, also entered days later or with a start pressed late", () => {
+      expect(raceEstimate(pressed, [cp(10, "official", 3400, START + 9 * DAY)], content, START + 10 * DAY).last).toMatchObject({ km: 10 });
+      // Pressed 40 min after the mat, the split at km 5 was there before.
+      const late = row({ actual_start: new Date(START + 2400_000).toISOString(), planned_start: new Date(START).toISOString() });
+      expect(countedCheckpoints(late, [cp(5, "official", 1600, START + 1700_000)], content)).toHaveLength(1);
+    });
+    it("a race with a result keeps all of them", () => {
+      expect(countedCheckpoints(row(), [old], { ...content, netSec: 14400 })).toEqual([old]);
+    });
+  });
+
   it("after the finish every spot is passed", () => {
     const est = raceEstimate(row({ actual_start: new Date(START).toISOString(), finished_at: new Date(START + 4 * 3600_000).toISOString() }), [], content, START + 5 * 3600_000);
     expect(spotEta(est, 42)).toEqual({ passed: true, at: null });
+  });
+});
+
+describe("spotEta without data", () => {
+  it("knows no passed spot and no arrival, next to \"Keine Daten\" both would be made up", () => {
+    const START = Date.parse("2027-03-07T07:30:00Z");
+    const est = raceEstimate(null, [], { plannedStart: "2027-03-07T07:30:00Z", targetSec: 4 * 3600, distanceKm: 42.195 }, START + 8 * 3600_000);
+    expect(est.phase).toBe("stale");
+    expect(spotEta(est, 5)).toEqual({ passed: false, at: null });
+    // The page sets the phase itself without a connection (components/live-estimate.ts), the estimate below still runs.
+    const run = raceEstimate(null, [], { plannedStart: "2027-03-07T07:30:00Z", targetSec: 4 * 3600, distanceKm: 42.195 }, START + 3600_000);
+    for (const km of [5, 30]) expect(spotEta({ ...run, phase: "stale" }, km), String(km)).toEqual({ passed: false, at: null });
   });
 });
 

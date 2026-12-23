@@ -9,6 +9,7 @@ import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 import { followRace } from "./live-estimate";
+import { rowList, setText, type Row } from "./row-list";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 /** Same colours and order as the pins in 3D: by km, flag-1 to flag-6. */
@@ -75,6 +76,59 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     mineView.replaceChildren(text("p", "eyebrow body-6", `${s.name} · km ${fmtKm(s.km)}`), eta);
   }
 
+  type Item = SpotRow & { mine: boolean; when: ReturnType<typeof when> };
+  function row(): Row<Item> {
+    let id = "";
+    const li = document.createElement("li");
+    const sw = document.createElement("span");
+    sw.className = "sw";
+    const name = text("div", "name title-3", "");
+    const sub = text("div", "sub caption-5", "");
+    const mid = document.createElement("div");
+    mid.append(name, sub);
+    const big = document.createTextNode("");
+    const small = text("small", "caption-5", "");
+    const time = text("div", "when body-5", "");
+    time.append(big, small);
+    const right = document.createElement("div");
+    right.className = "right";
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "x";
+    x.innerHTML = ICON_X; // fixed icon, no user input
+    x.title = "Spot löschen";
+    let deleting = false;
+    // Not x.disabled while deleting: a disabled button loses the focus.
+    x.onclick = async () => {
+      if (deleting) return;
+      deleting = true;
+      const r = await deleteSpot(db, id);
+      deleting = false;
+      listErr.textContent = r.error ?? "";
+      listErr.hidden = !r.error;
+    };
+    right.append(time, x);
+    li.append(sw, mid, right);
+    return {
+      el: li,
+      update(s, i) {
+        id = s.id;
+        li.className = [s.mine && "mine", s.when.passed && "passed"].filter(Boolean).join(" ");
+        sw.style.background = spotColor(i);
+        setText(name, s.name);
+        setText(sub, `${where(s.km)} · ${s.mine ? "dein Spot" : `von ${s.author_name}`}`);
+        setText(big, s.when.big);
+        setText(small, s.when.small);
+        x.hidden = !s.mine;
+        x.setAttribute("aria-label", `Spot ${s.name} löschen`);
+      },
+    };
+  }
+  const none = document.createElement("li");
+  none.className = "empty-row";
+  none.append(text("p", "empty body-6", ""));
+  const drawList = rowList(list, row, none, $("list-h"));
+
   function render() {
     const now = Date.now();
     const me = guests.get()?.id ?? null;
@@ -82,49 +136,8 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     const spots = state.spots;
     renderMine(spots.filter((s) => isMine(s, me)), now, est);
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    if (!spots.length) {
-      const li = document.createElement("li");
-      li.className = "empty-row";
-      li.append(text("p", "empty body-6", state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Lade die Seite gleich noch einmal." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt."));
-      list.replaceChildren(li);
-    } else {
-      list.replaceChildren(
-        ...spots.map((s, i) => {
-          const mine = isMine(s, me);
-          const w = when(s.km, now, est);
-          const li = document.createElement("li");
-          li.className = [mine && "mine", w.passed && "passed"].filter(Boolean).join(" ");
-          const sw = document.createElement("span");
-          sw.className = "sw";
-          sw.style.background = spotColor(i);
-          const mid = document.createElement("div");
-          mid.append(text("div", "name title-3", s.name), text("div", "sub caption-5", `${where(s.km)} · ${mine ? "dein Spot" : `von ${s.author_name}`}`));
-          const right = document.createElement("div");
-          right.className = "right";
-          const time = text("div", "when body-5", w.big);
-          if (w.small) time.append(text("small", "caption-5", w.small));
-          right.append(time);
-          if (mine) {
-            const x = document.createElement("button");
-            x.type = "button";
-            x.className = "x";
-            x.innerHTML = ICON_X; // fixed icon, no user input
-            x.setAttribute("aria-label", `Spot ${s.name} löschen`);
-            x.title = "Spot löschen";
-            x.onclick = async () => {
-              x.disabled = true;
-              const r = await deleteSpot(db, s.id);
-              x.disabled = false;
-              listErr.textContent = r.error ?? "";
-              listErr.hidden = !r.error;
-            };
-            right.append(x);
-          }
-          li.append(sw, mid, right);
-          return li;
-        }),
-      );
-    }
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
+    drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 
   /** "km 9,0 · Landmark", only the number in Geist Mono. */

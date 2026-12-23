@@ -15,6 +15,7 @@ const { id, label, submit } = Astro.props;
     <input type="text" id={`${id}-name`} class="body-5 guest-name" maxlength="30" autocomplete="nickname" aria-describedby={`${id}-err`} />
     <p class="err body-6 name-err" id={`${id}-err`} hidden></p>
   </div>
+  <p class="hint body-6">Name und Eintrag sind für alle sichtbar. Mehr dazu unter <a href="/datenschutz" target="_blank">Datenschutz</a>.</p>
   <div class="captcha"></div>
   <div class="name-actions">
     <button class="btn primary button-md" type="submit">{submit}</button>

@@ -142,12 +142,12 @@ const STAR_R = 3.5;
 /** Pitched roofs of nave and transept, height of the ridge above the vault. */
 const ROOF_M = 28;
 
-function lathe(profile: [number, number][], r: number, h: number): BufferGeometry {
+export function lathe(profile: [number, number][], r: number, h: number): BufferGeometry {
   return new LatheGeometry(profile.map(([f, k]) => new Vector2(Math.max(k * r, 0.01), f * h)), SIDES);
 }
 
 /** Triangle of width w and height h in x and y, extruded by len along z, centred on x and z, standing on y = 0. */
-function prism(w: number, h: number, len: number): BufferGeometry {
+export function prism(w: number, h: number, len: number): BufferGeometry {
   const s = new Shape();
   s.moveTo(-w / 2, 0);
   s.lineTo(w / 2, 0);
@@ -156,7 +156,7 @@ function prism(w: number, h: number, len: number): BufferGeometry {
   return new ExtrudeGeometry(s, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
 }
 
-function flat(g: BufferGeometry): BufferGeometry {
+export function flat(g: BufferGeometry): BufferGeometry {
   const f = g.index ? g.toNonIndexed() : g;
   if (f !== g) g.dispose();
   f.clearGroups();
@@ -183,6 +183,21 @@ function star(): BufferGeometry {
   const g = mergeGeometries(parts)!;
   for (const p of parts) p.dispose();
   return g;
+}
+
+/** Joins flat() pieces to one model and frees them. */
+export function toModel(pieces: readonly { g: BufferGeometry; key: string; part: string }[]): Model {
+  const ranges: ColorRange[] = [];
+  let at = 0;
+  for (const { g, key, part } of pieces) {
+    const count = g.getAttribute("position").count;
+    ranges.push({ key, part, start: at, count });
+    at += count;
+  }
+  const geometry = mergeGeometries(pieces.map((p) => p.g))!;
+  for (const p of pieces) p.g.dispose();
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(at * 3), 3));
+  return { geometry, ranges };
 }
 
 /** The Sagrada Família with a colour per vertex (package 043). */
@@ -237,17 +252,7 @@ export function sagradaModel(ring: number[]): Model {
     }
   }
 
-  const ranges: ColorRange[] = [];
-  let at = 0;
-  for (const { g, key, part } of pieces) {
-    const count = g.getAttribute("position").count;
-    ranges.push({ key, part, start: at, count });
-    at += count;
-  }
-  const geometry = mergeGeometries(pieces.map((p) => p.g))!;
-  for (const p of pieces) p.g.dispose();
-  geometry.setAttribute("color", new BufferAttribute(new Float32Array(at * 3), 3));
-  return { geometry, ranges };
+  return toModel(pieces);
 }
 
 /** The model geometry alone. */
@@ -261,7 +266,7 @@ const BRICK_M = 37;
 export const ELPHI_WAVE: readonly (readonly [number, number])[] = [[-58, 86], [-50, 95], [-36, 88], [-20, 104], [-4, 94], [14, 108], [30, 90], [44, 97], [58, 84]];
 
 /** Direction of the long side of the smallest rectangle around the outline, pointing east. Unit vector in scene metres. */
-function longAxis(ring: number[]): [number, number] {
+export function longAxis(ring: number[]): [number, number] {
   let best = Infinity;
   let axis: [number, number] = [1, 0];
   for (let i = 0; i + 3 < ring.length; i += 2) {
@@ -382,24 +387,85 @@ export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange
   color.needsUpdate = true;
 }
 
-const MODELS: Record<string, (ring: number[]) => Model> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
+/**
+ * Surface of each token, drawn in the shader without a triangle more: blocks of this width and height (m) that differ
+ * this much in brightness, and for glass the dark line of a frame around each pane. A pattern that says "brick",
+ * "stone" or "tiles", not the real joints. It fades out where a block gets smaller than a pixel.
+ */
+const GRAIN: Record<string, [number, number, number, number]> = {
+  landmark: [2, 0.9, 0.1, 0],
+  "landmark-red": [1.2, 0.45, 0.16, 0],
+  "landmark-brick": [1.2, 0.45, 0.16, 0],
+  "landmark-glass": [1.8, 3.4, 0.1, 1],
+  "landmark-iron": [1, 1, 0, 0],
+  "landmark-blue": [2.4, 1.2, 0.12, 0],
+  building: [2.4, 1.2, 0.04, 0],
+};
+/** Everything else is mosaic: the tips of the Sagrada Família, tiles, the golden fish. */
+const MOSAIC: [number, number, number, number] = [0.7, 0.7, 0.24, 0];
+
+function grainAttribute(ranges: readonly ColorRange[], count: number): BufferAttribute {
+  const a = new Float32Array(count * 4);
+  for (const r of ranges) {
+    const g = GRAIN[r.key] ?? MOSAIC;
+    for (let i = r.start; i < r.start + r.count; i++) a.set(g, i * 4);
+  }
+  return new BufferAttribute(a, 4);
+}
+
+function drawGrain(m: MeshLambertMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 grain;\nvarying vec4 vGrain;\nvarying vec3 vSpot;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;\nvGrain = grain;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      if (vGrain.z > 0.0) {
+        vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+        vec2 at = abs(face.y) > 0.7 ? vSpot.xz : vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x) + 1e-5)), vSpot.y);
+        at /= vGrain.xy;
+        // Every second course starts half a block further, like in a wall.
+        at.x += 0.5 * mod(floor(at.y), 2.0);
+        vec2 px = max(fwidth(at), 1e-4);
+        float seen = 1.0 - smoothstep(0.35, 0.9, max(px.x, px.y));
+        vec2 cell = mod(floor(at), 289.0);
+        float dice = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float shade = 1.0 + vGrain.z * (2.0 * dice - 1.0) * seen;
+        vec2 edge = min(fract(at), 1.0 - fract(at));
+        float frame = 1.0 - min(smoothstep(0.03, 0.03 + px.x, edge.x), smoothstep(0.02, 0.02 + px.y, edge.y));
+        diffuseColor.rgb *= shade * (1.0 - 0.4 * vGrain.w * frame * seen);
+      }`,
+    );
+  };
+}
+
+type Make = (ring: number[], holes?: number[][]) => Model;
+const MODELS: Record<string, Make> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
 
 /** All landmarks of the scene with a model, painted from the tokens. */
-export function createLandmarks(list: readonly { key: string; ring: number[] }[]): Layer {
+export function createLandmarks(list: readonly { key: string; ring: number[]; holes?: number[][] }[], makers = MODELS): Layer & { tops: number[] } {
   const material = new MeshLambertMaterial({ vertexColors: true });
+  drawGrain(material);
   const group = new Group();
   const models: Model[] = [];
-  for (const l of list) {
-    const make = MODELS[l.key];
+  /** Height of each entry of the list (m), 0 without a model. */
+  const tops: number[] = list.map(() => 0);
+  for (const [i, l] of list.entries()) {
+    const make = makers[l.key];
     if (!make) continue;
-    const model = make(l.ring);
+    const model = make(l.ring, l.holes);
     models.push(model);
+    model.geometry.setAttribute("grain", grainAttribute(model.ranges, model.geometry.getAttribute("position").count));
+    model.geometry.computeBoundingBox();
+    tops[i] = model.geometry.boundingBox!.max.y;
     const mesh = new Mesh(model.geometry, material);
     mesh.renderOrder = 3;
     group.add(mesh);
   }
   return {
     object: group,
+    tops,
     setColors(tokens) {
       for (const m of models) paintModel(m.geometry, m.ranges, tokens);
     },

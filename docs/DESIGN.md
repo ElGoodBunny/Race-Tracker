@@ -15,7 +15,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 8. FAQ (7 Fragen)
 9. Abschluss mit derselben Hauptaktion
 10. Einstellungen (nur Dima)
-11. Footer mit Quellen
+11. Footer mit Quellen, Impressum und Datenschutz
 
 Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen" (#live), im Ziel "Zeiten ansehen" (#ergebnis).
 
@@ -26,11 +26,13 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Dunkelmodus: Flächen nur #000000, #1D1D1F, #2C2C2E, #424245, #636366
 - Abschnitte trennen sich durch Flächen: `.band` legt einen grauen Streifen über die volle Breite, Kacheln (`--tile`) und Felder (`--field`) tauschen darauf ihre Farbe. Kacheln ohne Rahmen und ohne Schatten, Linien nur in Tabellen, FAQ und Formularen. Eingabefelder haben einen Rand in `--field-line` (mindestens 3:1)
 - Überschrift links, Inhalt rechts (`.aside`) bei Pinnwand, Meldungen, Zeiten, FAQ und Einstellungen. Keine kleinen Rubrikzeilen über den Überschriften, keine Pillen für reinen Text
-- Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`
+- Die Flächenregel gilt für UI-Flächen, nicht für 3D-Figuren und die 3D-Stadt. Haut und Haare der Figuren haben eine eigene Palette in `tokens.css` (`--figure-skin-1` bis `-3`, `--figure-hair-1` bis `-3`, hell und dunkel), Boden, Gebäude und Bäume der Stadt ebenso (`--ground`, `--building`, `--tree`, `--trunk`). Wahrzeichen in Stein `--landmark`, ihre bunten Spitzen in `--flag-1` bis `--flag-4`, die Elbphilharmonie in Backstein `--landmark-brick` und Glas `--landmark-glass`. Barcelonas Bauten an der Strecke dazu in `--landmark-red` (Backstein), `--landmark-gold`, `--landmark-iron`, `--landmark-blue` und `--landmark-tile`. Der Boden der 3D-Stadt ist auch im Dunkelmodus nie schwarz
 - Farbverteilung etwa 60/30/10, 3D-Ansicht nicht mitgezählt: 60 % Grundfläche (`--bg`), 30 % zweite Fläche (`--band`, `--tile`), 10 % Blau. Als Fläche gibt es Blau (`.on-accent`) nur in der Kachel "Wo ist Dima?" und im Abschluss, Text darauf immer weiß
 - Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien
 - Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, in der 2D-Karte und im Vorschaubild auch für den Startpunkt und den Ring um Spots. Nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
+- Blau in fünf Helligkeiten (`--heat-1` bis `--heat-5`) nur für die eingefärbte Strecke im Ergebnis und ihre Legende. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-18-ergebnisseite.md`
+- Boden der 3D-Karte: Straßen `--street`, Zebrastreifen `--crossing`, Strand `--sand`, Sportplätze `--pitch`. Offenes Meer `--ocean` mit Wellen `--ocean-wave` und Brandung `--surf`. Nur in der 3D-Karte, nie für UI-Flächen. Alle bleiben blasser als die Strecke. Begründung: `docs/decisions/2026-12-22-kartendetails.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
 - Icons: Phosphor als Inline-SVG
@@ -127,4 +129,4 @@ Ausgewählt aus ui-skills (github.com/ibelick/ui-skills, MIT): fixing-motion-per
 - Vorschau auf einer echten URL prüfen, nicht auf localhost
 
 ## Bewusst nicht übernommen
-Rechtliches, 404, Cookie-Banner: für einen privaten Tracker ohne Tracking nicht passend. Bei öffentlicher Domain neu prüfen (Fable-Checkpoint C).
+404, Cookie-Banner: für einen privaten Tracker ohne Tracking nicht passend. Bei öffentlicher Domain neu prüfen (Fable-Checkpoint C). Impressum und Datenschutz gibt es seit dem 22.12.2026 (`docs/decisions/2026-12-22-rechtliches.md`).

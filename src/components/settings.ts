@@ -1,35 +1,35 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
-import type { Session } from "@supabase/supabase-js";
-import { fmtClock, fmtDay, fmtDur } from "../lib/format";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { fmtClock, fmtDur, fmtKm } from "../lib/format";
 import {
+  canFinish,
   checkEmail,
-  checkLiveTrack,
   checkSettings,
   checkSplit,
+  deletableCheckpoints,
   deleteSplit,
   isoToLocal,
-  liveTrackStatus,
   loadRole,
   loginRedirect,
-  officialSplits,
   saveSettings,
   sendMagicLink,
-  setLiveTrack,
   setRaceTimes,
   setSplit,
+  startExpired,
   type Role,
   type SettingsInput,
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
 import { guestStore, watchRace } from "../lib/live/page";
-import { emptyState, type LiveState } from "../lib/live/supabase";
-import { loadSupabase } from "../lib/supabase";
+import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
 import { fieldErr } from "./guest-prompt";
+import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 const HASH = "#einstellungen";
-/** The reset asks twice, like the legacy button. */
+const CLOCK_MS = 60_000;
+/** Reset and delete ask twice, like the legacy reset button. */
 const ARM_MS = 4000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
@@ -41,13 +41,8 @@ interface Defaults {
   block: string;
 }
 
-export async function startSettings(root: HTMLElement): Promise<void> {
-  // Coming back from the mail link: the token is in the hash until supabase-js has read it, so read it before loading.
-  const fromLink = /access_token=|type=magiclink/.test(location.hash);
-  const client = await loadSupabase();
-  // Without a backend there is nothing to sign in to. The footer link then leads nowhere visible, which is fine.
-  if (!client) return;
-  const db = client;
+/** fromLink: the page was opened from the mail link. */
+export async function startSettings(root: HTMLElement, db: SupabaseClient, fromLink: boolean): Promise<void> {
   const slug = root.dataset.slug!;
   const tz = root.dataset.tz || "Europe/Berlin";
   const defaults = JSON.parse(root.dataset.defaults!) as Defaults;
@@ -65,6 +60,7 @@ export async function startSettings(root: HTMLElement): Promise<void> {
   const finBtn = $<HTMLButtonElement>("fin-btn");
   const resetBtn = $<HTMLButtonElement>("reset-btn");
   const runHint = $("run-hint");
+  const runOld = $("run-old");
   const splitBlock = $("split-block");
   const splitForm = $<HTMLFormElement>("split-form");
   const splitKmSel = $<HTMLSelectElement>("split-km");
@@ -74,10 +70,6 @@ export async function startSettings(root: HTMLElement): Promise<void> {
   const adminBlock = $("admin-block");
   const cfgForm = $<HTMLFormElement>("cfg-form");
   const cfgHint = $("cfg-hint");
-  const ltForm = $<HTMLFormElement>("lt-form");
-  const ltUrl = $<HTMLInputElement>("lt-url");
-  const ltErr = $("lt-err");
-  const ltStatus = $("lt-status");
   const cfgFields: Record<keyof SettingsInput, HTMLInputElement> = {
     runner: $("cfg-runner"),
     bib: $("cfg-bib"),
@@ -179,7 +171,6 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     runBlock.hidden = !can;
     splitBlock.hidden = !can;
     adminBlock.hidden = !role.admin;
-    if (role.admin) refreshLiveTrack();
     render();
   }
 
@@ -217,24 +208,28 @@ export async function startSettings(root: HTMLElement): Promise<void> {
 
   goBtn.addEventListener("click", () => run(new Date().toISOString(), null, "Startzeit gesetzt. Viel Erfolg."));
   finBtn.addEventListener("click", () => run(state.race?.actual_start ?? null, new Date().toISOString(), "Im Ziel eingetragen."));
-  let armTimer = 0;
-  resetBtn.addEventListener("click", () => {
-    if (resetBtn.dataset.armed) {
-      delete resetBtn.dataset.armed;
-      window.clearTimeout(armTimer);
-      resetBtn.textContent = "Start und Ziel zurücksetzen";
-      run(null, null, "Zurückgesetzt.");
-      return;
-    }
-    resetBtn.dataset.armed = "1";
-    resetBtn.textContent = "Wirklich zurücksetzen?";
-    armTimer = window.setTimeout(() => {
-      delete resetBtn.dataset.armed;
-      resetBtn.textContent = "Start und Ziel zurücksetzen";
-    }, ARM_MS);
-  });
+  /** The first tap only asks, a second one within ARM_MS runs it. `show` draws the button, asking or not. */
+  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void) {
+    let timer = 0;
+    const ask = (on: boolean) => {
+      window.clearTimeout(timer);
+      btn.toggleAttribute("data-armed", on);
+      show(on);
+      if (on) timer = window.setTimeout(() => ask(false), ARM_MS);
+    };
+    btn.addEventListener("click", () => {
+      const sure = btn.hasAttribute("data-armed");
+      ask(!sure);
+      if (sure) run();
+    });
+  }
+  askTwice(
+    resetBtn,
+    (asking) => (resetBtn.textContent = asking ? "Wirklich zurücksetzen?" : "Start und Ziel zurücksetzen"),
+    () => run(null, null, "Zurückgesetzt."),
+  );
 
-  // ---------- official splits ----------
+  // ---------- official splits, for the admin also the sightings ----------
 
   splitForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -252,41 +247,54 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     if (!r.error) splitTime.value = "";
   });
 
-  function renderSplits() {
-    const rows = officialSplits(state.checkpoints);
-    if (!rows.length) {
-      const li = document.createElement("li");
-      li.className = "none";
-      li.textContent = "Noch keine offiziellen Zeiten eingetragen.";
-      cpList.replaceChildren(li);
-      return;
-    }
-    cpList.replaceChildren(
-      ...rows.map((c) => {
-        const li = document.createElement("li");
-        const name = document.createElement("span");
-        name.textContent = points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`;
-        const time = document.createElement("span");
-        time.className = "mono";
-        time.textContent = c.net_sec ? fmtDur(c.net_sec) : "·";
-        const x = document.createElement("button");
-        x.type = "button";
-        x.className = "x";
-        x.innerHTML = ICON_X; // fixed icon, no user input
-        x.setAttribute("aria-label", `Zeit bei ${name.textContent} löschen`);
-        x.title = "Löschen";
-        x.disabled = busy;
-        x.onclick = async () => {
-          setBusy(true);
-          const r = await deleteSplit(db, c.id);
-          setBusy(false);
-          fieldErr(splitTime, splitErr, r.error ?? "");
-        };
-        li.append(name, time, x);
-        return li;
-      }),
-    );
+  function splitRow(): Row<CheckpointRow> {
+    let id = "";
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    const time = document.createElement("span");
+    time.className = "mono";
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "x button-sm";
+    x.title = "Löschen";
+    let what = "";
+    const label = (asking: boolean) => x.setAttribute("aria-label", asking ? `Wirklich löschen? ${what}` : `${what} löschen`);
+    const show = (asking: boolean) => {
+      x.innerHTML = asking ? '<span class="ask">Wirklich löschen?</span>' : ICON_X; // fixed text and icon, no user input
+      label(asking);
+    };
+    show(false);
+    // Twice, because a new sighting moves the rows on: a tap could meet another one than the one it was meant for.
+    // Not x.disabled while busy: a disabled button loses the focus.
+    askTwice(x, show, async () => {
+      if (busy) return;
+      setBusy(true);
+      const r = await deleteSplit(db, id);
+      setBusy(false);
+      fieldErr(splitTime, splitErr, r.error ?? "");
+    });
+    li.append(name, time, x);
+    return {
+      el: li,
+      update(c) {
+        id = c.id;
+        if (c.src === "seen") {
+          setText(name, `km ${fmtKm(c.km)}`);
+          setText(time, `gesehen von ${c.author_name}, ${fmtClock(Date.parse(c.seen_at ?? c.created_at), tz)}`);
+          what = `Sichtung von ${c.author_name} bei km ${fmtKm(c.km)}`;
+        } else {
+          setText(name, points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`);
+          setText(time, c.net_sec ? fmtDur(c.net_sec) : "·");
+          what = `Zeit bei ${name.textContent}`;
+        }
+        label(x.hasAttribute("data-armed"));
+      },
+    };
   }
+  const noSplits = document.createElement("li");
+  noSplits.className = "none";
+  noSplits.textContent = "Noch keine offiziellen Zeiten eingetragen.";
+  const drawSplits = rowList(cpList, splitRow, noSplits, $("split-add-h"));
 
   // ---------- race settings, admin only ----------
 
@@ -325,45 +333,23 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     say(cfgHint, "Gespeichert.");
   });
 
-  async function refreshLiveTrack() {
-    const s = await liveTrackStatus(db, slug);
-    ltStatus.textContent = !s
-      ? "Ob ein Link hinterlegt ist, lässt sich gerade nicht abrufen."
-      : s.isSet && s.at
-        ? `Link hinterlegt seit ${fmtDay(s.at, tz)}, ${fmtClock(s.at, tz)} Uhr. Er wird nirgends angezeigt.`
-        : "Noch kein Link hinterlegt.";
-  }
-
-  ltForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const checked = checkLiveTrack(ltUrl.value);
-    if ("error" in checked) {
-      fieldErr(ltUrl, ltErr, checked.error);
-      ltUrl.focus();
-      return;
-    }
-    setBusy(true);
-    const r = await setLiveTrack(db, slug, checked.url);
-    setBusy(false);
-    fieldErr(ltUrl, ltErr, r.error ?? "");
-    if (r.error) return;
-    // The link never stays on screen.
-    ltUrl.value = "";
-    refreshLiveTrack();
-  });
-
   // ---------- state ----------
+
+  /** What depends on the clock too: the section can stay open for hours. */
+  function showByClock() {
+    runOld.hidden = !startExpired(state.race, Date.now());
+    finBtn.disabled = busy || !canFinish(state.race, Date.now());
+  }
 
   function render() {
     const race = state.race;
+    showByClock();
     // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
-    goBtn.disabled = busy || !race || !!race.actual_start;
-    finBtn.disabled = busy || !race?.actual_start || !!race.finished_at;
+    goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
-    renderSplits();
+    drawSplits(deletableCheckpoints(state.checkpoints, role));
     if (role?.admin) fillCfg();
   }
 
@@ -372,4 +358,5 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     render();
   });
   render();
+  window.setInterval(showByClock, CLOCK_MS);
 }

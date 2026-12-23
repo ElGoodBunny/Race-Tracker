@@ -1,0 +1,41 @@
+---
+// Impressum and Datenschutz: title, draft note while details are missing, then sections with the heading on the left.
+import Base from "./Base.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  draft: boolean;
+}
+const { title, description, draft } = Astro.props;
+---
+
+<Base title={title} description={description}>
+  <article class="wrap legal">
+    <header>
+      <h1 class="heading-1">{title}</h1>
+      <slot name="intro" />
+      {draft && <p class="draft body-3"><strong>Entwurf.</strong> Die markierten Angaben fehlen noch.</p>}
+    </header>
+    <slot />
+  </article>
+  <a slot="foot" href="/">Alle Rennen</a>
+</Base>
+
+<style is:global>
+  .legal { display: flex; flex-direction: column; gap: var(--s600); padding-top: var(--s900); }
+  .legal header { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s200); }
+  .legal header > p { max-width: 680px; }
+  /* "Datenschutz" and "Impressum" are single long words. */
+  @media (max-width: 359px) { .legal h1 { font-size: 36px; line-height: 40px; } }
+  .legal .draft { padding: var(--s200) var(--s300); border-radius: 24px; background: var(--tile); }
+  .legal strong { font-weight: 600; }
+  .legal section { display: grid; gap: var(--s100); }
+  .legal section > div { display: flex; flex-direction: column; gap: var(--s200); max-width: 720px; overflow-wrap: break-word; }
+  .legal ul { display: flex; flex-direction: column; gap: var(--s75); margin: 0; padding-left: var(--s300); }
+  .legal address { font-style: normal; }
+  @media (min-width: 1001px) {
+    .legal section { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: var(--s700); }
+  }
+  @media (max-width: 640px) { .legal { gap: var(--s500); padding-top: var(--s700); } }
+</style>

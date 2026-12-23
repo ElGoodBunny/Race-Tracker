@@ -1,7 +1,7 @@
 // Which milestone a race has reached and what the push message says (docs/tasks/081-claude-gaeste-push.md).
 // Lives here so the Edge Function bundles it, tests/milestones.test.ts tests it.
 
-import { forecastPace, projectOnCourse, type CourseLine, type ReplaySample } from "./course.ts";
+import { LIVE_LINE_S, forecastPace, projectOnCourse, type CourseLine, type ReplaySample } from "./course.ts";
 
 export interface MilestoneRace {
   slug: string;
@@ -64,8 +64,7 @@ export function milestones(distanceKm: number): Milestone[] {
 
 /**
  * Points in race time from the start line on. The best source counts, the next one fills its gaps, like statsPoints on
- * the page: when the watch dies the phone goes on. Without the start line as first point a bad first position could
- * land anywhere on the course.
+ * the page: when the watch dies the phone goes on.
  */
 export function racePoints(rows: readonly MilestoneRow[], startMs: number, course: CourseLine, nowMs: number): ReplaySample[] {
   const end = (nowMs - startMs) / 1000;
@@ -92,7 +91,7 @@ function sourcePoints(rows: readonly MilestoneRow[], source: string, startMs: nu
   if (own.length && own.every((r) => r.km != null)) return own.map((r) => ({ t: r.t, km: Number(r.km), lat: 0, lng: 0, hr: null, cad: null, alt: null }));
   const located = own.filter((r) => r.lat != null && r.lng != null);
   if (!located.length) return [];
-  return projectOnCourse(course, { time: [0, ...located.map((r) => r.t)], location: [course.route[0], ...located.map((r): [number, number] => [r.lat!, r.lng!])] }).slice(1);
+  return projectOnCourse(course, { time: located.map((r) => r.t), location: located.map((r) => [r.lat!, r.lng!]) }, false, LIVE_LINE_S);
 }
 
 /** Race time at which the points pass km, null if they do not. */

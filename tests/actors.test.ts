@@ -5,6 +5,7 @@ import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import { createActors, crowds, pinPosition, spectatorLook, stride, type Stride, type StrideInput } from "../src/lib/view3d/actors";
 import { ease } from "../src/lib/view3d/camera";
+import { createSpotTracker, type Spot, type SpotTracker } from "../src/lib/live/events";
 import { figurePalette } from "../src/lib/figures";
 import type { Frame, SpotState } from "../src/lib/view3d/layer";
 import { makeLocal, makeTrack, toThree } from "../src/lib/view3d/world";
@@ -15,7 +16,7 @@ const css = readFileSync("src/styles/tokens.css", "utf8");
 const tokens: Record<string, string> = {};
 for (const m of css.slice(css.indexOf(":root{"), css.indexOf("/* dark")).matchAll(/--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)) tokens[m[1]] = m[2];
 
-const spot = (passed: boolean): SpotState => ({ id: "s", name: "Spot", km: 13.9, passed });
+const spot = (passed: boolean): SpotState => ({ id: "s", name: "Spot", km: 13.9, passed, passedNow: passed });
 const frame = (spots: SpotState[], pinScale: number): Frame =>
   ({ now: 0, dt: 1 / 60, sample: null, runner: null, moving: false, spots, figureScale: 0.55, pinScale, animate: true }) as unknown as Frame;
 
@@ -37,7 +38,56 @@ describe("createActors, confetti (package 015)", () => {
   });
 });
 
-const at = (id: string, km: number, passed = false): SpotState => ({ id, name: id, km, passed });
+describe("createActors, confetti and the graphics card", () => {
+  it("frees the buffers of the instances after a theme change and on dispose", () => {
+    const actors = createActors(track);
+    const freed: string[] = [];
+    const watch = (when: string) => actors.object!.traverse((c) => c instanceof InstancedMesh && c.addEventListener("dispose", () => freed.push(when)));
+    actors.setColors!(tokens, false);
+    watch("light");
+    actors.setColors!(tokens, true);
+    expect(freed).toEqual(["light", "light", "light"]);
+    watch("dark");
+    actors.dispose();
+    expect(freed.slice(3)).toEqual(["dark", "dark", "dark"]);
+  });
+});
+
+const at = (id: string, km: number, passed = false): SpotState => ({ id, name: id, km, passed, passedNow: passed });
+
+describe("createActors, confetti after a jump in time", () => {
+  /** Spots as live-stage.ts hands them to the view: the state and the events both come from the tracker. */
+  const seen = (tracker: SpotTracker, km: number, spots: Spot[]): SpotState[] => {
+    const now = tracker.update(km, spots);
+    return spots.map((s) => ({ ...s, passed: tracker.passed(s.id), passedNow: now.includes(s) }));
+  };
+  const spots: Spot[] = [10, 11, 12].map((km) => ({ id: `s${km}`, name: "Spot", km }));
+
+  it("stays quiet for the spots the jump skipped and bursts at the next one the runner passes", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    const tracker = createSpotTracker();
+    actors.frame!(frame(seen(tracker, 9, spots), 0.55));
+    // Seek, or the first telemetry of a running race: the page resets the tracker to the new km.
+    tracker.reset(11.5);
+    actors.frame!(frame(seen(tracker, 11.5, spots), 0.55));
+    expect(actors.busy!()).toBe(false);
+    actors.frame!(frame(seen(tracker, 12, spots), 0.55));
+    expect(actors.busy!()).toBe(true);
+  });
+
+  it("bursts once, even if the same spots are drawn again", () => {
+    const actors = createActors(track);
+    actors.setColors!(tokens, false);
+    const tracker = createSpotTracker();
+    actors.frame!(frame(seen(tracker, 9.9, spots), 0.55));
+    const passed = seen(tracker, 10, spots);
+    actors.frame!(frame(passed, 0.55));
+    actors.frame!(frame(passed, 0.55));
+    const flying = actors.object!.children.filter((c) => c instanceof InstancedMesh && c.position.lengthSq() > 0);
+    expect(flying).toHaveLength(1);
+  });
+});
 
 describe("crowds (package 038)", () => {
   it("puts spots at most 50 m apart into one group at the first pin, with one figure per spot", () => {

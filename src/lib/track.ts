@@ -15,7 +15,12 @@ export function parseGpx(xml: string): LatLng[] {
   return out;
 }
 
-/** Indices kept by Douglas-Peucker in local metres: points more than `tolM` off the simplified line. */
+/**
+ * Indices kept by Douglas-Peucker in local metres: points more than `tolM` off the simplified line. If all are close to
+ * the endless line through a and b, the distance to the segment between them decides: on a loop start and finish are one
+ * point, and a turn can lie in line behind them. That takes twice the tolerance, because a corner overshot by a few
+ * metres is no turn (Barcelona has one of 4 m at km 14.25), and it comes second, so finished courses stay as they are.
+ */
 function simplify(track: LatLng[], tolM: number): number[] {
   const local = makeLocal(track[0]);
   const xy = track.map(([lat, lng]) => local.toXY(lat, lng));
@@ -26,16 +31,27 @@ function simplify(track: LatLng[], tolM: number): number[] {
     const [a, b] = stack.pop()!;
     const [ax, ay] = xy[a];
     const [bx, by] = xy[b];
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    let far = -1;
-    let dmax = tolM;
-    for (let i = a + 1; i < b; i++) {
-      const d = Math.abs((bx - ax) * (ay - xy[i][1]) - (ax - xy[i][0]) * (by - ay)) / len;
-      if (d > dmax) {
-        dmax = d;
-        far = i;
+    const [dx, dy] = [bx - ax, by - ay];
+    const len = Math.hypot(dx, dy) || 1;
+    const offLine = (i: number) => Math.abs(dx * (ay - xy[i][1]) - (ax - xy[i][0]) * dy) / len;
+    const offSegment = (i: number) => {
+      const t = Math.max(0, Math.min(1, ((xy[i][0] - ax) * dx + (xy[i][1] - ay) * dy) / len ** 2));
+      return Math.hypot(ax + t * dx - xy[i][0], ay + t * dy - xy[i][1]);
+    };
+    const farthest = (off: (i: number) => number, minM: number) => {
+      let far = -1;
+      let dmax = minM;
+      for (let i = a + 1; i < b; i++) {
+        const d = off(i);
+        if (d > dmax) {
+          dmax = d;
+          far = i;
+        }
       }
-    }
+      return far;
+    };
+    let far = farthest(offLine, tolM);
+    if (far < 0) far = farthest(offSegment, 2 * tolM);
     if (far > 0) {
       keep[far] = 1;
       stack.push([a, far], [far, b]);

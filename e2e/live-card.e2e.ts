@@ -1,44 +1,30 @@
 // Status card and spots use the telemetry of the 3D view (docs/decisions/2026-12-22-live-kachel-spots.md).
-// Unlike the __live hooks the rows come through supabase-js here, from a faked project: REST and Realtime of the
-// placeholder host in playwright.config.ts. So the shared connection of card, spots and view is checked too.
+// Unlike the __live hooks the rows come through supabase-js here, from a faked project (fake-project.ts).
+// So the shared connection of card, spots and view is checked too.
 import { expect, test, type Page } from "@playwright/test";
+import { SLUG, fakeProject } from "./fake-project";
 
-const SLUG = "barcelona-2027";
-const START_S = 3600;
-
-/** A project with a started race, one spot and a watch at 5:00 /km (the plan is slower). Returns the opened channels. */
-async function fakeProject(page: Page) {
-  const start = Date.now() - START_S * 1000;
-  const iso = (sec: number) => new Date(start + sec * 1000).toISOString();
-  const watchRow = (t: number) => ({ recorded_at: iso(t), source: "connectiq", km: t / 300, lat: null, lng: null, hr: 150, cadence: 170, altitude: 12, distance_m: null });
-  const tables: Record<string, unknown[]> = {
-    races: [{ slug: SLUG, runner_name: "Dima", planned_start: iso(0), actual_start: iso(0), finished_at: null, target_sec: 13500, bib: null, start_block: null, distance_km: 42.195, updated_at: iso(0) }],
-    spots: [{ id: "00000000-0000-4000-8000-000000000001", race_slug: SLUG, name: "Anna und Ben", km: 30, author_name: "Anna", created_by: null, created_at: iso(0) }],
-    telemetry: Array.from({ length: START_S / 5 + 1 }, (_, i) => watchRow(i * 5)),
-  };
-  await page.route("http://127.0.0.1:54321/**", (route) => {
-    const url = new URL(route.request().url());
-    const rows = tables[url.pathname.split("/").pop()!] ?? [];
-    const from = Number(url.searchParams.get("offset") ?? 0);
-    const single = route.request().headers().accept?.includes("vnd.pgrst.object");
-    return route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: single ? rows[0] : rows.slice(from, from + 1000) });
+const DIST = 42.195;
+/** km of card and HUD from their bars, the texts are rounded to 0.1. */
+const kms = (page: Page) =>
+  page.evaluate((dist) => {
+    const share = (id: string) => Number(/scaleX\((.+)\)/.exec(document.getElementById(id)!.style.transform)![1]);
+    return { card: share("status-fill") * dist, hud: share("hud-progress") * dist };
+  }, DIST);
+const apart = async (page: Page) => {
+  const { card, hud } = await kms(page);
+  return Math.abs(card - hud);
+};
+/** Spots the figures cheer for from now on, see upcoming.e2e.ts. */
+const watchConfetti = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.__passed = [];
+    w.__live.view.add({ frame: (f: any) => w.__passed.push(...f.spots.filter((s: any) => s.passedNow).map((s: any) => s.name)), dispose() {} });
   });
-  const topics: string[] = [];
-  await page.routeWebSocket(/127\.0\.0\.1:54321/, (ws) => {
-    ws.onMessage((raw) => {
-      // Realtime sends [join_ref, ref, topic, event, payload], older versions an object.
-      const m = JSON.parse(String(raw));
-      const [joinRef, ref, topic, event, payload] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
-      const send = (e: string, r: string | null, p: unknown) => ws.send(JSON.stringify(Array.isArray(m) ? [joinRef, r, topic, e, p] : { join_ref: joinRef, ref: r, topic, event: e, payload: p }));
-      if (event === "phx_join") {
-        topics.push(topic);
-        const changes = (payload.config?.postgres_changes ?? []).map((c: object, i: number) => ({ ...c, id: i + 1 }));
-        send("phx_reply", ref, { status: "ok", response: { postgres_changes: changes } });
-        send("system", null, { status: "ok", extension: "postgres_changes", message: "Subscribed to PostgreSQL", channel: topic });
-      } else send("phx_reply", ref, { status: "ok", response: {} });
-    });
-  });
-  return { start, topics };
+async function openStage(page: Page) {
+  await page.locator("#stage").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 200 });
 }
 
 test("Kachel, Spots und 3D-Ansicht zeigen dieselben Live-Daten", async ({ page }) => {
@@ -66,4 +52,179 @@ test("Kachel, Spots und 3D-Ansicht zeigen dieselben Live-Daten", async ({ page }
     .toBeLessThanOrEqual(1);
   // One channel for the race and one for the telemetry, shared by all parts of the page.
   expect(topics.sort()).toEqual([`realtime:race:${SLUG}`, `realtime:telemetry:${SLUG}`]);
+});
+
+test("Nach einem Ladefehler und nach einem geschlossenen Kanal kommen die Daten von selbst", async ({ page }) => {
+  const project = await fakeProject(page);
+  project.down = true;
+  await page.goto(`/${SLUG}`);
+  await expect(page.locator("#spot-list")).toContainText("Sie kommen von selbst, sobald die Verbindung wieder steht.", { timeout: 20_000 });
+  await expect(page.locator("#board")).toContainText("Sie kommen von selbst, sobald die Verbindung wieder steht.");
+
+  project.down = false;
+  await expect(page.locator("#spot-list .name")).toHaveText("Anna und Ben", { timeout: 20_000 });
+  await expect(page.locator("#board")).toContainText("Noch ruhig hier.");
+
+  const topic = `realtime:race:${SLUG}`;
+  const joins = () => project.topics.filter((t) => t === topic).length;
+  expect(joins()).toBe(1);
+  project.close(topic);
+  await expect(page.locator("#board")).toContainText("Die Nachrichten sind gerade nicht erreichbar.");
+  await expect(page.locator("#board")).toContainText("Noch ruhig hier.", { timeout: 20_000 });
+  expect(joins()).toBe(2);
+});
+
+test("Ein geschlossener Telemetrie-Kanal öffnet neu und holt die verpassten Punkte", async ({ page }) => {
+  const project = await fakeProject(page);
+  const all = project.tables.telemetry;
+  project.tables.telemetry = all.slice(0, 60);
+  await page.goto(`/${SLUG}`);
+  await expect(page.locator("#status-phase")).toHaveText("Live · geschätzt", { timeout: 20_000 });
+  await expect(page.locator("#status-basis")).toContainText("Zuletzt gemessen bei");
+  const topic = `realtime:telemetry:${SLUG}`;
+  project.close(topic);
+  project.tables.telemetry = all;
+  await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 20_000 });
+  expect(project.topics.filter((t) => t === topic).length).toBe(2);
+});
+
+test("Start nicht gedrückt: Kachel und 3D-Ansicht rechnen ab dem geplanten Start, danach beide ab dem gedrückten", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  const row = { ...project.tables.races[0], planned_start: new Date(Date.now() - 600_000).toISOString(), actual_start: null };
+  project.tables.races = [row];
+  project.tables.telemetry = [];
+  project.tables.spots = [project.spot(1, "Früher Spot", 1), project.spot(2, "Später Spot", 30)];
+  await page.goto(`/${SLUG}`);
+  await openStage(page);
+
+  await expect(page.locator("#status-phase")).toHaveText("Live · geschätzt", { timeout: 20_000 });
+  await expect(page.locator("#play")).toBeHidden();
+  for (const note of await page.getByText("Probelauf mit Dimas Daten").all()) await expect(note).toBeHidden();
+  await expect(page.locator("#hud-who")).toContainText("geplanter Start");
+  // 10 min at 5:20 /km.
+  await expect.poll(async () => (await kms(page)).card).toBeGreaterThan(1.8);
+  await expect.poll(() => apart(page)).toBeLessThanOrEqual(0.05);
+
+  await watchConfetti(page);
+  project.change("races", "UPDATE", { ...row, actual_start: new Date(Date.now() - 1000).toISOString() });
+  await expect.poll(async () => Math.max(...Object.values(await kms(page))), { timeout: 10_000 }).toBeLessThan(0.2);
+  await expect(page.locator("#hud-who")).not.toContainText("geplanter");
+  await expect(page.locator("#play")).toBeHidden();
+  // The view runs 30 s behind the clock, from then on the two are together again.
+  await page.waitForTimeout(31_000);
+  await expect.poll(() => apart(page)).toBeLessThanOrEqual(0.05);
+  expect((await kms(page)).card).toBeLessThan(0.3);
+  // The early spot is ahead again and nobody has cheered for the jump.
+  await expect(page.locator("#hud-next")).toContainText("Früher Spot");
+  expect(await page.evaluate(() => (window as any).__passed)).toEqual([]);
+});
+
+test("Offene Seite: zur geplanten Startzeit geht die 3D-Ansicht live, ohne dass eine Zeile sich ändert", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  const row = { ...project.tables.races[0], actual_start: null };
+  project.tables.races = [row];
+  project.tables.telemetry = [];
+  await page.goto(`/${SLUG}`);
+  await openStage(page);
+  // Loading the view can take a while without a graphics card, so the start comes when it is there.
+  project.change("races", "UPDATE", { ...row, planned_start: new Date(Date.now() + 8000).toISOString() });
+  await expect(page.locator("#status-phase")).toContainText("Start in");
+  await expect(page.locator("#play")).toBeVisible();
+  await expect(page.locator("#status-phase")).toHaveText("Live · geschätzt", { timeout: 15_000 });
+  await expect(page.locator("#play")).toBeHidden({ timeout: 3000 });
+});
+
+test("Start nicht gedrückt, die Uhr sendet: Kachel und 3D-Ansicht zeigen die Messung", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  project.tables.races = [{ ...project.tables.races[0], actual_start: null }];
+  await page.goto(`/${SLUG}`);
+  await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 20_000 });
+  await openStage(page);
+  await expect(page.locator("#hud-live")).toBeVisible();
+  await expect.poll(() => apart(page)).toBeLessThanOrEqual(0.05);
+});
+
+test("Ohne Verbindung zählt die Kachel keine km neben dem Probelauf", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // The race file has the planned start, so the browser gets a time 10 minutes after it.
+  await page.clock.install({ time: new Date("2027-03-14T07:40:00Z") });
+  const project = await fakeProject(page);
+  project.down = true;
+  await page.goto(`/${SLUG}`);
+  await openStage(page);
+  await expect(page.locator("#status-phase")).toHaveText("Keine Daten", { timeout: 20_000 });
+  await expect(page.locator("#hero-phase")).toHaveText("Keine Daten");
+  await expect(page.locator("#status-big")).toHaveText("k. A.");
+  // No times next to "Keine Daten".
+  await expect(page.locator("#split-body tr").first()).toHaveText("5 km···");
+  await expect(page.locator("#split-body")).not.toContainText(/Prognose|geschätzt/);
+  await expect(page.locator("#play")).toBeVisible();
+  await expect(page.locator("#controls").getByText("Probelauf mit Dimas Daten")).toBeVisible();
+});
+
+test("Offizielle Zielzeit: Kachel und 3D-Ansicht stehen beide im Ziel, eine Sichtung am Ziel reicht nicht", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  project.tables.races = [{ ...project.tables.races[0], actual_start: null }];
+  const cp = (n: number, row: object) => ({ id: `00000000-0000-4000-b000-${String(n).padStart(12, "0")}`, race_slug: SLUG, net_sec: null, seen_at: null, author_name: "Anna", created_by: null, created_at: project.iso(3500), ...row });
+  project.tables.checkpoints = [cp(1, { km: 42.19, src: "seen", seen_at: project.iso(3500) })];
+  await page.goto(`/${SLUG}`);
+  await openStage(page);
+  await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 20_000 });
+  await expect(page.locator("#hud-place")).toContainText("läuft");
+
+  // The watch is at km 12: the net time counts from the mat, the view from the planned start.
+  project.change("checkpoints", "INSERT", cp(2, { km: 42.195, src: "official", net_sec: 3500 }));
+  await expect(page.locator("#status-phase")).toHaveText("Im Ziel");
+  await expect(page.locator("#hud-place")).toHaveText("im Ziel");
+  await expect(page.locator("#hud-km")).toHaveText("42,2");
+  await expect(page.locator("#hud-time")).toHaveText("58:20");
+});
+
+test("hamburg-2026: mit Ergebnis bleibt es bei der Aufzeichnung, auch nach einer Sichtung und ohne gedrückten Start", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  const slug = "hamburg-2026";
+  project.tables.races = [{ ...project.tables.races[0], slug, planned_start: "2026-10-25T08:45:00Z", actual_start: null, target_sec: 6000, distance_km: 21.0975 }];
+  project.tables.checkpoints = [{ id: "00000000-0000-4000-b000-000000000001", race_slug: slug, km: 20, src: "seen", net_sec: null, seen_at: "2026-10-25T10:20:00Z", author_name: "Anna", created_by: null, created_at: "2026-10-25T10:20:00Z" }];
+  project.tables.telemetry = [];
+  project.tables.spots = [{ ...project.spot(1, "Anna und Ben", 15), race_slug: slug }];
+  await page.goto(`/${slug}`);
+  await openStage(page);
+  await expect(page.locator("#next-block")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  await expect(page.locator("#status-phase")).toHaveText("Im Ziel");
+  await expect(page.locator("#play")).toBeVisible();
+  await expect(page.locator("#hud-who")).toContainText("geplanter Start 09:45");
+});
+
+test("Einstellungen: Hinweis, wenn ein alter Start ohne Ziel die Live-Daten sperrt, und kein LiveTrack-Feld mehr", async ({ page }) => {
+  const project = await fakeProject(page);
+  await project.signIn("00000000-0000-4000-9000-000000000001", { is_anonymous: false, email: "admin@example.org" });
+  project.functions.is_admin = true;
+  const old = { ...project.tables.races[0], actual_start: new Date(Date.now() - 8 * 3600_000).toISOString() };
+  project.tables.races = [old];
+  await page.goto(`/${SLUG}#einstellungen`);
+  const warning = page.locator("#run-old");
+  await expect(warning).toBeVisible({ timeout: 20_000 });
+  await expect(warning).toContainText("Der Start ist über 7 Stunden her");
+  await expect(page.locator("#admin-block")).toBeVisible();
+  await expect(page.locator("#einstellungen")).not.toContainText("LiveTrack");
+  project.change("races", "UPDATE", { ...old, actual_start: null });
+  await expect(warning).toBeHidden();
+
+  // Nobody pressed the start: the finish works from the planned one on.
+  await expect(page.locator("#go-btn")).toBeEnabled();
+  await page.locator("#fin-btn").click();
+  await expect(page.locator("#run-hint")).toHaveText("Im Ziel eingetragen.");
+  project.change("races", "UPDATE", { ...old, actual_start: null, finished_at: project.iso(3600) });
+  await expect(page.locator("#fin-btn")).toBeDisabled();
+  await expect(page.locator("#go-btn")).toBeDisabled();
+  await expect(warning).toBeHidden();
+  // Left over from a rehearsal the day before.
+  project.change("races", "UPDATE", { ...old, actual_start: project.iso(-80_000), finished_at: project.iso(-79_000) });
+  await expect(warning).toContainText("das Ziel liegt vor dem geplanten Start");
 });

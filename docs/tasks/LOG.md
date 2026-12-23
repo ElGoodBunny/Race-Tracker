@@ -20,6 +20,12 @@ Korrekturen von Dima stehen mit Datum und Begründung unter der Tabelle. Ein Pro
 |---|---|---|---|---|---|---|---|---|---|
 | 075 | 18.12.2026 | Logik | hoch | Sonnet | 3, alle grün | 2 und eine Nachprüfung | 3 Umgehungen mit echten Commits, 4 Mutationen ohne roten Test, 1 Fehler aus dem Umbau, 1 Fehlalarm der Regel | | |
 | 076 | 18.12.2026 | Doku | hoch | Fable | 3, alle grün | 2 und eine Nachprüfung | 15 in Runde 1 (gefälschte Abnahme möglich, Probealarm ohne Sperre, Paketdatei ungeschützt), 3 in Runde 2 am Paket-Merge | | |
+| 078 | 23.12.2026 | Daten | hoch | Opus | nicht gelaufen | 1 vor dem Bau, 3 über den ganzen Stand | 7 vor dem Bau, danach die Kopie für `milestones` und der Schritt `details` nachgezogen | | |
+| 079 | 23.12.2026 | Logik | normal | Opus | nicht gelaufen | 3 über den ganzen Stand | 0 an der Logik | | |
+| 080 | 23.12.2026 | Oberfläche | normal | Opus | nicht gelaufen | 3 über den ganzen Stand | geschätzte Zeiten in der Tabelle neben gemessenen auf der Karte, behoben | | |
+| 077 | 23.12.2026 | Datenbank | hoch | Opus | nur die Git-Tore, alle grün | entfällt | Probealarm: vier gelockerte Regeln. Tore 0 von 4 gefunden, vorhandene RLS-Tests 1 von 4, mit den neuen Tests 4 von 4 | | |
+
+Zu 078 bis 080 und dem Probealarm: Sie liefen in der Nacht zum 23.12. in der Cloud auf einem Sammelbranch, mit der Hauptsitzung als Disponent und Integrator. Die elf Tore aus `scripts/gate.ts` passen nicht zu einem Sammelbranch und liefen deshalb nicht. Stattdessen liefen Typecheck, alle Unit-Tests, alle Browser-Tests, Audit, gitleaks und semgrep einzeln über den Endstand. Drei Prüfrunden (Fable 5.2 und Opus 5.6) lasen den ganzen Stand, nicht das einzelne Paket.
 
 Zu 075 und 076: Beide liefen am 18.12. mit der Hauptsitzung als Disponent, bevor es die Rollendateien gab. Umsetzer und Gegenleser waren eigene Agenten mit frischem Kontext.
 

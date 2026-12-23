@@ -1,7 +1,7 @@
 // Status card "Wo ist Dima?" (docs/tasks/027-claude-statuskarte.md). Texts and order from renderStatus() in
 // legacy/hamburg-2026.html. Pure, so every phase is tested. The page sets everything with textContent.
 import type { Phase } from "../estimate";
-import { fmtAgo, fmtClock, fmtDur, fmtKm, fmtPace } from "../format";
+import { fmtAgo, fmtClock, fmtDay, fmtDur, fmtKm, fmtPace } from "../format";
 import type { LiveEstimate } from "./live-estimate";
 
 export interface StatusView {
@@ -64,6 +64,20 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
     };
   }
 
+  // No checkpoint for hours. The estimate still counts, but its km and times would be made up.
+  if (est.phase === "stale") {
+    return {
+      tone: "",
+      phaseText: "Keine Daten",
+      big: "k. A.",
+      unit: "",
+      stats: [["Start am", fmtDay(est.t0, tz)], ["Startzeit", clock(est.t0)], ["Zielzeit", fmtDur(targetSec)]],
+      chip: { kind: "plan", text: "Plan" },
+      basis: [{ text: "Gerade kommt nichts von der Strecke an. Sobald etwas da ist, steht es hier." }],
+      progress: 0,
+    };
+  }
+
   const forecast = `Prognose ${fmtDur(est.netSec)}.`;
   if (est.live) {
     const { measured, km, at } = est.live;
@@ -83,8 +97,8 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
 
   const last = est.last;
   return {
-    tone: est.phase === "stale" ? "" : "live",
-    phaseText: est.phase === "arriving" ? "Gleich im Ziel" : est.phase === "stale" ? "Keine Daten" : "Live · geschätzt",
+    tone: "live",
+    phaseText: est.phase === "arriving" ? "Gleich im Ziel" : "Live · geschätzt",
     big: fmtKm(est.km),
     unit: "km",
     stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],

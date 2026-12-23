@@ -13,6 +13,7 @@ import Pinboard from "../components/Pinboard.astro";
 import Status from "../components/Status.astro";
 import Spots from "../components/Spots.astro";
 import Splits from "../components/Splits.astro";
+import ResultCourse from "../components/ResultCourse.astro";
 import Settings from "../components/Settings.astro";
 import Nav from "../components/Nav.astro";
 import Faq from "../components/Faq.astro";
@@ -42,6 +43,7 @@ const live: LiveRace | null = existsSync(`public/data/${race.slug}/scene.json`)
       city: race.city,
       note: race.slug === recording ? "Aufzeichnung vom Renntag" : "Probelauf mit Dimas Daten aus Hamburg",
       targetSec: race.targetSec,
+      netSec: net,
       plannedStart: race.plannedStart,
       timezone: race.timezone,
       bib: race.bib,
@@ -109,7 +111,9 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   {!done && <Follow slug={race.slug} runner={race.runner} />}
 
   <div class="band">
-    <Splits slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} netSec={net} />
+    <Splits slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} turnKm={race.turnKm} netSec={net}>
+      <ResultCourse race={race} />
+    </Splits>
   </div>
 
   <Faq waterKm={race.course.waterKm} seaKm={race.course.seaKm} done={done} cta={cta} />

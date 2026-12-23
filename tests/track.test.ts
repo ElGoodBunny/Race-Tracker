@@ -46,6 +46,21 @@ describe("trackToCourse", () => {
     expect(c.km[1]).toBeCloseTo(length(track.slice(0, 3)) * c.scale, 3);
   });
 
+  it("keeps the loop when start and finish are the same point", () => {
+    // About 220 x 170 m, back to the start.
+    const loop: LatLng[] = [[41.38, 2.17], [41.382, 2.17], [41.382, 2.172], [41.38, 2.172], [41.38, 2.17]];
+    const c = trackToCourse(loop, 4, 1);
+    expect(c.route).toEqual(loop);
+    expect(c.km.at(-1)).toBe(1);
+  });
+
+  it("keeps a turning point that lies in line with start and finish, but beyond them", () => {
+    // Out to 41.384, back past the start to 41.379 and on to the finish at 41.381, all on one straight road.
+    const lat = [41.38, 41.382, 41.384, 41.382, 41.38, 41.379, 41.38, 41.381];
+    const c = trackToCourse(lat.map((v): LatLng => [v, 2.17]), 4, 1);
+    expect(c.route.map((p) => p[0])).toEqual([41.38, 41.384, 41.379, 41.381]);
+  });
+
   it("rounds to 6 decimals", () => {
     expect(trackToCourse([[41.1234567, 2.7654321], [41.2, 2.8]], 0, 1).route).toEqual([[41.123457, 2.765432], [41.2, 2.8]]);
   });

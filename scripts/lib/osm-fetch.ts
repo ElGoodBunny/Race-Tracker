@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { overpassQueries, splitBounds, type Bounds, type OverpassElement } from "../../src/lib/osm.ts";
+import { overpassQueries, overpassTimedOut, splitBounds, type Bounds, type OverpassElement } from "../../src/lib/osm.ts";
 
 /** status is undefined when the server did not answer at all. */
 export class OverpassError extends Error {
@@ -99,4 +99,36 @@ export async function loadOsmParts(
 
 function buildingsQuery(b: Bounds): string {
   return overpassQueries(b).find((q) => q.category === "buildings")!.query;
+}
+
+const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+// One request. 502/504 and no answer (network error or 200 s silence) become OverpassError for withRetry.
+async function request(url: string, query: string): Promise<OverpassElement[]> {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), headers: { "User-Agent": "race-tracker (github.com/Infopibe/race-tracker)" }, signal: AbortSignal.timeout(200_000) });
+  } catch (e) {
+    throw new OverpassError(`no answer (${(e as Error).message})`);
+  }
+  if (!res.ok) throw new OverpassError(`HTTP ${res.status}`, res.status);
+  const json = await res.json();
+  if (overpassTimedOut(json)) throw new OverpassError(json.remark, res.status);
+  return json.elements;
+}
+
+// Tries each server in turn, each with retries. Throws if all fail.
+export async function fetchPart(label: string, query: string): Promise<OverpassElement[]> {
+  for (const url of ENDPOINTS) {
+    try {
+      console.log(`${label}: ${url} ...`);
+      const elements = await withRetry(() => request(url, query), {
+        onRetry: (err, ms) => console.warn(`  ${err.message}, retry in ${ms / 1000} s`),
+      });
+      console.log(`  ${label}: ${elements.length} elements`);
+      return elements;
+    } catch (e) {
+      console.warn(`  failed: ${(e as Error).message}`);
+    }
+  }
+  throw new Error(`${label}: all servers failed`);
 }

@@ -3,24 +3,25 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  checkLiveTrack,
+  canFinish,
   checkSettings,
   checkSplit,
+  deletableCheckpoints,
   deleteSplit,
   isoToLocal,
-  liveTrackStatus,
   localToIso,
   loadRole,
   loginRedirect,
   officialSplits,
   saveSettings,
   sendMagicLink,
-  setLiveTrack,
   setRaceTimes,
   setSplit,
   splitKm,
+  startExpired,
 } from "../src/lib/live/admin";
 import type { CheckpointRow } from "../src/lib/live/supabase";
+import { raceWindow } from "../supabase/functions/_shared/phone";
 
 const SLUG = "barcelona-2027";
 type Row = Record<string, unknown>;
@@ -108,19 +109,6 @@ describe("checkSettings", () => {
   });
 });
 
-describe("checkLiveTrack", () => {
-  it("accepts a link from livetrack.garmin.com", () => {
-    expect(checkLiveTrack(" https://livetrack.garmin.com/session/abc/token/XYZ ")).toEqual({ url: "https://livetrack.garmin.com/session/abc/token/XYZ" });
-  });
-  it("refuses other hosts before the database does", () => {
-    const error = "Nur Links von livetrack.garmin.com.";
-    expect(checkLiveTrack("http://livetrack.garmin.com/session/a")).toEqual({ error });
-    expect(checkLiveTrack("https://livetrack.garmin.com.evil.example/x")).toEqual({ error });
-    expect(checkLiveTrack("https://user@livetrack.garmin.com/x")).toEqual({ error });
-    expect(checkLiveTrack("")).toEqual({ error: "Füg den Link aus der Garmin-Mail ein." });
-  });
-});
-
 describe("split entry", () => {
   it("cuts the km to three places so the finish stays inside the race", () => {
     expect(splitKm(21.0975)).toBe(21.097);
@@ -133,10 +121,16 @@ describe("split entry", () => {
     expect(checkSplit("10", "52")).toEqual({ error: "Zeit als mm:ss oder h:mm:ss." });
     expect(checkSplit("", "52:30")).toEqual({ error: "Wähl einen Punkt." });
   });
+  const cp = (id: string, km: number, src: "official" | "seen", seen_at: string | null = null): CheckpointRow =>
+    ({ id, race_slug: SLUG, km, src, net_sec: src === "official" ? 60 * km * 5 : null, seen_at, created_by: "u", created_at: "", author_name: "" }) as CheckpointRow;
   it("lists official splits by km, sightings stay out", () => {
-    const cp = (id: string, km: number, src: "official" | "seen"): CheckpointRow =>
-      ({ id, race_slug: SLUG, km, src, net_sec: src === "official" ? 60 * km * 5 : null, seen_at: null, created_by: "u", created_at: "", author_name: "" }) as CheckpointRow;
     expect(officialSplits([cp("b", 10, "official"), cp("s", 7, "seen"), cp("a", 5, "official")]).map((c) => c.id)).toEqual(["a", "b"]);
+  });
+  it("offers the admin the sightings of the guests too, the newest first, the crew only what RLS lets it delete", () => {
+    const all = [cp("b", 10, "official"), cp("old", 30, "seen", "2027-03-14T08:00:00+00:00"), cp("new", 7, "seen", "2027-03-14T08:00:00.5+00:00"), cp("a", 5, "official")];
+    expect(deletableCheckpoints(all, { admin: true, crew: false }).map((c) => c.id)).toEqual(["a", "b", "new", "old"]);
+    expect(deletableCheckpoints(all, { admin: false, crew: true }).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(deletableCheckpoints(all, null).map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
 
@@ -176,14 +170,65 @@ describe("writes", () => {
     ]);
   });
   it("passes refusals on as text", async () => {
-    const { client } = fakeClient({ rpc: { set_livetrack_link: { error: { code: "22023", message: "livetrack link not allowed" } } } });
-    expect(await setLiveTrack(client, SLUG, "https://livetrack.garmin.com/x")).toEqual({ error: "Nur Links von livetrack.garmin.com." });
+    const { client } = fakeClient({ rpc: { set_race_times: { error: { code: "42501", message: "permission denied for race times" } } } });
+    expect(await setRaceTimes(client, SLUG, null, null)).toEqual({ error: "Du hast hier nur Leserechte." });
   });
-  it("reads only whether a link is set", async () => {
-    const { client } = fakeClient({ rpc: { livetrack_link_status: { data: [{ is_set: true, updated_at: "2027-03-13T18:00:00+00:00" }] } } });
-    expect(await liveTrackStatus(client, SLUG)).toEqual({ isSet: true, at: Date.parse("2027-03-13T18:00:00Z") });
-    const empty = fakeClient({ rpc: { livetrack_link_status: { data: [{ is_set: false, updated_at: null }] } } });
-    expect(await liveTrackStatus(empty.client, SLUG)).toEqual({ isSet: false, at: null });
+});
+
+describe("startExpired", () => {
+  const START = Date.parse("2027-03-14T07:30:00Z");
+  const race = (actual_start: string | null, finished_at: string | null = null) => ({ planned_start: null, actual_start, finished_at });
+  const pressed = race("2027-03-14T07:30:00+00:00");
+  it("is the moment from which the server drops every point: 7 h after a pressed start without a finish", () => {
+    expect(startExpired(pressed, START + 7 * 3600_000)).toBe(false);
+    expect(startExpired(pressed, START + 7 * 3600_000 + 1)).toBe(true);
+    expect(startExpired(pressed, START + 5 * 86400_000)).toBe(true);
+    // The same border as in the function.
+    const w = raceWindow(pressed)!;
+    expect([startExpired(pressed, w.to), startExpired(pressed, w.to + 1)]).toEqual([false, true]);
+  });
+  it("also for a finish from before the planned start, left over from a rehearsal: that closes the window too", () => {
+    const planned_start = "2027-03-14T07:30:00Z";
+    const at = START + 1800_000;
+    for (const actual_start of ["2027-03-13T11:30:00Z", null]) {
+      const old = { planned_start, actual_start, finished_at: "2027-03-13T11:35:00Z" };
+      expect(startExpired(old, at)).toBe(true);
+      expect(raceWindow(old)!.to).toBeLessThan(START);
+    }
+    expect(startExpired({ planned_start, actual_start: planned_start, finished_at: "2027-03-14T11:15:00Z" }, at)).toBe(false);
+  });
+  it("is quiet before the start, after a finish and without a row", () => {
+    const late = START + 5 * 86400_000;
+    expect(startExpired(race(null), late)).toBe(false);
+    expect(startExpired(race("2027-03-14T07:30:00Z", "2027-03-14T11:05:00Z"), late)).toBe(false);
+    expect(startExpired(null, late)).toBe(false);
+  });
+});
+
+describe("canFinish", () => {
+  const START = Date.parse("2027-03-14T07:30:00Z");
+  const race = (r: { actual_start?: string; finished_at?: string } = {}) => ({ planned_start: "2027-03-14T07:30:00Z", actual_start: null, finished_at: null, ...r });
+  it("with a pressed start, until there is a finish", () => {
+    expect(canFinish(race({ actual_start: "2027-03-14T07:25:00Z" }), START)).toBe(true);
+    expect(canFinish(race({ actual_start: "2027-03-14T07:31:00Z", finished_at: "2027-03-14T11:15:00Z" }), START + 5 * 3600_000)).toBe(false);
+    expect(canFinish(null, START)).toBe(false);
+  });
+  it("not with an expired start, a rehearsal from the day before would end the race with a time of 20 hours", () => {
+    const old = race({ actual_start: "2027-03-13T11:30:00Z" });
+    expect(startExpired(old, START)).toBe(true);
+    expect(canFinish(old, START)).toBe(false);
+    const { to } = raceWindow(race({ actual_start: "2027-03-14T07:31:00Z" }))!;
+    expect([to, to + 1].map((now) => canFinish(race({ actual_start: "2027-03-14T07:31:00Z" }), now))).toEqual([true, false]);
+  });
+  it("without one from the planned start on, as long as the server takes positions, so the finish can close that window", () => {
+    expect(canFinish(race(), START - 1)).toBe(false);
+    expect(canFinish(race(), START)).toBe(true);
+    const at = START + 13500_000;
+    expect(canFinish(race(), at)).toBe(true);
+    expect(raceWindow(race({ finished_at: new Date(at).toISOString() }))!.to).toBe(at);
+    // Weeks later a stray tap would end the race of Hamburg with a time of 1400 hours.
+    const { to } = raceWindow(race())!;
+    expect([canFinish(race(), to), canFinish(race(), to + 1)]).toEqual([true, false]);
   });
 });
 

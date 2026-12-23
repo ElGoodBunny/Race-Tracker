@@ -7,7 +7,7 @@
 import { pinProfile } from "../figures";
 import { fmtKm, fmtPace } from "../format";
 import { pinPosition } from "./actors";
-import { FIGURE_UNITS } from "./camera";
+import { FIGURE_UNITS, RUNNER_SIDE_UNITS, metresForPixels } from "./camera";
 import type { Layer } from "./layer";
 import type { Track } from "./world";
 
@@ -51,14 +51,23 @@ export const EDGE_PX = 8;
 
 /**
  * Centre x of a label of width w over an anchor at x, pushed sideways so the label stays inside a view of the given
- * width. Anchors outside the view stay as they are, placeLabels leaves those labels out. A label wider than the view
- * is centred.
+ * width, and left of what covers its right edge. Anchors outside the view stay as they are, placeLabels leaves those
+ * labels out. A label wider than the view is centred.
  */
-export function keepInside(x: number, w: number, width: number): number {
+export function keepInside(x: number, w: number, width: number, coveredRight = 0): number {
   if (x < 0 || x > width) return x;
   const lo = w / 2 + EDGE_PX;
-  const hi = width - w / 2 - EDGE_PX;
-  return lo > hi ? width / 2 : Math.min(hi, Math.max(lo, x));
+  const hi = width - coveredRight - w / 2 - EDGE_PX;
+  return lo > hi ? (width - coveredRight) / 2 : Math.min(hi, Math.max(lo, x));
+}
+
+/** Whether the label at the anchor `mark` lies on the runner, who stands from feet to head on screen and is `half` pixels wide to each side. */
+export function onRunner(mark: Pick<LabelBox, "x" | "y" | "w" | "h">, feet: readonly [number, number], head: readonly [number, number], half: number): boolean {
+  return (
+    Math.abs(mark.x - feet[0]) < mark.w / 2 + half &&
+    mark.y - LABEL_GAP_PX > Math.min(feet[1], head[1]) - half &&
+    mark.y - LABEL_GAP_PX - mark.h < Math.max(feet[1], head[1])
+  );
 }
 
 /** A tap at most this many CSS pixels from a pin's balloon hits the pin (docs/tasks/038-claude-spots.md). */
@@ -209,7 +218,11 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: isTapped ? Infinity : (s.passed ? -1e6 : 0) - Math.abs(s.km - km) });
       }
 
-      // km marks while following, on the course at ground level. Last in priority: a mark never hides a name.
+      // km marks while following, on the course at ground level. Last in priority: a mark never hides a name. Nor does it
+      // lie on the runner's legs while he passes it.
+      const head = anchors.get("runner");
+      const feet = f.runner && f.project(f.runner.x, f.runner.y);
+      const half = (RUNNER_SIDE_UNITS * f.figureScale) / metresForPixels(1, f.pose.dist, f.height);
       const marks = new Set(f.mode === "follow" && f.sample ? kmMarks(km, o.distanceKm).map((k) => `km:${k}`) : []);
       for (const id of marks) {
         const k = Number(id.slice("km:".length));
@@ -217,15 +230,16 @@ export function createLabels(container: HTMLElement, track: Track, o: LabelOptio
         setText(l, [mono(String(k)), " km"]);
         const p = track.at(k);
         const at = f.project(p.x, p.y, 0);
-        if (!at) continue;
+        if (!at || (head && feet && onRunner({ x: at[0], y: at[1], w: l.w, h: l.h }, feet, head, half))) continue;
         anchors.set(id, at);
         boxes.push({ id, x: at[0], y: at[1], w: l.w, h: l.h, priority: -2e6 - Math.abs(k - km) });
       }
 
       // Near the left or right edge the label slides into the view instead of being cut off. It stays over its anchor
-      // in height, so it still moves with the figure in the same frame.
+      // in height, so it still moves with the figure in the same frame. The runner's label and the one tapped in the
+      // overview also stay clear of the camera bar.
       for (const b of boxes) {
-        const x = keepInside(b.x, b.w, f.width);
+        const x = keepInside(b.x, b.w, f.width, b.id === "runner" || f.mode === "overview" ? f.coveredRight : 0);
         if (x === b.x) continue;
         b.x = x;
         anchors.set(b.id, [x, b.y]);

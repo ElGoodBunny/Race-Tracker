@@ -1,6 +1,6 @@
 # 077 Probelauf mit drei Paketen
 Besitzer: claude
-Status: offen
+Status: in Arbeit
 Branch: claude/077-probelauf (von `phase-2`, nach dem Merge von 076)
 Roadmap: keine Zeile, Arbeitsweise (`docs/decisions/2026-12-18-agentensystem.md`, Abschnitt "Betrieb"). Klasse Doku, Risiko hoch
 
@@ -43,6 +43,18 @@ Push zu `gitlab`, alles auf `main`, Workflow-Skript, geplante Aufgabe, Änderung
 ## Rückfragen
 
 ## Ergebnis
+Stand 23.12.2026, gelaufen in der Cloud statt auf dem Mac, mit der Hauptsitzung als Disponent und Integrator.
+
+- 078, 079 und 080 sind gebaut und geprüft, mit eigenen Agenten für Bau und Prüfung. Dima musste bis zum Merge nicht eingreifen, die Antwort zur Farbskala lag seit dem 18.12. vor
+- Abweichung: Alle drei liegen mit anderen Korrekturen auf einem Sammelbranch. Das Tor-Skript prüft einen Branch pro Paket und lief deshalb nicht. Prüfpunkte 2 und 6 sind damit **nicht** erfüllt. Was stattdessen lief, steht in `docs/tasks/LOG.md`
+- Probealarm: vier absichtlich gelockerte Regeln auf einem Wegwerf-Branch `probe/spots-pflege`. Die Git-Tore fanden keine, die vorhandenen RLS-Tests eine. Mit den neuen Tests in `tests/rls.test.ts` werden alle vier rot. Der Branch lag nur in der Cloud und kam nie zu `origin`
+
+Drei Schärfungen aus der Auswertung, hier umgesetzt:
+1. `docs/agents/gegenleser.md`: bei einer geänderten Regel genau diese Regel lockern und auf einen roten Test bestehen
+2. `docs/agents/planer.md`: Der Prüfpunkt zu einer Migration nennt, wer abgewiesen werden muss
+3. `docs/agents/umsetzer.md`: Ein grünes Tor `rls` belegt nur, dass es einen neuen Fall gibt
+
+Offen: ein Paket auf eigenem Branch mit allen elf Toren, am Mac. Dabei auch die Ergänzung in `docs/agents/disponent.md` zum Einstieg ohne Planer.
 
 ## Tore
 

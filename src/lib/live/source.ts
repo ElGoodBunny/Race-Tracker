@@ -30,6 +30,17 @@ export interface Source {
 }
 
 /** Columnar format of public/data/<slug>/replay.json, written by scripts/streams-to-replay.ts. */
+/** Race time (s) at which the source reaches this km, to wind the replay to a place on the course. */
+export function timeAtKm(source: Source, km: number): number {
+  let [lo, hi] = [0, source.duration];
+  while (hi - lo > 0.05) {
+    const mid = (lo + hi) / 2;
+    if (source.sampleAt(mid).km < km) lo = mid;
+    else hi = mid;
+  }
+  return km <= 0 ? 0 : hi;
+}
+
 export interface ReplayFile {
   t: number[];
   km: number[];

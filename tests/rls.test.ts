@@ -2,7 +2,7 @@
 // and checks the row level security rules. No Supabase account needed.
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fromOpenMeteo, toRows } from "../src/lib/live/weather";
 
 const ADMIN = "11111111-1111-1111-1111-111111111111";
@@ -39,20 +39,20 @@ async function rowsAs<T>(role: "anon" | "authenticated", uid: string | null, sql
 beforeAll(async () => {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create table auth.users(id uuid primary key);
+    create schema auth; create table auth.users(id uuid primary key, created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     create publication supabase_realtime;
     insert into auth.users values ('${ADMIN}'), ('${GUEST}'), ('${OTHER}'), ('${CREW}'), ('${NOPROFILE}');
-    -- Like Supabase: every new function in public is executable by anon and authenticated directly, not only via PUBLIC.
-    alter default privileges in schema public grant execute on functions to anon, authenticated;`);
+    -- Like Supabase: every new function in public is executable by the API roles directly, not only via PUBLIC,
+    -- and every new table is open to them unless its migration revokes that. RLS does the filtering.
+    alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    grant usage on schema public to anon, authenticated;`);
   const dir = new URL("../supabase/migrations/", import.meta.url);
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
-  // Supabase grants table privileges to these roles by default, RLS does the filtering.
-  await db.exec(`grant usage on schema public to anon, authenticated;
-    grant all on all tables in schema public to anon, authenticated;
-    insert into public.admins values ('${ADMIN}');
+  await db.exec(`insert into public.admins values ('${ADMIN}');
     insert into public.profiles (id, display_name) values ('${ADMIN}', 'Dima'), ('${GUEST}', 'Anna'), ('${OTHER}', 'Ben'), ('${CREW}', 'Carla');
     insert into public.races (slug, distance_km) values ('berlin-2027', 42.195);
     insert into public.race_crew (race_slug, user_id) values ('hamburg-2026', '${CREW}');`);
@@ -179,6 +179,27 @@ describe("official splits", () => {
     expect(rows).toEqual([{ fresh: true }]);
   });
 
+  it("without a session, as in the SQL editor or with the service role, a row keeps its time", async () => {
+    await db.exec(`reset request.jwt.claim.sub;
+      insert into public.messages (race_slug, body, created_by, created_at) values ('hamburg-2026', 'Aus der Sicherung', '${GUEST}', '2026-10-25T10:00:00Z')`);
+    const { rows } = await db.query<{ ok: boolean }>("delete from public.messages where body = 'Aus der Sicherung' returning created_at = '2026-10-25T10:00:00Z' ok");
+    expect(rows).toEqual([{ ok: true }]);
+  });
+
+  it("a backup only comes back as it was with the triggers off: author and limit work without a session too", async () => {
+    // More rows than the limit, by an account with another name today, and one of an account that is gone.
+    const backup = `insert into public.messages (race_slug, body, created_by, author_name, created_at) values
+      ${Array(12).fill(`('hamburg-2026', 'Sicherung', '${GUEST}', 'Anna früher', '2026-10-25T10:00:00Z')`).join(", ")}`;
+    const orphan = "insert into public.messages (race_slug, body, created_by, author_name) values ('hamburg-2026', 'Sicherung', null, 'Weg')";
+    await db.exec("reset request.jwt.claim.sub");
+    await expect(db.exec(backup)).rejects.toThrow(/rate limit/);
+    await expect(db.exec(orphan)).rejects.toThrow(/profile required/);
+    await db.exec(`alter table public.messages disable trigger user; ${backup}; ${orphan}; alter table public.messages enable trigger user`);
+    const { rows } = await db.query<{ a: string; c: number }>("select author_name a, count(*)::int c from public.messages where body = 'Sicherung' group by 1 order by 1");
+    expect(rows).toEqual([{ a: "Anna früher", c: 12 }, { a: "Weg", c: 1 }]);
+    await db.query("delete from public.messages where body = 'Sicherung'");
+  });
+
   it("blocks a second official split per km on direct insert", async () => {
     expect(await as("authenticated", ADMIN, "insert into public.checkpoints(race_slug, km, src, net_sec) values ('hamburg-2026', 10, 'official', 2000)")).toMatch(/duplicate|unique/);
   });
@@ -197,6 +218,11 @@ describe("official splits", () => {
     const seen = async () => (await db.query<{ c: number }>("select count(*)::int c from public.checkpoints where km = 8.1")).rows[0].c;
     await as("authenticated", CREW, "delete from public.checkpoints where km = 8.1");
     expect(await seen()).toBe(1);
+  });
+
+  it("lets the admin delete sightings of guests, a wrong one moves the runner for everybody", async () => {
+    await db.exec(`insert into public.checkpoints (race_slug, km, src, created_by) values ('hamburg-2026', 9.9, 'seen', '${GUEST}')`);
+    expect(await rowsAs("authenticated", ADMIN, "delete from public.checkpoints where km = 9.9 returning src")).toEqual([{ src: "seen" }]);
   });
 });
 
@@ -340,6 +366,9 @@ describe("crew rate limit", () => {
     let last = "";
     for (let i = 0; i < 11; i++) last = await as("authenticated", CREW, `insert into public.checkpoints(race_slug, km, src) values ('hamburg-2026', ${11 + i * 0.1}, 'seen')`);
     expect(last).toBe("ok");
+    for (let i = 0; i < 11; i++) last = await as("authenticated", CREW, `select public.set_official_split('hamburg-2026', ${16 + i * 0.1}, 4800)`);
+    expect(last).toBe("ok");
+    expect((await db.query("select 1 from public.guest_writes where user_id in ($1, $2)", [CREW, ADMIN])).rows).toEqual([]);
   });
 });
 
@@ -349,7 +378,7 @@ describe("function privileges", () => {
     (await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', '${fn}', 'execute') ok`)).rows[0].ok;
   const rpc = ["public.set_livetrack_link(text, text)", "public.livetrack_link_status(text)", "public.set_official_split(text, numeric, integer)", "public.set_race_times(text, timestamptz, timestamptz)"];
   const helpers = ["public.is_admin()", "public.is_crew(text)"];
-  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.touch_updated_at()"];
+  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.stamp_created_at()", "public.touch_updated_at()"];
 
   it("Gäste ohne Login rufen keine Funktion auf", async () => {
     for (const fn of [...rpc, ...helpers, ...triggers]) expect(await can("anon", fn), fn).toBe(false);
@@ -469,5 +498,350 @@ describe("push subscriptions", () => {
     expect(await as("authenticated", NOPROFILE, save(apple("n10")))).toMatch(/push limit/);
     await db.exec(`delete from auth.users where id = '${NOPROFILE}'`);
     expect(await count("push_subscriptions")).toBe(0);
+  });
+});
+
+// The gate only asks for some new case next to a migration (scripts/gate.ts, rls). These tests read the tables and functions
+// from the database, so a rule that a new migration loosens turns red here without a case of its own (077, Probealarm).
+describe("what a guest can never do, whatever the last migration says", () => {
+  const VICTIM = "88888888-8888-8888-8888-888888888888";
+  const STRANGER = "99999999-9999-9999-9999-999999999999"; // has a name, but no row in any other table
+  const NAMELESS = "99999999-9999-9999-9999-000000000000";
+  // One row of someone else per table. Never all rows at once: a single row that a policy refuses fails the whole statement
+  // and hides that the others were open.
+  const inRace = "race_slug = 'rules-a'";
+  const PUBLIC = { checkpoints: inRace, messages: inRace, profiles: `id = '${VICTIM}'`, races: "slug = 'rules-a'", spots: inRace, telemetry: inRace, weather: inRace };
+  const HIDDEN = { admins: `user_id = '${ADMIN}'`, push_sent: "milestone = 'rules'", push_subscriptions: inRace, race_crew: inRace, race_secrets: inRace };
+  // Not even the rights that Supabase gives to every new table.
+  const LOCKED = ["guest_writes"];
+  const visitors = [["anon", null], ["authenticated", STRANGER]] as const;
+
+  /** Runs one statement and takes it back. Returns the number of rows it hit, or the error message. */
+  const attempt = async (role: "anon" | "authenticated", uid: string | null, sql: string): Promise<number | string> => {
+    let result: number | string = "";
+    await db.transaction(async (tx) => {
+      await tx.exec(`set local request.jwt.claim.sub='${uid ?? ""}'; set local role ${role}`);
+      try {
+        const r = await tx.query(sql);
+        result = r.affectedRows || r.rows.length;
+      } catch (e) {
+        result = `denied: ${(e as Error).message.split("\n")[0]}`;
+      }
+      await tx.rollback();
+    });
+    return result;
+  };
+
+  /** STRANGER starts over: no rows left (a race takes only 3 spots per guest) and none counted. */
+  const startOver = async (table: string) => {
+    await db.query(`delete from public.${table} where created_by = $1`, [STRANGER]);
+    await db.query("delete from public.guest_writes where user_id = $1", [STRANGER]);
+  };
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id) values ('${VICTIM}'), ('${STRANGER}'), ('${NAMELESS}');
+      insert into public.profiles (id, display_name) values ('${VICTIM}', 'Vera'), ('${STRANGER}', 'Fremd');
+      insert into public.races (slug, distance_km) values ('rules-a', 42.195), ('rules-b', 42.195), ('rules-c', 42.195), ('rules-d', 42.195);
+      insert into public.race_crew values ('rules-a', '${VICTIM}');
+      insert into public.race_secrets (race_slug, livetrack_url) values ('rules-a', 'https://livetrack.garmin.com/session/rules');
+      insert into public.telemetry (race_slug, recorded_at, source, km) values ('rules-a', now(), 'phone', 5);
+      insert into public.weather (race_slug, valid_at, model) values ('rules-a', now(), 'best_match');
+      insert into public.spots (race_slug, name, km, created_by) values ('rules-a', 'Ecke', 5, '${VICTIM}');
+      insert into public.messages (race_slug, body, created_by) values ('rules-a', 'Hopp', '${VICTIM}');
+      insert into public.checkpoints (race_slug, km, src, created_by) values ('rules-a', 5, 'seen', '${VICTIM}');
+      insert into public.push_subscriptions (race_slug, user_id, endpoint, p256dh, auth)
+        values ('rules-a', '${VICTIM}', 'https://web.push.apple.com/rules', '${"B".padEnd(87, "x")}', '${"a".repeat(22)}');
+      insert into public.push_sent (subscription_id, start_at, milestone) select id, now(), 'rules' from public.push_subscriptions where race_slug = 'rules-a';`);
+  });
+  afterAll(async () => {
+    await db.exec(`delete from public.races where slug like 'rules-%'; delete from auth.users where id in ('${VICTIM}', '${STRANGER}', '${NAMELESS}')`);
+  });
+
+  it("every table is either public to read or hidden, a new one has to be sorted in here", async () => {
+    const { rows } = await db.query<{ t: string }>("select tablename t from pg_tables where schemaname = 'public' order by 1");
+    expect(rows.map((r) => r.t)).toEqual([...Object.keys({ ...PUBLIC, ...HIDDEN }), ...LOCKED].sort());
+    for (const [role, uid] of visitors) for (const t of Object.keys(HIDDEN)) expect(await attempt(role, uid, `select * from public.${t}`), `${role} ${t}`).toBe(0);
+  });
+
+  it.each(Object.entries({ ...PUBLIC, ...HIDDEN }))("changes or deletes no row of others in %s", async (table, where) => {
+    expect((await db.query(`select 1 from public.${table} where ${where}`)).rows, "without a row this proves nothing").toHaveLength(1);
+    // Every column on its own and set to itself, so that no trigger or check constraint steps in for an open policy.
+    const cols = (await db.query<{ c: string }>("select column_name c from information_schema.columns where table_schema = 'public' and table_name = $1 and is_identity = 'NO'", [table])).rows;
+    for (const [role, uid] of visitors) {
+      for (const { c } of cols) expect(await attempt(role, uid, `update public.${table} set ${c} = ${c} where ${where}`), `${role} update ${c}`).toBe(0);
+      expect(await attempt(role, uid, `delete from public.${table} where ${where}`), `${role} delete`).toBe(0);
+    }
+  });
+
+  // created_by is a real account with a name, so the author trigger is satisfied and only the policy is left to refuse.
+  it.each([
+    ["spots", `(race_slug, name, km, created_by) values ('rules-b', 'x', 5, '${VICTIM}')`],
+    ["messages", `(race_slug, body, created_by) values ('rules-b', 'x', '${VICTIM}')`],
+    ["checkpoints", `(race_slug, km, src, created_by) values ('rules-b', 6, 'seen', '${VICTIM}')`],
+    ["profiles", `(id, display_name) values ('${NAMELESS}', 'x')`],
+    ["races", "(slug, distance_km) values ('rules-x', 10)"],
+  ])("adds nothing to %s for someone else", async (table, row) => {
+    for (const [role, uid] of visitors) expect(await attempt(role, uid, `insert into public.${table} ${row}`), role).toMatch(/row-level security/);
+  });
+
+  it.each([
+    ["spots", "(race_slug, name, km, author_name) values ('rules-b', 'x', 5, 'Dima') returning author_name"],
+    ["messages", "(race_slug, body, author_name) values ('rules-b', 'x', 'Dima') returning author_name"],
+    ["checkpoints", "(race_slug, km, src, author_name) values ('rules-b', 6, 'seen', 'Dima') returning author_name"],
+  ])("signs an entry in %s only with the name from the profile", async (table, row) => {
+    expect(await rowsAs("authenticated", STRANGER, `insert into public.${table} ${row}`)).toEqual([{ author_name: "Fremd" }]);
+  });
+
+  // Spread over four races, because a race takes only 3 spots per guest.
+  it.each([
+    ["spots", (slug: string, i: number) => `(race_slug, name, km) values ('${slug}', 'x', ${i + 1})`],
+    ["messages", (slug: string) => `(race_slug, body) values ('${slug}', 'x')`],
+    ["checkpoints", (slug: string, i: number) => `(race_slug, km, src) values ('${slug}', ${i + 1}, 'seen')`],
+  ])("adds at most 10 rows to %s in 10 minutes", async (table, row) => {
+    await startOver(table);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row(`rules-${"abcd"[i % 4]}`, i)}`));
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(results[10]).toMatch(/rate limit/);
+  });
+
+  // The policies let a guest send created_at along. The page sorts by it.
+  it.each([
+    ["spots", (slug: string, i: number, at: string) => `(race_slug, name, km, created_at) values ('${slug}', 'x', ${i + 1}, '${at}')`],
+    ["messages", (slug: string, _i: number, at: string) => `(race_slug, body, created_at) values ('${slug}', 'x', '${at}')`],
+    ["checkpoints", (slug: string, i: number, at: string) => `(race_slug, km, src, created_at) values ('${slug}', ${i + 1}, 'seen', '${at}')`],
+  ])("gets around the limit of %s with no time of its own, neither an old one nor one in the future", async (table, row) => {
+    await startOver(table);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row(`rules-${"abcd"[i % 4]}`, i, i % 2 ? "2099-01-01" : "2000-01-01")}`));
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(results[10]).toMatch(/rate limit/);
+    const { rows } = await db.query<{ off: number }>(`select count(*)::int off from public.${table} where created_by = $1 and abs(extract(epoch from now() - created_at)) > 60`, [STRANGER]);
+    expect(rows[0].off).toBe(0);
+  });
+
+  // The limit counted the rows that were still there: 200 times enter and delete in turns, and all 200 went through.
+  it.each([
+    ["spots", "(race_slug, name, km) values ('rules-b', 'x', 5)"],
+    ["messages", "(race_slug, body) values ('rules-b', 'x')"],
+    ["checkpoints", "(race_slug, km, src) values ('rules-b', 6, 'seen')"],
+  ])("gets no new tries in %s by deleting its own entries", async (table, row) => {
+    await startOver(table);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row}`));
+      expect(await as("authenticated", STRANGER, `delete from public.${table} where created_by = '${STRANGER}'`)).toBe("ok");
+    }
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(results[10]).toMatch(/rate limit/);
+    // Ten minutes later the next one goes through and clears away the old ones.
+    await db.query("update public.guest_writes set at = at - interval '10 minutes' where user_id = $1", [STRANGER]);
+    expect(await as("authenticated", STRANGER, `insert into public.${table} ${row}`)).toBe("ok");
+    expect((await db.query("select tbl from public.guest_writes where user_id = $1", [STRANGER])).rows).toEqual([{ tbl: table }]);
+  });
+
+  it("counts each table and each guest on its own, and not what was refused", async () => {
+    await startOver("messages");
+    const ofVictim = async () => (await db.query("select 1 from public.guest_writes where user_id = $1", [VICTIM])).rows.length;
+    const before = await ofVictim();
+    for (let i = 0; i < 10; i++) expect(await as("authenticated", STRANGER, "insert into public.messages (race_slug, body) values ('rules-b', 'x')")).toBe("ok");
+    expect(await as("authenticated", STRANGER, "insert into public.messages (race_slug, body) values ('rules-b', 'x')")).toMatch(/rate limit/);
+    expect(await as("authenticated", STRANGER, "insert into public.checkpoints (race_slug, km, src) values ('rules-b', 6, 'seen')")).toBe("ok");
+    expect(await as("authenticated", VICTIM, "insert into public.messages (race_slug, body) values ('rules-b', 'x')")).toBe("ok");
+    // In someone else's name the policy refuses it, so it does not use up their tries either.
+    expect(await as("authenticated", STRANGER, `insert into public.messages (race_slug, body, created_by) values ('rules-b', 'x', '${VICTIM}')`)).toMatch(/row-level security/);
+    expect(await ofVictim()).toBe(before + 1);
+  });
+
+  it("neither reads nor empties the table the limit counts in, crew and admin cannot either", async () => {
+    const before = await count("guest_writes");
+    expect(before, "without a row this proves nothing").toBeGreaterThan(0);
+    for (const [role, uid] of [...visitors, ["authenticated", CREW], ["authenticated", ADMIN]] as const)
+      for (const sql of ["select * from public.guest_writes", "delete from public.guest_writes", "truncate public.guest_writes", "update public.guest_writes set at = '2000-01-01'", `insert into public.guest_writes (user_id, tbl) values ('${VICTIM}', 'messages')`])
+        expect(await as(role, uid, sql), `${role} ${uid}: ${sql}`).toMatch(/permission denied for table guest_writes/);
+    expect(await count("guest_writes")).toBe(before);
+  });
+
+  it("sends 30 messages in one statement no more than one by one", async () => {
+    await startOver("messages");
+    const many = Array(30).fill("('rules-a', 'x', '2000-01-01')").join(", ");
+    expect(await as("authenticated", STRANGER, `insert into public.messages (race_slug, body, created_at) values ${many}`)).toMatch(/rate limit/);
+  });
+
+  it("calls only the functions listed here, a new one is open to everybody until its migration revokes it", async () => {
+    // Postgres grants EXECUTE to PUBLIC on every new function. "revoke ... from anon" in the default privileges does not undo that.
+    const open = async (role: string) =>
+      (await db.query<{ f: string }>(`select p.proname::text f from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.f);
+    const withoutLogin = ["has_push", "remove_push"];
+    expect(await open("anon")).toEqual(withoutLogin);
+    expect(await open("authenticated")).toEqual([...withoutLogin, "is_admin", "is_crew", "livetrack_link_status", "save_push", "set_livetrack_link", "set_official_split", "set_race_times"].sort());
+  });
+});
+
+// Stays last: it deletes accounts. Every person here is new, so that exactly one rule decides about each of them.
+describe("purge of guest data after the race", () => {
+  const BEFORE = "2026-05-01T08:00:00Z";
+  const FINISH = "2026-05-03T10:00:00Z";
+  const AFTER = "2026-05-03T10:05:00Z";
+  let n = 0;
+  const race = (slug: string, finishedAt: string | null = FINISH) => db.query("insert into public.races (slug, distance_km, finished_at) values ($1, 42.195, $2)", [slug, finishedAt]);
+  /** New account, signed up before the finish unless said otherwise. Without a name there is no profile. */
+  const person = async (name: string | null, createdAt: string | null = BEFORE) => {
+    const id = `aaaaaaaa-0000-0000-0000-${String(++n).padStart(12, "0")}`;
+    await db.query("insert into auth.users (id, created_at) values ($1, $2)", [id, createdAt]);
+    if (name) await db.query("insert into public.profiles (id, display_name) values ($1, $2)", [id, name]);
+    return id;
+  };
+  const write = {
+    message: (slug: string) => `insert into public.messages (race_slug, body) values ('${slug}', 'Hopp')`,
+    spot: (slug: string) => `insert into public.spots (race_slug, name, km) values ('${slug}', 'Ecke', 5)`,
+    sighting: (slug: string) => `insert into public.checkpoints (race_slug, km, src) values ('${slug}', 5, 'seen')`,
+    push: (slug: string) => `select public.save_push('${slug}', 'https://web.push.apple.com/purge-${n}', '${"B".padEnd(87, "x")}', '${"a".repeat(22)}')`,
+  };
+  const enter = async (id: string, sql: string) => expect(await as("authenticated", id, sql)).toBe("ok");
+  const purge = async (slug: string) => (await db.query(`select * from public.purge_guest_data('${slug}')`)).rows[0];
+  const accounts = async (ids: string[]) => (await db.query<{ id: string }>("select id from auth.users where id = any($1) order by id", [ids])).rows.map((r) => r.id);
+  const names = async (ids: string[]) => (await db.query<{ n: string }>("select display_name n from public.profiles where id = any($1) order by id", [ids])).rows.map((r) => r.n);
+  const writes = async (ids: string[]) => (await db.query<{ c: number }>("select count(*)::int c from public.guest_writes where user_id = any($1)", [ids])).rows[0].c;
+  const rows = async (table: string, slug: string) => (await db.query<{ c: number }>(`select count(*)::int c from public.${table} where race_slug = $1`, [slug])).rows[0].c;
+
+  it("deletes entries, orphaned rows, subscriptions and accounts of the race and counts them, a second run does nothing", async () => {
+    await race("purge-all");
+    const [anna, ben, watcher, nameOnly, noName, gone] = [await person("Anna"), await person("Ben"), await person(null), await person("Nur Name"), await person(null), await person("Weg")];
+    for (const id of [anna, ben, gone]) for (const sql of [write.message, write.spot, write.sighting]) await enter(id, sql("purge-all"));
+    await enter(watcher, write.push("purge-all"));
+    await db.query("select * from public.claim_push('purge-all', $1, 'km5', now())", [BEFORE]);
+    // The rows of a deleted account stay with its name, see "keeps posts when the account is deleted".
+    await db.query("delete from auth.users where id = $1", [gone]);
+    expect((await db.query("select 1 from public.messages where race_slug = 'purge-all' and created_by is null and author_name = 'Weg'")).rows).toHaveLength(1);
+
+    // Three tables each. Those of the deleted account went with it.
+    expect(await writes([anna, ben])).toBe(6);
+    expect(await writes([gone])).toBe(0);
+    expect(await purge("purge-all")).toEqual({ messages: 3, spots: 3, sightings: 3, push_subscriptions: 1, accounts: 5 });
+    for (const t of ["messages", "spots", "checkpoints", "push_subscriptions"]) expect(await rows(t, "purge-all"), t).toBe(0);
+    expect(await count("push_sent")).toBe(0);
+    expect(await accounts([anna, ben, watcher, nameOnly, noName])).toEqual([]);
+    expect(await names([anna, ben, nameOnly])).toEqual([]);
+    expect(await writes([anna, ben, gone])).toBe(0);
+    expect(await purge("purge-all")).toEqual({ messages: 0, spots: 0, sightings: 0, push_subscriptions: 0, accounts: 0 });
+  });
+
+  it("nobody runs it through the API, not the crew, not the admin, not the service role", async () => {
+    await race("purge-api");
+    const guest = await person("Bleibt");
+    await enter(guest, write.message("purge-api"));
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      const { rows } = await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', 'public.purge_guest_data(text)', 'execute') ok`);
+      expect(rows[0].ok, role).toBe(false);
+    }
+    const call = "select * from public.purge_guest_data('purge-api')";
+    for (const [role, uid] of [["anon", null], ["authenticated", guest], ["authenticated", CREW], ["authenticated", ADMIN]] as const) {
+      expect(await as(role, uid, call), `${role} ${uid}`).toMatch(/permission denied for function purge_guest_data/);
+    }
+    expect(await rows("messages", "purge-api")).toBe(1);
+    expect(await accounts([guest])).toEqual([guest]);
+  });
+
+  it("refuses a race that does not exist or is not finished, and deletes nothing", async () => {
+    await race("purge-open", null);
+    await race("purge-typo", "2099-05-03T10:00:00Z");
+    const guest = await person("Wartet");
+    for (const slug of ["purge-open", "purge-typo"]) await enter(guest, write.message(slug));
+    await expect(purge("purge-nix")).rejects.toThrow(/purge-nix gibt es nicht/);
+    await expect(db.query("select * from public.purge_guest_data(null)")).rejects.toThrow(/gibt es nicht/);
+    await expect(purge("purge-open")).rejects.toThrow(/purge-open ist nicht im Ziel/);
+    await expect(purge("purge-typo")).rejects.toThrow(/purge-typo ist nicht im Ziel/);
+    for (const slug of ["purge-open", "purge-typo"]) expect(await rows("messages", slug)).toBe(1);
+    expect(await accounts([guest])).toEqual([guest]);
+  });
+
+  it("never touches admins, crew, race, official splits, telemetry, weather and the LiveTrack link", async () => {
+    await race("purge-keep");
+    await race("purge-next", null);
+    // No entries anywhere else: only public.admins and public.race_crew protect these accounts.
+    const [admin, idle, crew, nextCrew, formerCrew] = [await person("Admin"), await person("Admin ohne Eintrag"), await person("Crew"), await person("Crew vom nächsten"), await person("Crew von früher")];
+    await db.query("insert into public.admins values ($1), ($2)", [admin, idle]);
+    await db.query("insert into public.race_crew values ('purge-keep', $1), ('purge-next', $2), ('purge-keep', $3)", [crew, nextCrew, formerCrew]);
+    for (const id of [admin, crew, nextCrew]) await enter(id, write.message("purge-keep"));
+    await enter(admin, "select public.set_official_split('purge-keep', 5, 1500)");
+    await enter(crew, "select public.set_official_split('purge-keep', 10, 3000)");
+    await enter(formerCrew, "select public.set_official_split('purge-keep', 15, 4500)");
+    await db.query("delete from public.race_crew where user_id = $1", [formerCrew]);
+    await enter(admin, "insert into public.telemetry (race_slug, recorded_at, source, km, hr) values ('purge-keep', now(), 'phone', 5, 150)");
+    await enter(admin, "select public.set_livetrack_link('purge-keep', 'https://livetrack.garmin.com/session/purge')");
+    await db.exec("insert into public.weather (race_slug, valid_at, model, temp) values ('purge-keep', now(), 'best_match', 12)");
+    const before = (await db.query("select * from public.races where slug = 'purge-keep'")).rows;
+
+    // The former crew member is a guest again, the split stays with the name.
+    expect(await purge("purge-keep")).toMatchObject({ messages: 3, accounts: 1 });
+    const kept = [admin, idle, crew, nextCrew];
+    expect(await accounts([...kept, formerCrew])).toEqual(kept);
+    expect(await names(kept)).toEqual(["Admin", "Admin ohne Eintrag", "Crew", "Crew vom nächsten"]);
+    expect((await db.query("select 1 from public.admins where user_id in ($1, $2)", [admin, idle])).rows).toHaveLength(2);
+    expect((await db.query("select 1 from public.race_crew where user_id in ($1, $2)", [crew, nextCrew])).rows).toHaveLength(2);
+    expect((await db.query("select km::int km, author_name a, created_by c from public.checkpoints where race_slug = 'purge-keep' order by km")).rows).toEqual([
+      { km: 5, a: "Admin", c: admin }, { km: 10, a: "Crew", c: crew }, { km: 15, a: "Crew von früher", c: null },
+    ]);
+    for (const t of ["telemetry", "weather", "race_secrets"]) expect(await rows(t, "purge-keep"), t).toBe(1);
+    expect((await db.query("select * from public.races where slug = 'purge-keep'")).rows).toEqual(before);
+  });
+
+  it.each(["message", "spot", "sighting", "push", "official split"] as const)("a guest with an entry in another race stays, and so does that entry: %s", async (kind) => {
+    const slug = kind.replace(" ", "-");
+    await race(`purge-a-${slug}`);
+    await race(`purge-b-${slug}`, null);
+    const guest = await person("Beide Rennen");
+    await enter(guest, write.message(`purge-a-${slug}`));
+    if (kind === "official split") {
+      await db.query("insert into public.checkpoints (race_slug, km, src, net_sec, created_by) values ($1, 5, 'official', 1500, $2)", [`purge-b-${slug}`, guest]);
+    } else await enter(guest, write[kind](`purge-b-${slug}`));
+
+    expect(await purge(`purge-a-${slug}`)).toMatchObject({ messages: 1, accounts: 0 });
+    expect(await accounts([guest])).toEqual([guest]);
+    const table = { message: "messages", spot: "spots", sighting: "checkpoints", push: "push_subscriptions", "official split": "checkpoints" }[kind];
+    expect(await rows(table, `purge-b-${slug}`)).toBe(1);
+  });
+
+  it("accounts from after the finish without an entry stay, also when the time of the account is unknown", async () => {
+    await race("purge-late");
+    const ids = [await person("Fürs nächste Rennen", AFTER), await person("Genau im Ziel", FINISH), await person("Ohne Zeit", null)];
+    expect(await purge("purge-late")).toMatchObject({ accounts: 0 });
+    expect(await accounts(ids)).toEqual(ids);
+  });
+
+  it("accounts from after the finish go too when they entered something in this race and nowhere else", async () => {
+    await race("purge-cheer");
+    await race("purge-cheer-next", null);
+    const only = [await person("Gratuliert", AFTER), await person("Spot danach", AFTER), await person("Sichtung danach", AFTER), await person(null, AFTER)];
+    await enter(only[0], write.message("purge-cheer"));
+    await enter(only[1], write.spot("purge-cheer"));
+    await enter(only[2], write.sighting("purge-cheer"));
+    await enter(only[3], write.push("purge-cheer"));
+    const [both, admin, crew, nothing] = [await person("Danach, beide Rennen", AFTER), await person("Admin danach", AFTER), await person("Crew danach", AFTER), await person("Danach ohne Eintrag", AFTER)];
+    await db.query("insert into public.admins values ($1)", [admin]);
+    await db.query("insert into public.race_crew values ('purge-cheer-next', $1)", [crew]);
+    for (const id of [both, admin, crew]) await enter(id, write.message("purge-cheer"));
+    await enter(both, write.spot("purge-cheer-next"));
+
+    expect(await purge("purge-cheer")).toEqual({ messages: 4, spots: 1, sightings: 1, push_subscriptions: 1, accounts: 4 });
+    expect(await accounts(only)).toEqual([]);
+    expect(await names(only)).toEqual([]);
+    expect(await accounts([both, admin, crew, nothing])).toEqual([both, admin, crew, nothing]);
+    expect(await rows("spots", "purge-cheer-next")).toBe(1);
+  });
+
+  it("two races close together: whoever wrote in both goes with the second purge, in either order", async () => {
+    for (const [first, second] of [["purge-sa", "purge-so"], ["purge-so2", "purge-sa2"]]) {
+      await race(first);
+      await race(second, "2026-05-04T10:00:00Z");
+      const [both, between] = [await person("Beide"), await person("Zwischen den Rennen", AFTER)];
+      for (const slug of [first, second]) await enter(both, write.spot(slug));
+      await purge(first);
+      expect(await accounts([both, between])).toEqual([both, between]);
+      expect(await rows("spots", second)).toBe(1);
+      expect(await purge(second)).toMatchObject({ spots: 1 });
+      expect(await accounts([both, between])).toEqual([]);
+    }
   });
 });

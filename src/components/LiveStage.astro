@@ -5,7 +5,7 @@
 import type { CourseData } from "../lib/course";
 import type { Spot } from "../lib/live/events";
 
-export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; /** Time zone of the race, for the start in the panel (065). */ timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
+export type LiveRace = { slug: string; city: string; note: string; targetSec: number; /** Net time from the result: the race is over, see liveRun. */ netSec?: number; /** Start the replay time counts from, for the weather (030). */ plannedStart?: string; /** Time zone of the race, for the start in the panel (065). */ timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
 interface Props {
   races: LiveRace[];
   /** Slug of the race whose replay.json all races run on. */
@@ -82,6 +82,8 @@ const placeholder = Astro.slots.has("placeholder");
     <div class="bar card" id="bar" role="group" aria-label="Kamera" hidden>
       <button type="button" class="title-2" id="zoom-in" aria-label="Näher heran">+</button>
       <button type="button" class="title-2" id="zoom-out" aria-label="Weiter weg">−</button>
+      <!-- On the map, not below it: on the phone the map is taller than the screen and a finger on it drags the map, so a button below is hard to reach. -->
+      <button type="button" id="center" aria-label="Zentrieren"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M240,120H215.63A88.13,88.13,0,0,0,136,40.37V16a8,8,0,0,0-16,0V40.37A88.13,88.13,0,0,0,40.37,120H16a8,8,0,0,0,0,16H40.37A88.13,88.13,0,0,0,120,215.63V240a8,8,0,0,0,16,0V215.63A88.13,88.13,0,0,0,215.63,136H240a8,8,0,0,0,0-16ZM128,200a72,72,0,1,1,72-72A72.08,72.08,0,0,1,128,200Z"/></svg></button>
       <button type="button" class="body-5" id="flat" aria-pressed="false" aria-label="Ansicht von oben">2D</button>
     </div>
     <p class="body-5 toast" id="toast" role="status" aria-live="polite"></p>
@@ -93,13 +95,17 @@ const placeholder = Astro.slots.has("placeholder");
       <button type="button" class="button-sm" data-mode="follow" aria-pressed="false">Folgen</button>
       <button type="button" class="button-sm" data-mode="overview" aria-pressed="true">Übersicht</button>
     </div>
-    <button type="button" class="button-sm solo" id="center">Zentrieren</button>
     {dev && <button type="button" class="button-sm solo" id="outage">Ausfall 60 s</button>}
     <div class="seg" role="group" aria-label="Uhr" data-replay>
       <button type="button" class="button-sm" id="play" aria-pressed="true">Pause</button>
       <button type="button" class="button-sm" data-speed="1" aria-pressed="false">1×</button>
       <button type="button" class="button-sm" data-speed="10" aria-pressed="true">10×</button>
       <button type="button" class="button-sm" data-speed="60" aria-pressed="false">60×</button>
+    </div>
+    <div class="scrub" data-replay>
+      <label class="body-6 muted" for="scrub">Spulen</label>
+      <input type="range" id="scrub" min="0" max={Math.ceil(races[0].course.km.at(-1)! * 10) / 10} step="0.1" value="0" />
+      <output class="body-6 mono" id="scrub-km" for="scrub">km 0,0</output>
     </div>
     {/* On the phone the panel note is in the closed sheet, so the race page says it here: test run or recording. */}
     {!dev && <p class="body-6 muted" data-replay>{races[0].note}</p>}
@@ -159,7 +165,9 @@ const placeholder = Astro.slots.has("placeholder");
   /* Camera buttons on the map, like the bar in the video (frame-05.jpg) */
   .bar { position: absolute; right: calc(var(--panel) + var(--edge) + var(--s200)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--s25); padding: var(--s25); border-radius: 24px; }
   .bar button { width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
-  .bar button[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); }
+  /* .on: the camera is free, "Zentrieren" is the way back. */
+  .bar button[aria-pressed="true"], .bar button.on { background: var(--pressed); color: var(--pressed-ink); }
+  .bar svg { display: block; width: 24px; height: 24px; margin: auto; fill: currentColor; }
   .toast { position: absolute; left: 50%; bottom: var(--s500); margin: 0; padding: var(--s100) var(--s200); border-radius: 9999px; background: var(--toast); color: var(--toast-ink); opacity: 0; transform: translate(-50%, var(--s100)); transition: opacity var(--t-color) var(--ease), transform var(--t-move) var(--ease); pointer-events: none; white-space: nowrap; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
   /* The weather credit must be a link next to the data (Open-Meteo licence), so it takes clicks while the line does not. */
@@ -170,10 +178,12 @@ const placeholder = Astro.slots.has("placeholder");
   .seg button, .seg a, .solo { height: 44px; padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .seg a { display: inline-flex; align-items: center; text-decoration: none; }
   .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--thumb); color: var(--ink); }
-  .seg[hidden], .controls p[hidden] { display: none; }
+  .seg[hidden], .scrub[hidden], .controls p[hidden] { display: none; }
+  /* A row of its own, so a finger has the full width to find one of 42 km. */
+  .scrub { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: var(--s100); }
+  .scrub input { flex: 1; min-width: 0; max-width: 640px; height: 44px; margin: 0; accent-color: var(--route); cursor: pointer; }
+  .scrub output { min-width: 56px; text-align: right; }
   .solo { background: var(--surface-2); }
-  /* The camera is free: this button is the way back. */
-  .solo.on { background: var(--pressed); color: var(--pressed-ink); }
   /* Race page: the 2D map fills the stage until the 3D view fades in over it. Only opacity moves. */
   .placeholder { position: absolute; inset: 0; background: var(--land); }
   .placeholder :global(svg) { width: 100%; height: 100%; }

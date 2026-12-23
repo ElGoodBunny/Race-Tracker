@@ -30,7 +30,7 @@ Was die Tore sehen, bevor du es merkst:
 - `dateien` wird rot bei jeder Datei außerhalb der Liste. Die Liste gilt so, wie sie auf `phase-2` steht. Eine Zeile, die du selbst ergänzt, zählt nicht
 - `tests bleiben` wird rot bei einer gelöschten oder umbenannten Testdatei, bei weniger Tests als vorher und bei jedem neuen `skip`, `only`, `todo`, `skipIf`, `runIf`, `fails`, `xit`, `xtest` oder `xdescribe`
 - `test` wird rot, sobald ein einziger Test übersprungen wird
-- `rls` wird rot, wenn sich `supabase/migrations/` ändert und in `tests/rls.test.ts` kein neuer Fall dazukommt
+- `rls` wird rot, wenn sich `supabase/migrations/` ändert und in `tests/rls.test.ts` kein neuer Fall dazukommt. Grün heißt nur, dass es einen neuen Fall gibt, nicht dass er die geänderte Regel prüft
 - Schreibst du in einem Test über das Abschalten von Tests, zerlegst du Wörter wie skip im Testtext, sonst schlägt das Tor `tests bleiben` an. Zum Beispiel `"sk" + "ip"`
 
 Den Abschnitt `## Tore` schreibst du nie selbst. Der Lauf, der zählt, kommt nach Status `review` vom Disponenten.

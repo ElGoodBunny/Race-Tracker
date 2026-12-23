@@ -52,7 +52,8 @@ test("Zoom mit zwei Fingern: näher, Kamera bleibt beim Läufer", async ({ page 
   const maxStep = Math.max(...steps.map((d) => -d));
   console.log(JSON.stringify({ before, after, frames: dists.length, maxStep }));
   expect(Math.max(...steps)).toBeLessThanOrEqual(1e-6);
-  expect(maxStep).toBeLessThan(5);
+  // From 230 m to 100 m the first frames shrink fastest, by about 6 % of the distance.
+  expect(maxStep).toBeLessThan(18);
   expect(after.free).toBe(false);
   // Fingers spread to four times their distance: the camera goes as close as it may (FOLLOW_MIN_M).
   expect(after.dist).toBeLessThan(before.dist);
@@ -97,4 +98,32 @@ test("Nach dem Ziehen zoomt ein zweiter Finger die freie Kamera", async ({ page 
   console.log(JSON.stringify({ before, after }));
   expect(after.free).toBe(true);
   expect(after.dist).toBeLessThan(before.dist * 0.9);
+});
+
+test("Ganz herausgezoomt und weit gezogen: die Karte bleibt im Bild", async ({ page }) => {
+  const at = await setUp(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (dx: number, dy: number) => {
+    await touch(cdp, "touchStart", [{ ...at, id: 1 }]);
+    for (let s = 1; s <= 8; s++) await touch(cdp, "touchMove", [{ x: at.x + (dx * s) / 8, y: at.y + (dy * s) / 8, id: 1 }]);
+    await touch(cdp, "touchEnd", []);
+    await page.waitForTimeout(200);
+  };
+  await swipe(0, 40);
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate(() => (window as any).__live.view.zoom(1.6));
+    await page.waitForTimeout(600);
+  }
+  const far = await page.evaluate(() => (window as any).__pose);
+  for (let i = 0; i < 8; i++) await swipe(-150, 150);
+  await page.waitForTimeout(600);
+  const after = await page.evaluate(() => (window as any).__pose);
+  await page.evaluate(() => (window as any).__live.view.setMode("overview"));
+  await page.waitForTimeout(2000);
+  const overview = await page.evaluate(() => (window as any).__pose);
+  console.log(JSON.stringify({ far, after, overview }));
+  expect(far.dist).toBeLessThan(overview.dist * 1.3);
+  expect(far.tilt).toBeGreaterThan(overview.tilt - 0.02);
+  // Without the limit the swipes end tens of km away. The course is about 9 km across.
+  expect(Math.hypot(after.x - overview.x, after.y - overview.y)).toBeLessThan(8000);
 });

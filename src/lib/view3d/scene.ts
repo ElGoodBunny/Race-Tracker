@@ -5,10 +5,11 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene,
 } from "three";
+import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
 import {
-  areaMesh, cellMesh, groupTiles, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches,
+  areaMesh, cellMesh, groupTiles, openHairpins, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches, squareBends,
   type Mesh as MeshData,
 } from "./geometry";
 import type { Frame, Layer } from "./layer";
@@ -19,7 +20,7 @@ export type CityColors = Record<(typeof CITY_TOKENS)[number], string>;
 
 /**
  * Near and far plane and fog for a camera at distance d (m) from its target.
- * At the follow distance of 140 m the fog runs from 900 to 1400 m, further out it grows with the distance,
+ * At 140 m the fog runs from 900 to 1400 m, at the follow distance of 230 m from 1480 to 2300 m. It grows with the distance,
  * so the overview still shows the whole course. Nothing is drawn behind the fog.
  */
 export function depthRange(d: number) {
@@ -39,11 +40,45 @@ function toGeometry(m: MeshData): BufferGeometry {
   return g;
 }
 
+/** Buildings: like toGeometry, plus a shade per house, so neighbouring white roofs do not melt into one area. */
+function toBuildings(m: MeshData): BufferGeometry {
+  const g = toGeometry(m);
+  g.setAttribute("color", new BufferAttribute(m.shades!, 3, true));
+  return g;
+}
+
 /** Flat layer on the ground: no depth writes, drawn in a fixed order before the buildings. */
 function flatLayer(geometry: BufferGeometry, order: number): Mesh<BufferGeometry, MeshBasicMaterial> {
   const mesh = new Mesh(geometry, new MeshBasicMaterial({ depthWrite: false }));
   mesh.renderOrder = order;
   return mesh;
+}
+
+/** Windows on the walls: one per storey (FLOOR_M in details.ts) and WINDOW_M of wall, this much darker than the wall. */
+const STOREY_M = 3.2;
+const WINDOW_M = 3;
+const WINDOW_SHADE = 0.2;
+
+/**
+ * Draws rows of windows on the walls in the shader, without a single triangle more. A pattern, not data: OSM knows the
+ * storeys of most houses here, but no windows. They fade out where they get smaller than a few pixels, so nothing flickers.
+ */
+function drawWindows(m: MeshLambertMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+      if (abs(face.y) < 0.3) {
+        vec2 wall = vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x))) / ${WINDOW_M.toFixed(1)}, vSpot.y / ${STOREY_M.toFixed(1)});
+        vec2 px = max(fwidth(wall), 1e-4);
+        vec2 off = abs(fract(wall) - 0.5);
+        vec2 pane = 1.0 - smoothstep(vec2(0.2, 0.28) - px, vec2(0.2, 0.28) + px, off);
+        diffuseColor.rgb *= 1.0 - ${WINDOW_SHADE.toFixed(2)} * pane.x * pane.y * (1.0 - smoothstep(0.15, 0.45, max(px.x, px.y)));
+      }`,
+    );
+  };
 }
 
 export interface City {
@@ -57,31 +92,28 @@ export interface City {
   dispose(): void;
 }
 
-export function createCity(data: SceneData): City {
+/** details must belong to this scene (detailsFor). Close up, some buildings are drawn by their parts instead of one block (docs/decisions/2026-12-22-kartendetails.md). */
+export function createCity(data: SceneData, details?: Details): City {
   const group = new Group();
 
   const ground = flatLayer(new PlaneGeometry(100_000, 100_000).rotateX(-Math.PI / 2), 0);
-  const parks = flatLayer(toGeometry(areaMesh(data.parks.map((ring) => ({ ring })))), 1);
+  const parks = flatLayer(toGeometry(areaMesh([...data.parks, ...(details?.green ?? [])].map((ring) => ({ ring })))), 1);
   const water = flatLayer(toGeometry(areaMesh(data.water)), 2);
   group.add(ground, parks, water);
 
   // One mesh per 400 m tile, so three.js skips tiles outside the view by itself. Close up a 400 m tile is drawn whole
   // as soon as a corner is in view, so the follow mode draws its 200 m cells instead, on the same buffers (Paket 036).
-  const buildingMat = new MeshLambertMaterial({ flatShading: true });
+  const buildingMat = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  drawWindows(buildingMat);
   let triangles = 0;
   const tiles = groupTiles(data.buildings);
   const coarse = new Group();
   const fine = new Group();
-  for (const t of tiles) {
-    const { mesh: m, cells } = cellMesh(t.buildings);
-    triangles += m.indices.length / 3;
-    const g = toGeometry(m);
-    const mesh = new Mesh(g, buildingMat);
-    mesh.renderOrder = 3;
-    coarse.add(mesh);
+  const cellsOf = (g: BufferGeometry, m: MeshData, cells: { start: number; count: number }[]) => {
     for (const c of cells) {
       const cg = new BufferGeometry();
       cg.setAttribute("position", g.getAttribute("position"));
+      cg.setAttribute("color", g.getAttribute("color"));
       cg.setIndex(g.getIndex());
       cg.setDrawRange(c.start, c.count);
       const [x, y, z, r] = rangeSphere(m, c.start, c.count);
@@ -90,13 +122,37 @@ export function createCity(data: SceneData): City {
       cm.renderOrder = 3;
       fine.add(cm);
     }
+  };
+  const replaced = new Set(details?.replaced.map((i) => data.buildings[i]));
+  const partTiles = new Map(groupTiles(details?.blocks ?? []).map((t) => [`${t.ix},${t.iy}`, t.buildings]));
+  for (const t of tiles) {
+    const { mesh: m, cells } = cellMesh(t.buildings);
+    triangles += m.indices.length / 3;
+    const g = toBuildings(m);
+    const mesh = new Mesh(g, buildingMat);
+    mesh.renderOrder = 3;
+    coarse.add(mesh);
+    const key = `${t.ix},${t.iy}`;
+    const extra = partTiles.get(key);
+    partTiles.delete(key);
+    if (!extra && !t.buildings.some((b) => replaced.has(b))) {
+      cellsOf(g, m, cells);
+      continue;
+    }
+    const near = cellMesh([...t.buildings.filter((b) => !replaced.has(b)), ...(extra ?? [])]);
+    cellsOf(toBuildings(near.mesh), near.mesh, near.cells);
+  }
+  for (const blocks of partTiles.values()) {
+    const near = cellMesh(blocks);
+    cellsOf(toBuildings(near.mesh), near.mesh, near.cells);
   }
   fine.visible = false;
   group.add(coarse, fine);
 
   // Roofs facing up get hemi + sun ≈ π, so they show the token colour. Walls come out darker,
-  // the ones facing the sun (south west, 50° high) lighter than the others.
-  const hemi = new HemisphereLight(0xffffff, 0x666666, 1.6);
+  // the ones facing the sun (south west, 50° high) lighter than the others. The light from below is bright, or the walls
+  // in the shade look like dark holes in the pale city.
+  const hemi = new HemisphereLight(0xffffff, 0xe0e0e0, 1.6);
   const sun = new DirectionalLight(0xffffff, 2.0);
   sun.position.set(-0.45, 0.77, 0.45);
   group.add(hemi, sun);
@@ -141,7 +197,7 @@ export function createCity(data: SceneData): City {
 /* ---------- course ribbon ---------- */
 
 /** Width on the ground in the follow mode, and the least width on screen from far away. */
-const RIBBON_M = 10;
+export const RIBBON_M = 10;
 const RIBBON_MIN_PX = 5;
 /** Length of one arrow of the texture and how fast it flows along the course. */
 const PATTERN_M = 24;
@@ -204,7 +260,7 @@ function arrowTexture(band: string, arrow: string): CanvasTexture {
  * and before the buildings, without depth writes, like the other flat layers.
  */
 export function createRibbon(track: Track, km: readonly number[]): Layer {
-  const sections = ribbonSections(track.xy, km);
+  const sections = ribbonSections(...squareBends(...openHairpins(track.xy, km)));
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(ribbonPositions(sections, RIBBON_M), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
@@ -300,6 +356,8 @@ const RAIL_GAP = 0.2;
 const RAIL_GAP_MIN_PX = 2;
 const RAIL_W = 0.2;
 const RAIL_MIN_PX = 2;
+/** Outer edge to outer edge of the rails up close, in metres. */
+export const RAILS_M = RIBBON_M * (1 + 2 * (RAIL_GAP + RAIL_W));
 
 /**
  * Distance from the centre line of the band to the outer edge of the sea rails in metres, for this frame. Things that
@@ -316,7 +374,7 @@ export function railsOuter(f: Frame): number {
  * least width on screen and go over the houses from far away. Without seaKm the layer has no geometry.
  */
 export function createSeaRails(track: Track, km: readonly number[], seaKm: readonly (readonly [number, number])[]): Layer {
-  const stretches = seaStretches(ribbonSections(track.xy, km), seaKm);
+  const stretches = seaStretches(ribbonSections(...openHairpins(track.xy, km)), seaKm);
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(stretches.reduce((a, s) => a + s.length, 0) * 12), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);

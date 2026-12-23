@@ -255,6 +255,50 @@ describe("osmToScene coastline", () => {
   });
 });
 
+describe("osmToScene coastline of an island race: no coast crosses the box", () => {
+  // The start is at 53.55, 9.96. The box is about 53.5446 to 53.5554 and 9.951 to 9.979.
+  const coast = (id: number, geometry: P[]) => ({ type: "way", id, tags: { natural: "coastline" }, geometry }) as OverpassElement;
+  const island = (lat: number, lon: number, d: number) => {
+    const [a, b, c, d2] = corners(lat, lon, d); // counter-clockwise, land on the left
+    return [a, b, c, d2, a];
+  };
+  const main = island(53.548, 9.956, 0.005);
+  const box = routeBounds(route, 600);
+
+  it("fills the box with sea and leaves the islands out", () => {
+    const warnings: string[] = [];
+    // The main island in two ways, a small one beside it.
+    const scene = osmToScene([coast(1, main.slice(0, 3)), coast(2, main.slice(2)), coast(3, island(53.547, 9.97, 0.001))], route, 600, (m) => warnings.push(m));
+    expect(scene.water).toHaveLength(1);
+    const { ring, holes } = scene.water[0];
+    const local = makeLocal(route[0]);
+    const [x0, y0] = local.toXY(box.s, box.w);
+    const [x1, y1] = local.toXY(box.n, box.e);
+    const xs = ring.filter((_, i) => i % 2 === 0);
+    const ys = ring.filter((_, i) => i % 2 === 1);
+    expect(ring).toHaveLength(10);
+    expect(closed(ring)).toBe(true);
+    for (const [got, want] of [[Math.min(...xs), x0], [Math.max(...xs), x1], [Math.min(...ys), y0], [Math.max(...ys), y1]]) expect(Math.abs(got - want)).toBeLessThanOrEqual(0.25);
+    expect(holes).toHaveLength(2);
+    expect(warnings).toEqual([]);
+  });
+
+  it("adds no sea when a part of the coast is missing", () => {
+    const warnings: string[] = [];
+    const open = coast(7, [pt(53.552, 9.965), pt(53.553, 9.97)]);
+    expect(osmToScene([coast(1, main), open], route, 600, (m) => warnings.push(m)).water).toEqual([]);
+    expect(warnings.some((w) => w.includes("7"))).toBe(true);
+    // Open too, but it ends outside the box and never enters it.
+    const beside = coast(8, [pt(53.54, 9.94), pt(53.56, 9.94)]);
+    expect(osmToScene([coast(1, main), beside], route, 600).water).toEqual([]);
+  });
+
+  it("adds no sea around a coast ring with the water inside, or when the start is not on an island", () => {
+    expect(osmToScene([coast(1, main.slice().reverse())], route, 600).water).toEqual([]);
+    expect(osmToScene([coast(3, island(53.547, 9.97, 0.001))], route, 600).water).toEqual([]);
+  });
+});
+
 describe("osmToScene building relations without outer", () => {
   const near: LatLng[] = [[41.4105, 2.1785], [41.4105, 2.1795]];
 

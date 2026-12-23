@@ -1,5 +1,5 @@
 // Milestones for the push messages (docs/tasks/081-claude-gaeste-push.md), checked with the recording from Hamburg.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseRecording, planTicks } from "../scripts/lib/replay-telemetry";
 import barcelona from "../src/content/races/barcelona-2027.json";
@@ -22,8 +22,10 @@ const gps = (r: MilestoneRow, km = r.km!) => ({ ...r, km: null, lat: latLngAt(c,
 const split = (km: number, net_sec: number, enteredS = net_sec + 20) => ({ km, net_sec, created_at: new Date(at(enteredS)).toISOString() });
 
 describe("copy of the races", () => {
-  it("matches the content files", () => {
-    for (const r of [barcelona, hamburg]) expect(RACES[r.slug], r.slug).toEqual({ timezone: r.timezone, km: r.course.km });
+  it("has every race in src/content/races, no other, and matches the content files", () => {
+    const races = readdirSync("src/content/races").filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")));
+    for (const r of races) expect(RACES[r.slug], r.slug).toEqual({ timezone: r.timezone, km: r.course.km });
+    expect(Object.keys(RACES).sort()).toEqual(races.map((r) => r.slug).sort());
   });
 });
 
@@ -94,6 +96,30 @@ describe("milestones", () => {
     const late = newestMilestone(race(), points(watch(4490, 4480).map((r) => gps(r)), 4490), [], at(4490))!;
     expect(late.id).toBe("km10");
     expect(Math.abs(late.t - 3200)).toBeLessThan(15);
+  });
+
+  it("waiting behind the line, where the course comes past again at km 19, announces nothing", () => {
+    const [[lat, lng], [lat1, lng1]] = c.route;
+    const f = 250 / 111320 / Math.hypot((lng1 - lng) * Math.cos((lat * Math.PI) / 180), lat1 - lat);
+    const block = watch(400, 5, "phone").map((r) => ({ ...r, km: null, lat: lat - (lat1 - lat) * f, lng: lng - (lng1 - lng) * f }));
+    expect(points(block, 400).at(-1)!.km).toBe(0);
+    expect(newestMilestone(race(), points(block, 400), [], at(400))).toMatchObject({ id: "start" });
+  });
+
+  it("start pressed 5 min after the mat: km 5 at the right moment, the finish not half an hour early", () => {
+    const rows = watch(1400, 5, "phone").map((r) => gps(r, r.km! + 300 / 320));
+    const m = newestMilestone(race(), points(rows, 1400), [], at(1400))!;
+    expect(m).toMatchObject({ id: "km5" });
+    expect(Math.abs(m.t - 1300)).toBeLessThan(15);
+    // Real finish 13500 s after the mat, so 13200 s after the button.
+    expect(Math.abs(m.t + (42.195 - 5) * m.pace - 13200)).toBeLessThan(120);
+  });
+
+  it("start pressed 7 min before the mat and the watch writes only from there: the finish not half an hour late", () => {
+    const rows = watch(2100, 450).map((r) => ({ ...r, km: ((Date.parse(r.recorded_at) - START) / 1000 - 420) / 320 }));
+    const m = newestMilestone(race(), points(rows, 2100), [], at(2100))!;
+    expect(m).toMatchObject({ id: "km5" });
+    expect(Math.abs(m.t + (42.195 - 5) * m.pace - 13920)).toBeLessThan(60);
   });
 
   it("splits left over from a rehearsal and typos do not count", () => {

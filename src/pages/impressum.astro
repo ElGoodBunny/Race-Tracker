@@ -1,0 +1,40 @@
+---
+// Impressum, details from the build environment (src/lib/legal.ts).
+import Fill from "../components/Fill.astro";
+import Legal from "../layouts/Legal.astro";
+import { isDraft, legalDetails } from "../lib/legal";
+
+const d = legalDetails();
+---
+
+<Legal title="Impressum" description="Wer den Race Tracker betreibt und wie du mich erreichst." draft={isDraft(d)}>
+  <section>
+    <h2 class="heading-6">Anbieter</h2>
+    <div>
+      <p>Angaben nach §&nbsp;5 DDG und §&nbsp;18 Abs.&nbsp;1 MStV</p>
+      <address>
+        <Fill value={d.name} missing="Vorname und Nachname" /><br />
+        <Fill value={d.street} missing="Straße und Hausnummer" /><br />
+        <Fill value={d.city} missing="Postleitzahl und Ort" />
+      </address>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Kontakt</h2>
+    <div>
+      <p>
+        E-Mail: {d.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : <Fill value={null} missing="E-Mail-Adresse" />}
+        {d.phone && <><br />Telefon: {d.phone}</>}
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Über diese Seite</h2>
+    <div>
+      <p>Der Race Tracker ist ein privates Projekt ohne Werbung und ohne Verkauf. Er gehört nicht zu den Veranstaltern der Rennen.</p>
+      <p>Welche Daten die Seite verarbeitet, steht unter <a href="/datenschutz">Datenschutz</a>.</p>
+    </div>
+  </section>
+</Legal>

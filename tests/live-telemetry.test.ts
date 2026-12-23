@@ -1,7 +1,8 @@
 // Live telemetry on the race page (docs/tasks/048-claude-live-client.md): rows to points, the live source, loading.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import replay from "../public/data/hamburg-2026/replay.json";
+import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
@@ -9,6 +10,7 @@ import { mixedSource, type Sample } from "../src/lib/live/source";
 import { createStats } from "../src/lib/live/stats";
 import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
 import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
+import { fakePage } from "./fixtures/page";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
 const START = Date.parse("2026-04-26T07:30:00Z");
@@ -18,6 +20,17 @@ const row = (t: number, over: Partial<TelemetryRow> = {}): TelemetryRow => {
   return { recorded_at: iso(t), source: "livetrack", km: null, lat, lng, hr: 150, cadence: 170, altitude: 12, distance_m: null, ...over };
 };
 const opts = { staleS: 30, course: hamburg, targetSec: 12600 };
+
+const barcelona = barcelonaJson.course as unknown as CourseData;
+/** A position from the phone, without a course km. */
+const phoneAt = (t: number, [lat, lng]: readonly [number, number]) => row(t, { source: "phone", lat, lng, hr: null, cadence: null });
+/** This many metres behind the start line, on the line of the first stretch. */
+function behindStart(back: number): [number, number] {
+  const [[lat, lng], [lat1, lng1]] = barcelona.route;
+  const kx = Math.cos((lat * Math.PI) / 180);
+  const f = back / 111320 / Math.hypot((lng1 - lng) * kx, lat1 - lat);
+  return [lat - (lat1 - lat) * f, lng - (lng1 - lng) * f];
+}
 
 describe("rowsToPoints", () => {
   it("puts rows in race time, drops the ones before the start and sorts them", () => {
@@ -45,6 +58,30 @@ describe("rowsToPoints", () => {
   it("projects right when the rows begin in the middle of the race", () => {
     const rows = [row(3000), row(3010), row(3300)];
     expect(rowsToPoints(rows, START, hamburg).map((p) => p.km)).toEqual([10, 10.033, 11].map((k) => expect.closeTo(k, 1)));
+  });
+
+  it("waiting in the start block behind the line is km 0, not km 19 where the course comes past again", () => {
+    for (const back of [150, 250, 300]) {
+      const rows = [...[5, 10, 400].map((t) => phoneAt(t, behindStart(back))), ...[600, 605].map((t) => phoneAt(t, latLngAt(barcelona, (t - 590) / 320)))];
+      const km = rowsToPoints(rows, START, barcelona).map((p) => p.km);
+      expect(km.slice(0, 3), `${back} m`).toEqual([0, 0, 0]);
+      expect(km.slice(3), `${back} m`).toEqual([10 / 320, 15 / 320].map((k) => expect.closeTo(k, 2)));
+      expect(statsPoints(rows, START, barcelona).map((p) => p.km), `${back} m`).toEqual(km);
+    }
+  });
+
+  it("start pressed minutes after the mat: the first point is where the runner is, not at the line", () => {
+    for (const late of [180, 300, 600]) {
+      const rows = [5, 10, 15].map((t) => phoneAt(t, latLngAt(barcelona, (t + late) / 320)));
+      expect(rowsToPoints(rows, START, barcelona).map((p) => p.km), `${late} s`).toEqual([5, 10, 15].map((t) => expect.closeTo((t + late) / 320, 2)));
+    }
+  });
+
+  it("the phone sends for the first time in the middle of the race", () => {
+    for (const t of [600, 3000, 9000]) {
+      const rows = [t, t + 5].map((x) => phoneAt(x, latLngAt(barcelona, x / 320)));
+      expect(rowsToPoints(rows, START, barcelona).map((p) => p.km), `${t} s`).toEqual([t, t + 5].map((x) => expect.closeTo(x / 320, 2)));
+    }
   });
 
   it("drops rows without position and km", () => {
@@ -176,8 +213,10 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
   let failures = failFirst;
   const ranges: [number, number][] = [];
   const handlers: { event: string; filter?: string; fn: (p: unknown) => void }[] = [];
-  let status: ((s: string) => void) | undefined;
+  /** One per channel. */
+  const statuses: ((s: string) => void)[] = [];
   let removed = false;
+  let channels = 0;
   const client = {
     from() {
       let range: [number, number] = [0, 999];
@@ -201,13 +240,14 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return chain;
     },
     channel() {
+      channels++;
       const ch = {
         on(_t: string, o: { event: string; filter?: string }, fn: (p: unknown) => void) {
           handlers.push({ event: o.event, filter: o.filter, fn });
           return ch;
         },
         subscribe(cb: (s: string) => void) {
-          status = cb;
+          statuses.push(cb);
           return ch;
         },
       };
@@ -218,7 +258,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return Promise.resolve("ok");
     },
   };
-  return { client: client as unknown as SupabaseClient, ranges, handlers, status: (s: string) => status!(s), removed: () => removed };
+  return { client: client as unknown as SupabaseClient, ranges, handlers, statuses, status: (s: string) => statuses.at(-1)!(s), removed: () => removed, channels: () => channels };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -255,6 +295,111 @@ describe("watchTelemetry", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("watchTelemetry: closed channel, tab and network back", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const open = (rows: TelemetryRow[], failFirst = 0) => {
+    const fake = fakeClient(rows, failFirst);
+    const seen: TelemetryRow[][] = [];
+    return { fake, seen, stop: watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r)) };
+  };
+
+  it("opens a new channel after the server closed the old one, and loads what was missed", async () => {
+    const rows = [row(0), row(5)];
+    const { fake, seen, stop } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CLOSED");
+    rows.push(row(10));
+    await wait(9999);
+    expect(fake.channels()).toBe(1);
+    await wait(1);
+    expect(fake.channels()).toBe(2);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(3);
+    // Closed again and stopped while waiting: no third channel.
+    fake.status("CLOSED");
+    stop();
+    await wait(60_000);
+    expect(fake.channels()).toBe(2);
+  });
+
+  it("keeps the channel after CHANNEL_ERROR and TIMED_OUT, supabase-js joins it again by itself", async () => {
+    const { fake } = open([row(0)]);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CHANNEL_ERROR");
+    fake.status("TIMED_OUT");
+    await wait(60_000);
+    expect(fake.channels()).toBe(1);
+  });
+
+  it("a closed channel has nothing more to say: its late TIMED_OUT stops neither the next channel nor its loading", async () => {
+    const page = fakePage();
+    const rows = [row(0)];
+    const { fake, seen } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("CLOSED");
+    fake.statuses[0]("TIMED_OUT");
+    await wait(10_000);
+    expect(fake.channels()).toBe(2);
+    fake.statuses[1]("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("TIMED_OUT");
+    rows.push(row(5));
+    page.show();
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(2);
+  });
+
+  it("a failed load waits for the channel when that is gone too", async () => {
+    const { fake, seen } = open([row(0)], 1);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CHANNEL_ERROR");
+    await wait(60_000);
+    expect(fake.ranges).toHaveLength(1);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(1);
+  });
+
+  it("loads once when the tab is visible again and the device online again, not without a channel and not after stop", async () => {
+    const page = fakePage();
+    const rows = [row(0)];
+    const { fake, seen, stop } = open(rows);
+    page.show();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(0);
+    fake.status("SUBSCRIBED");
+    await wait(60_000);
+    expect(fake.ranges).toHaveLength(1);
+    rows.push(row(5));
+    page.show();
+    page.online();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
+    expect(seen.at(-1)).toHaveLength(2);
+    // The next SUBSCRIBED loads anyway.
+    fake.status("CHANNEL_ERROR");
+    await wait(60_000);
+    page.online();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
+    stop();
+    await wait(60_000);
+    page.show();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
   });
 });
 
