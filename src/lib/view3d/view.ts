@@ -361,6 +361,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   return {
     update(next, nextSpots) {
       sample = next;
+      // With reduced motion only a change draws a new frame. The page hands over new objects every time, so compare what shows.
+      const same = nextSpots.length === spots.length && nextSpots.every((n, i) => (["id", "name", "km", "passed"] as const).every((k) => n[k] === spots[i][k]));
+      if (!same) dirty = true;
       spots = nextSpots;
     },
     zoom(factor) {
