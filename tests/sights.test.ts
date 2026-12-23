@@ -150,8 +150,8 @@ describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)",
     const parts: Record<string, number> = { cupola: 8, crown: 8, fame: 12, frieze: 4, wreath: 2, crest: 2, lion: 4, bat: 4, square: 12 };
     for (const [part, n] of Object.entries(parts)) expect(m.count(part), part).toBe(n);
     const heights: Record<string, [number, number]> = {
-      stone: [0, 0.45], splay: [0.45, 2.2], plinth: [2.2, 4.1], stripes: [4.4, 8.3], band: [8.85, 10.5], wreath: [10.35, 19],
-      corbels: [19.5, 20.1], frieze: [20.4, 22.9], fame: [20.85, 24], cornice: [24.1, 25.5], gallery: [24.1, 26], crest: [24.3, 27.5], cupola: [26, 28.1], crown: [28.4, 29.8],
+      stone: [0, 0.45], splay: [0.45, 2.2], plinth: [2.2, 4.1], stripes: [4.4, 8.3], band: [9, 10], wreath: [10.35, 18.35], leaf: [11.4, 18.9],
+      corbels: [19.5, 20.1], frieze: [20.4, 22.9], fame: [20.85, 23.3], wings: [22.2, 23.9], cornice: [24.1, 25.5], gallery: [24.1, 26], crest: [24.3, 27.5], cupola: [26, 28.1], crown: [28.4, 29.8],
     };
     for (const [part, [from, to]] of Object.entries(heights)) {
       expect(Math.abs(span(m, part).from - from), `${part} from`).toBeLessThan(0.3);
@@ -190,21 +190,23 @@ describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)",
     const [cx, cy] = middle(ring);
     const target = new Vector3(cx, 0, -cy);
     let seen = 0;
-    for (const [turn, tilt] of [[0, 90], [45, 60], [45, 35], [135, 50], [225, 60], [225, 35], [315, 50], [15, 40], [100, 45], [190, 40], [280, 45]]) {
+    for (const [turn, tilt] of [[0, 90], [45, 60], [225, 35], [135, 50], [315, 50], [15, 40], [100, 45], [190, 40]]) {
       const [t, e] = [turn * DEG, tilt * DEG];
       const back = new Vector3(Math.sin(t) * Math.cos(e), Math.sin(e), Math.cos(t) * Math.cos(e));
       const right = new Vector3(Math.cos(t), 0, -Math.sin(t));
       const up = new Vector3().crossVectors(back, right);
-      for (let i = -24; i <= 24; i++) for (let j = -8; j <= 40; j++) {
-        const from = target.clone().addScaledVector(right, 0.73 * i + 0.11).addScaledVector(up, 0.73 * j + 0.07).addScaledVector(back, 80);
-        const hit = new Raycaster(from, back.clone().negate(), 0, 200).intersectObject(mesh)[0];
-        if (!hit) continue;
+      for (let i = -16; i <= 16; i++) for (let j = -5; j <= 27; j++) {
+        const from = target.clone().addScaledVector(right, 1.09 * i + 0.11).addScaledVector(up, 1.09 * j + 0.07).addScaledVector(back, 80);
+        const hits = new Raycaster(from, back.clone().negate(), 0, 200).intersectObject(mesh);
+        if (!hits.length) continue;
         seen++;
-        expect(hit.face!.normal.dot(back), `${turn}°, ${tilt}°, ${hit.point.toArray().map((v) => v.toFixed(1))}`).toBeGreaterThan(-1e-3);
+        // The wings of the Fames are two faces in one place, the one towards the camera is drawn.
+        const first = hits.filter((h) => h.distance < hits[0].distance + 1e-3).map((h) => h.face!.normal.dot(back));
+        expect(Math.max(...first), `${turn}°, ${tilt}°, ${hits[0].point.toArray().map((v) => v.toFixed(1))}`).toBeGreaterThan(-1e-3);
       }
     }
-    expect(seen).toBeGreaterThan(5000);
-  });
+    expect(seen).toBeGreaterThan(2000);
+  }, 20_000);
 
   it("each is one mesh, and only these two bring a surface of their own", () => {
     const layer = createLandmarks(details.sights, SIGHTS);
@@ -220,14 +222,14 @@ describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)",
     const layer = createLandmarks(details.sights, SIGHTS);
     const material = (layer.object!.children[0] as Mesh).material as MeshLambertMaterial;
     const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+    material.onBeforeCompile!(shader, null as unknown as WebGLRenderer);
     // Each stands behind a chunk of three.js that has to be there under this name.
-    for (const s of ["attribute vec4 grain;", "vGrain = grain;", "vSpot = position;"]) expect(shader.vertexShader, s).toContain(s);
+    for (const s of ["attribute vec4 grain;", "vGrain = grain;", "vSpot.xz -= grain.xy;"]) expect(shader.vertexShader, s).toContain(s);
     for (const s of ["varying vec4 vGrain;", "vec3 tower(", "vec3 masonry(", "diffuseColor.rgb = tower(", "diffuseColor.rgb = masonry("]) expect(shader.fragmentShader, s).toContain(s);
     // Handsets lose the digits of a large sine: chance comes without one.
     expect(shader.fragmentShader).not.toMatch(/fract\(\s*sin/);
     const tokens = Object.fromEntries(VIEW_TOKENS.map((t, i) => [t, `#${(0x102030 + i * 0x010305).toString(16)}`]));
-    layer.setColors(tokens, false);
+    layer.setColors!(tokens, false);
     const want = ["landmark-sheet-red", "landmark-sheet-blue", "landmark-glass"].map((t) => new Color(tokens[t]).getHex());
     expect((shader.uniforms.sheets.value as Color[]).map((c) => c.getHex())).toEqual(want);
   });

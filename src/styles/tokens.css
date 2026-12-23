@@ -41,8 +41,8 @@
   --landmark-brick:#6F2D16; --landmark-glass:#DAE8F0;
   /* Barcelona's sights (src/lib/view3d/sights.ts): red brick, golden steel, cast iron, blue concrete, glazed tiles */
   --landmark-red:#BC6A49; --landmark-gold:#C98F45; --landmark-iron:#6E7671; --landmark-blue:#3F67B5; --landmark-tile:#78B0AC;
-  /* green glazed tiles on the Arc de Triomf */
-  --landmark-green:#5C9A6C;
+  /* Arc de Triomf: its paler brick. Torre Glòries: red and blue metal sheets behind the glass */
+  --landmark-arc:#E0A684; --landmark-sheet-red:#C08779; --landmark-sheet-blue:#89AFC2;
   /* 3D trees (src/lib/view3d/trees.ts): crown and trunk */
   --tree:#6FA77A; --trunk:#8C7A66;
 }
@@ -62,7 +62,7 @@
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
   --ground:#2A2A2E; --building:#5C5C61; --street:#3B3B41; --crossing:#77777C; --sand:#3A3323; --pitch:#1D4029; --ocean:#0F3A50; --ocean-wave:#1A4C66; --surf:#7FA9BC; --landmark:#6E6252; --landmark-old:#6F583B; --landmark-new:#8C8271; --landmark-glaze:#C9C9CE; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
   --landmark-red:#8A4A32; --landmark-gold:#A8773A; --landmark-iron:#5A5F5C; --landmark-blue:#2F4F8F; --landmark-tile:#4F8583;
-  --landmark-green:#3F7A55;
+  --landmark-arc:#9A6E58; --landmark-sheet-red:#7C5047; --landmark-sheet-blue:#4B6778;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -80,7 +80,7 @@
   --figure-skin-1:#F2C9A8; --figure-skin-2:#D09A70; --figure-skin-3:#9C6A4A; --figure-hair-1:#6B5645; --figure-hair-2:#A8713A; --figure-hair-3:#E6B95A;
   --ground:#2A2A2E; --building:#5C5C61; --street:#3B3B41; --crossing:#77777C; --sand:#3A3323; --pitch:#1D4029; --ocean:#0F3A50; --ocean-wave:#1A4C66; --surf:#7FA9BC; --landmark:#6E6252; --landmark-old:#6F583B; --landmark-new:#8C8271; --landmark-glaze:#C9C9CE; --landmark-brick:#5E2E1D; --landmark-glass:#4E6774;
   --landmark-red:#8A4A32; --landmark-gold:#A8773A; --landmark-iron:#5A5F5C; --landmark-blue:#2F4F8F; --landmark-tile:#4F8583;
-  --landmark-green:#3F7A55;
+  --landmark-arc:#9A6E58; --landmark-sheet-red:#7C5047; --landmark-sheet-blue:#4B6778;
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}
 

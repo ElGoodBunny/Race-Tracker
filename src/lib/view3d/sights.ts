@@ -39,10 +39,11 @@
 // The surfaces (brick, stone, tiles, panes) are a pattern from the shader in landmarks.ts, not the real joints.
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, RingGeometry, Shape, SphereGeometry, TetrahedronGeometry, Vector2 } from "three";
-import { STEADY, TOWER_DOME, TOWER_WALL, flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, TetrahedronGeometry, Vector2 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { MASONRY, TOWER_SKIN, flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
 
-export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile", "landmark-green"] as const;
+export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile", "landmark-arc", "landmark-sheet-red", "landmark-sheet-blue"] as const;
 
 const STONE = "landmark";
 const RED = "landmark-red";
@@ -50,11 +51,13 @@ const GLASS = "landmark-glass";
 const IRON = "landmark-iron";
 const BLUE = "landmark-blue";
 const TILE = "landmark-tile";
-const GREEN = "landmark-green";
 const GOLD = "landmark-gold";
+const ARC = "landmark-arc";
+const PALE = "landmark-new";
 const WHITE = "building";
 
 type XY = [number, number];
+type P3 = [number, number, number];
 
 /** Collects pieces. Local axes: x along `axis`, y up, z to the right of it. Places are scene metres (x east, y north). */
 class Kit {
@@ -489,22 +492,18 @@ function forum(ring: number[]): Model {
 function glories(ring: number[]): Model {
   const { a, at } = frame(ring);
   const k = new Kit(a);
-  const [H, straight, foot] = [144.4, 76, 115];
-  // Straight up to 76 m, then one quarter of an ellipse to the top. At 115 m it is 32 × 29 m wide, there the dome starts.
-  const radius = (h: number) => Math.sqrt(Math.max(0, 1 - (Math.max(0, h - straight) / (H - straight)) ** 2));
-  const skin = (from: number, to: number, rows: number) => {
-    const [t0, t1] = [from, to].map((h) => Math.asin((h - straight) / (H - straight)));
-    const line = Array.from({ length: rows + 1 }, (_, i) => straight + (H - straight) * Math.sin(t0 + (i / rows) * (t1 - t0)));
-    return new LatheGeometry((from > straight ? line : [0, ...line]).map((h) => new Vector2(Math.max(radius(h), 1e-3), h)), 56).scale(39.4 / 2, 1, 35.4 / 2);
-  };
+  const [H, straight] = [144.4, 76];
+  // Straight up to 76 m, then one quarter of an ellipse to the top.
+  const rows = 22;
+  const line = [new Vector2(1, 0)];
+  for (let i = 0; i <= rows; i++) {
+    const t = (i / rows) * (Math.PI / 2);
+    line.push(new Vector2(Math.max(Math.cos(t), 1e-3), straight + (H - straight) * Math.sin(t)));
+  }
   const c = at(0, 0);
-  k.put(skin(straight, foot, 10), BLUE, c, 0, "wall");
-  k.put(skin(foot, H - 0.4, 12), GLASS, c, 0, "dome");
-  k.put(tube(1.6, 2.2, 0.4, 16), WHITE, c, H - 0.4, "cap");
-  // The tower stands in a crater with water at the bottom. The ground of the map is flat, so the water lies level with it.
-  k.put(new RingGeometry(0.97, 1.2, 56).rotateX(-Math.PI / 2).scale(39.4 / 2, 1, 35.4 / 2), "water", c, 0.1, "water");
+  k.put(new LatheGeometry(line, 56).scale(39.4 / 2, 1, 35.4 / 2), GLASS, c, 0, "skin");
   const model = k.model();
-  for (const r of model.ranges) if (r.part === "wall" || r.part === "dome") r.grain = [c[0], -c[1], 1, r.part === "wall" ? TOWER_WALL : TOWER_DOME];
+  for (const r of model.ranges) r.grain = [c[0], -c[1], 0, TOWER_SKIN];
   return model;
 }
 
@@ -515,143 +514,191 @@ function slab(line: XY[], depth: number): BufferGeometry {
   return new ExtrudeGeometry(s, { depth, bevelEnabled: false });
 }
 
+/** Flat faces between lines of equally many points, bottom to top, each line running to the right as seen from outside. */
+function strips(lines: P3[][]): BufferGeometry {
+  const pos: number[] = [];
+  for (let i = 0; i + 1 < lines.length; i++) for (let j = 0; j + 1 < lines[i].length; j++) {
+    const [p, q, r, s] = [lines[i][j], lines[i][j + 1], lines[i + 1][j + 1], lines[i + 1][j]];
+    pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** One piece from several. */
+const join = (parts: BufferGeometry[]) => {
+  const g = mergeGeometries(parts.map(flat))!;
+  for (const p of parts) p.dispose();
+  return g;
+};
+
 function arc(ring: number[]): Model {
   const { a, at } = frame(ring);
   const k = new Kit(a);
   const c = at(0, 0);
-  const turn = Math.atan2(a[1], a[0]);
-  const open = 6.1;
-  const spring = 20 - open;
-  const [wall, side] = [4.8, 12.4];
-  /** Built looking along z, x to the right, then turned to one of the four faces: 0 the sea, 2 the mountain, 1 and 3 the ends. */
-  const on = (face: number, g: BufferGeometry, key: string, h: number, part: string) => k.put(g, key, c, h, part, turn + (face * Math.PI) / 2);
-  const spin = (line: [number, number][], sides: number, from = 0, angle = Math.PI * 2) => new LatheGeometry(line.map(([r, h]) => new Vector2(Math.max(r, 0.01), h)), sides, from, angle);
-
-  // Walls with the opening cut in from below.
-  const s = new Shape();
-  s.moveTo(-side, 0);
-  s.lineTo(-open, 0);
-  s.lineTo(-open, spring);
-  s.absarc(0, spring, open, Math.PI, 0, true);
-  s.lineTo(open, 0);
-  s.lineTo(side, 0);
-  s.lineTo(side, 25.9);
-  s.lineTo(-side, 25.9);
-  on(0, new ExtrudeGeometry(s, { depth: 2 * wall, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -wall), RED, 0, "body");
-
-  // Plinth of the two piers on the OSM outline: stone of Montjuïc, bands of yellow and red brick, a tiled frieze on top.
-  const foot: XY[] = [[6.05, 4.85], [7.4, 6.4], [12.7, 6.4], [14.1, 4.9], [14.1, 3.4], [12.8, 2.6], [12.8, -2.6], [14.1, -3.4], [14.1, -4.9], [12.7, -6.4], [7.4, -6.4], [6.05, -4.85]];
-  const courses: [number, string][] = [[1.3, STONE], [0.6, GOLD], [0.6, RED], [0.6, GOLD], [0.6, RED]];
-  for (const m of [1, -1]) {
-    const pier = foot.map(([u, v]) => at(m * u, m * v)).flat();
-    pier.push(pier[0], pier[1]);
-    let h = 0;
-    for (const [high, key] of courses) {
-      for (const { mid, out, len } of walls(pier)) k.put(new PlaneGeometry(len, high).translate(0, high / 2, 0), key, mid, h, "plinth", facing(out));
-      h += high;
-    }
-    k.raise(pier, undefined, h, h + 0.9, GREEN, "tiles");
-  }
-
-  // The cross that parts a shield into four fields.
-  const quarters = (f: number, w: number, h: number, y: number, z: number) => {
-    on(f, new PlaneGeometry(0.14, h).translate(0, 0, z), STONE, y, "quarter");
-    on(f, new PlaneGeometry(w, 0.14).translate(0, 0, z), STONE, y, "quarter");
+  const axis = Math.atan2(a[1], a[0]);
+  type Grain = [number, number, number, number];
+  const grains: Grain[] = [];
+  /**
+   * Built looking along z, x to the right, then turned to one of the four faces: 0 the sea, 2 the mountain, 1 and 3 the
+   * ends. (u, v) is the middle of the piece and of its pattern on that face, u to the right and v out of the building.
+   */
+  const on = (face: number, g: BufferGeometry, key: string, part: string, [u, v, h]: P3 = [0, 0, 0], kind = 0, value = 0) => {
+    const t = axis + (face * Math.PI) / 2;
+    const [cos, sin] = [Math.cos(t), Math.sin(t)];
+    k.put(g.translate(u, 0, v), key, c, h, part, t);
+    grains.push(kind ? [c[0] + u * cos + v * sin, -c[1] - u * sin + v * cos, value, kind] : [1, 1, 0, 0]);
   };
-  for (const f of [0, 2]) {
-    // Voussoirs as a wreath of stone, on it the shields of 48 provinces, Barcelona's on the keystone.
-    const hoop = new Shape();
-    hoop.absarc(0, spring, open + 1.7, 0, Math.PI, false);
-    hoop.absarc(0, spring, open, Math.PI, 0, true);
-    on(f, new ExtrudeGeometry(hoop, { depth: 0.35, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, wall - 0.05), STONE, 0, "hoop");
-    const shield = (w: number, h: number) => slab([[-w / 2, h / 2], [-w / 2, -h * 0.15], [0, -h / 2], [w / 2, -h * 0.15], [w / 2, h / 2]], 0.18);
-    for (let i = 0; i < 25; i++) {
-      const t = ((i + 0.5) / 25 - 0.5) * Math.PI;
-      const g = i === 12 ? shield(1.7, 2.2).translate(0, 0.25, 0.1) : shield(0.62, 0.95);
-      on(f, g.translate(0, open + 0.85, wall + 0.3).rotateZ(-t), WHITE, spring, i === 12 ? "keystone" : "shield");
-    }
-    quarters(f, 1.7, 2, spring + open + 0.95, wall + 0.6);
-    for (const m of [-1, 1]) {
-      // Stone capital of the arch with the bat of James I.
-      on(f, box(1.7, 1.3, 0.5).translate(m * (open + 0.85), 0, wall + 0.2), STONE, spring - 1.3, "impost");
-      const bat = slab([[0, -0.4], [0.35, 0], [0.75, -0.1], [0.8, 0.45], [0.3, 0.3], [0, 0.5], [-0.3, 0.3], [-0.8, 0.45], [-0.75, -0.1], [-0.35, 0]], 0.1);
-      on(f, bat.translate(m * (open + 0.85), 0, wall + 0.45), WHITE, spring - 0.7, "bat");
-    }
-    // Spandrels with brick reliefs and glazed tiles the colour of earth.
-    for (const m of [-1, 1]) {
-      const rim = Array.from({ length: 7 }, (_, i) => 0.28 + (i / 6) * 1.02).map((t) => [m * (open + 2) * Math.sin(t), (open + 2) * Math.cos(t)] as XY);
-      const corner: XY[] = [[m * 7.8, rim[6][1]], [m * 7.8, 7.7], [rim[0][0], 7.7]];
-      on(f, slab([...rim, ...corner], 0.12).translate(0, 0, wall), RED, spring, "spandrel");
-    }
-    // The royal arms between two lions, where the cornice is interrupted.
-    on(f, box(6.4, 0.5, 1).translate(0, 0, wall - 0.1), STONE, 26.6, "gable");
-    on(f, slab([[-1.1, 1.4], [-1.1, -0.7], [0, -1.6], [1.1, -0.7], [1.1, 1.4]], 0.4).translate(0, 0, wall + 0.5), WHITE, 27.1, "crest");
-    quarters(f, 2.2, 2.7, 27.1, wall + 0.92);
-    on(f, spin([[0.85, 0], [1.05, 0.5], [0.6, 0.8], [0, 0.9]], 8).scale(1, 1, 0.45).translate(0, 0, wall + 0.5), GOLD, 28.5, "arms");
-    for (const m of [-1, 1]) {
-      const p = (g: BufferGeometry, part: string) => on(f, g.translate(m * 2, 0, wall), STONE, 27.1, part);
-      p(new OctahedronGeometry(0.62, 1).scale(1, 0.9, 0.8).translate(m * 0.75, 0.45, 0), "haunch");
-      p(new CylinderGeometry(0.4, 0.55, 1.5, 6, 1, true).rotateZ(m * 0.6).translate(m * 0.35, 0.85, 0), "lion");
-      p(new OctahedronGeometry(0.52, 1).translate(-m * 0.02, 1.55, 0.05), "mane");
-      p(box(0.3, 1.1, 0.7).translate(-m * 0.1, 0, 0), "leg");
+  const { brick, shaft, stars, medal, square, leaves, stripes, ring: rings, chain, corbels, cupola, wreath, figures } = MASONRY;
+  /** Flat panel from height h0 to h1, z in front of its place. */
+  const panel = (w: number, h0: number, h1: number, z = 0) => new PlaneGeometry(w, h1 - h0).translate(0, (h0 + h1) / 2, z);
+  const plank = (w: number, len: number, turn: number, x: number, h: number, z: number) => new PlaneGeometry(w, len).rotateZ(turn).translate(x, h, z);
+
+  /** Profile (radius to the middle of a side, height) turned round eight flat sides, or some of them. Side 0 looks along z. */
+  const octagon = (line: XY[], first = 0, last = 7) => strips(line.map(([r, h]) => Array.from({ length: last - first + 2 }, (_, i): P3 => {
+    const [t, far] = [((first + i - 0.5) * Math.PI) / 4, r / Math.cos(Math.PI / 8)];
+    return [far * Math.sin(t), h, far * Math.cos(t)];
+  })));
+
+  // The block, 8.4 m from wall to wall, with the opening: 10.6 m wide, its arch begins at 11.2 m.
+  const [wall, side, open, spring] = [4.2, 12.7, 5.3, 11.2];
+  const inside: XY[] = [[-open, 0], ...Array.from({ length: 17 }, (_, i): XY => [-open * Math.cos((i / 16) * Math.PI), spring + open * Math.sin((i / 16) * Math.PI)]), [open, 0]];
+  const s = new Shape();
+  trace(s, [-side, 0, ...inside.flat(), side, 0, side, 24.5, -side, 24.5, -side, 0]);
+  for (const f of [0, 2]) on(f, new ShapeGeometry(s).translate(0, 0, wall), ARC, "body", [0, 0, 0], brick);
+  for (const f of [1, 3]) on(f, panel(2 * wall, 0, 24.5, side), ARC, "body", [0, 0, 0], brick);
+  on(0, strips([-wall, wall].map((z) => inside.map(([x, y]): P3 => [x, y, z]))), ARC, "vault", [0, 0, 0], brick, 0.6);
+
+  /** Moulding around a block w × d (half sizes): lines of distance from the wall and height. Towards the opening it stands out less. */
+  const mould = ([u, w]: XY, lines: XY[], part: string, kind: number = brick, value = 0, key = ARC) => {
+    const line = ([o, h]: XY) => [[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]): P3 => [x * (w + (x * u < 0 ? 0.6 : 1) * o), h, z * (wall + o)]);
+    on(0, strips(lines.map(line)), key, part, [u, 0, 0], key === ARC ? kind : 0, value);
+  };
+  for (const m of [-1, 1]) {
+    // The two piers: foot of stone, a slope of brick, a plinth with a row of rings, the band of tiles where the arch begins.
+    const pier: XY = [(m * (side + open)) / 2, (side - open) / 2];
+    mould(pier, [[0.65, 0], [0.65, 0.45]], "stone", 0, 0, STONE);
+    mould(pier, [[0.65, 0.45], [0.2, 2.2]], "splay");
+    mould(pier, [[0.2, 2.2], [0.17, 4.05]], "plinth", chain, 2.2);
+    mould(pier, [[0.17, 4.05], [0, 4.15]], "ledge");
+    mould(pier, [[0, 8.85], [0.16, 9]], "ledge", brick, 0.3);
+    mould(pier, [[0.16, 9], [0.16, 10]], "band", leaves, 9.5);
+    mould(pier, [[0.16, 10], [0.36, 10.1], [0.36, 10.32], [0, 10.45]], "ledge");
+    for (const f of [0, 2]) {
+      // Five rows of slots, beside the opening and in the narrow bays, which lie in the shade of the towers.
+      on(f, panel(2.3, 4.4, 8.3, 0.03), ARC, "stripes", [m * 6.75, wall, 0], stripes, 4.45);
+      on(f, panel(1.6, 4.4, 8.3, 0.03), ARC, "stripes", [m * 11.08, wall, 0], stripes, 4.45);
+      on(f, panel(1.7, 10.45, 23, 0.03), ARC, "bay", [m * 11.08, wall, 0], brick, 0.34);
+      on(f, slab([[0, -0.95], [0.3, -0.1], [0.45, 0.6], [-0.45, 0.6], [-0.3, -0.1]], 0.2), PALE, "bat", [m * 6.6, wall + 0.2, 9.6], brick, 0.2);
+      // Spandrels: three tiles, lines of brick between and beside them.
+      for (const [x, h] of [[7, 18.5], [5, 18.5], [7, 16.6]]) on(f, panel(0.8, h - 0.4, h + 0.4, 0.05), ARC, "square", [m * x, wall, 0], square, h);
+      for (const [x, h, t, w, len] of [[6, 17.55, 1, 0.2, 1.7], [6, 17.55, 1, 0.5, 0.5], [6.4, 19.1, 1, 0.2, 0.7], [7.6, 19.1, -1, 0.2, 0.7]]) {
+        on(f, plank(w, len, (t * m * Math.PI) / 4, 0, h, 0.04), ARC, "line", [m * x, wall, 0], brick, 0.4);
+      }
     }
   }
+  // Around the whole block: corbels, the ledge under the friezes, corbels again, the row of stars and the cornice.
+  const block: XY = [0, side];
+  mould(block, [[0.03, 19.5], [0.25, 20.1]], "corbels", corbels);
+  mould(block, [[0.25, 20.1], [0.35, 20.12], [0.35, 20.38], [0, 20.4]], "ledge");
+  mould(block, [[0.03, 22.9], [0.45, 23.85]], "corbels under the cornice", corbels);
+  mould(block, [[0.45, 23.85], [0.55, 23.87], [0.55, 24.08], [0.45, 24.1]], "ledge");
+  mould(block, [[0.45, 24.1], [0.45, 25]], "cornice", stars, 24.56);
+  mould(block, [[0.45, 25], [0.75, 25.12], [0.75, 25.4], [0.35, 25.45], [0.35, 24.8]], "cornice");
+  on(0, new PlaneGeometry(2 * side + 0.7, 2 * wall + 0.7).rotateX(-Math.PI / 2), ARC, "roof", [0, 0, 24.8], brick, 0.12);
 
-  // Friezes on all four faces, 3.47 × 15.86 m on the long ones, over a row of corbels.
   for (const f of [0, 1, 2, 3]) {
     const long = f % 2 === 0;
-    const [wide, out] = long ? [15.86, wall] : [7.4, side];
-    on(f, box(wide, 3.47, 0.4).translate(0, 0, out + 0.1), STONE, 22.4, "frieze");
-    on(f, box(wide, 0.3, 0.7).translate(0, 0, out + 0.15), STONE, 22.4, "ledge");
-    const n = long ? 15 : 6;
-    for (let i = 0; i < n; i++) {
-      // The figure in the middle of the long ones, Barcelona or the one who gives the prizes, stands highest.
-      const big = long && i === 7 ? 1.28 : 0.92 + 0.08 * ((i * 5) % 4);
-      const g = spin([[0.5, 0], [0.26, 1.1], [0.36, 1.75], [0.12, 2.05], [0.2, 2.3]], 3, -Math.PI / 2, Math.PI);
-      on(f, g.scale(big, big, 1).rotateZ(0.1 * (((i * 3) % 5) - 2) * (long && i === 7 ? 0 : 1)).translate(((i + 0.5) / n - 0.5) * (wide - 0.8), 0, out + 0.3), STONE, 22.7, "relief");
-    }
-    on(f, box(wide, 0.5, 0.5).translate(0, 0, out + 0.1), RED, 21.9, "corbel");
-    // Yellow tiled stars in the cornice.
-    const stars = long ? 20 : 7;
-    for (let i = 0; i < stars; i++) {
-      const x = ((i + 0.5) / stars - 0.5) * (long ? 24 : 9);
-      if (long && Math.abs(x) < 2) continue;
-      for (const r of [0, 1]) on(f, new PlaneGeometry(0.4, 0.4).rotateZ((r * Math.PI) / 4).translate(x, 0.35, out + 0.72 + r * 0.02), GOLD, 25.9, "star");
-    }
-  }
-  k.put(box(2 * side + 1.4, 0.7, 2 * wall + 1.4), RED, c, 25.9, "cornice");
-
-  // Two pairs of giant half columns on each long face, eight cupolas with the crown of a count above them.
-  for (const f of [0, 2]) for (const u of [-12.6, -9.1, 9.1, 12.6]) {
-    const p = (g: BufferGeometry, key: string, h: number, part: string, v: number) => on(f, g.translate(u, 0, v), key, h, part);
-    // Half round out of the wall, the outer ones round the corner.
-    const corner = Math.abs(u) > 10;
-    const half = (line: [number, number][]) => (corner ? spin(line, 9, Math.sign(u) * 0.25 * Math.PI - 0.8 * Math.PI, 1.6 * Math.PI) : spin(line, 7, -0.6 * Math.PI, 1.2 * Math.PI));
-    p(half([[1.15, 4.6], [1.15, 19.8]]), RED, 0, "column", wall + 0.2);
-    p(half([[1.15, 19.6], [1.4, 20], [1.25, 20.3], [1.6, 20.9], [1.6, 21.5], [0, 21.5]]), RED, 0, "capital", wall + 0.2);
-    p(half([[0.95, 21.5], [0.95, 26.6]]), RED, 0, "shaft", wall - 0.1);
-    const v = wall - 0.6;
-    p(spin([[1, 0], [1, 0.6]], 10), RED, 26.6, "drum", v);
-    for (let i = 0; i < 10; i++) p(spin([[1.05, 0], [0.93, 0.6], [0.6, 1.05], [0.1, 1.3]], 1, (i * Math.PI) / 5, Math.PI / 5), i % 2 ? GOLD : GREEN, 27.2, i ? "gore" : "cupola", v);
-    p(spin([[0.45, 0], [0.8, 1.05], [0.65, 1.05], [0.3, 0.2]], 8), GOLD, 28.4, "crown", v);
-    for (let i = 0; i < 8; i++) p(new TetrahedronGeometry(0.26).translate(0.74 * Math.cos((i * Math.PI) / 4), 0, 0.74 * Math.sin((i * Math.PI) / 4)), GOLD, 29.65, "pearl", v);
+    const [wide, out] = long ? [15.7, wall] : [6.8, side];
+    // Stone friezes with a crowd of figures.
+    on(f, panel(wide, 20.4, 22.9, 0.12), PALE, "frieze", [0, out, 0], figures, 20.5);
+    if (long) continue;
+    on(f, panel(6.4, 4.4, 8.3, 0.03), ARC, "stripes", [0, out, 0], stripes, 4.45);
+    // Four thin strips on the end walls, joined by pointed arches under the corbels.
+    for (const u of [-2.4, -0.8, 0.8, 2.4]) on(f, panel(0.16, 10.45, 18.4, 0.04), ARC, "line", [u, out, 0], brick, 0.35);
+    for (const u of [-1.6, 0, 1.6]) for (const m of [-1, 1]) on(f, plank(0.16, 1.1, m * 0.8, m * 0.42, 18.75, 0.05), ARC, "line", [u, out, 0], brick, 0.35);
   }
 
-  // Twelve winged Fames on the capitals beside the friezes, three at each corner, with cast iron trumpets.
-  const fame = (f: number, u: number, out: number, m: number) => {
-    const p = (g: BufferGeometry, key: string, part: string) => on(f, g.translate(u, 21.5, out), key, 0, part);
-    p(new OctahedronGeometry(0.32).translate(0, 0.25, 0), STONE, "ball");
-    p(spin([[0.52, 0.45], [0.26, 1.8], [0.4, 2.5], [0.1, 2.85]], 5), STONE, "fame");
-    p(new SphereGeometry(0.27, 5, 3).translate(0, 3.05, 0), STONE, "head");
-    for (const w of [-1, 1]) p(slab([[0.1, 2.6], [w * 0.95, 3.7], [w * 0.85, 1.4]], 0.08), STONE, "wing");
-    p(new CylinderGeometry(0.22, 0.04, 1.4, 4, 1, true).rotateX(0.6).rotateZ(-m * 0.7).translate(m * 0.6, 3.4, 0.45), IRON, "trumpet");
+  for (const f of [0, 2]) {
+    // The wreath of grey stone: a round moulding at the opening, the shields of the provinces, leaves outside.
+    const line = (r: number, z: number): P3[] => [[-r, 10.35, z], ...Array.from({ length: 21 }, (_, i): P3 => [-r * Math.cos((i / 20) * Math.PI), spring + r * Math.sin((i / 20) * Math.PI), z]), [r, 10.35, z]];
+    on(f, strips([line(open, wall), line(open + 0.08, wall + 0.25), line(open + 0.4, wall + 0.3), line(7.15, wall + 0.3), line(7.15, wall)]), PALE, "wreath", [0, 0, 0], wreath, spring);
+    for (let i = 0; i < 24; i++) {
+      const leaf = new ShapeGeometry(new Shape([[-0.24, 0], [0.24, 0], [0.12, 0.2], [0.26, 0.42], [0, 0.55], [-0.26, 0.42], [-0.12, 0.2]].map(([x, y]) => new Vector2(x, y))));
+      on(f, leaf.translate(0, 7.12, wall + 0.3).rotateZ(((i + 0.5) / 24 - 0.5) * Math.PI).translate(0, spring, 0), PALE, "leaf", [0, 0, 0], brick, 0.3);
+    }
+    // The arms of Barcelona with a crown on the keystone, a small balcony under the middle of the frieze.
+    on(f, slab([[-0.55, 18.05], [-0.55, 17.2], [0, 16.8], [0.55, 17.2], [0.55, 18.05], [0.75, 18.7], [0.35, 18.5], [0, 18.8], [-0.35, 18.5], [-0.75, 18.7]], 0.2), PALE, "keystone", [0, wall + 0.3, 0], brick, 0.25);
+    on(f, octagon([[0.05, 19.1], [0.35, 19.4], [0.95, 20.1], [0.95, 20.6], [0.05, 20.65]], -2, 2), ARC, "balcony", [0, wall + 0.1, 0], brick, 0.1);
+    // The royal arms between the pillars of Hercules and two lions, where the cornice is interrupted.
+    on(f, panel(3, 24.12, 25.38, 0.77), ARC, "gap", [0, wall, 0], brick, 0.4);
+    const arms = [
+      slab([[-1, 25.1], [-0.6, 24.5], [0, 24.3], [0.6, 24.5], [1, 25.1], [0, 25.2]], 0.2),
+      slab([[-0.45, 26.7], [0.45, 26.7], [0.6, 27.25], [0.38, 27.15], [0.3, 27.4], [0.12, 27.2], [0, 27.5], [-0.12, 27.2], [-0.3, 27.4], [-0.38, 27.15], [-0.6, 27.25]], 0.35),
+      ...[-0.78, 0.78].map((x) => new CylinderGeometry(0.13, 0.13, 1.75, 5).translate(x, 26.2, 0.15)),
+    ];
+    on(f, join(arms), PALE, "crest", [0, wall + 0.75, 0]);
+    on(f, slab([[-0.6, 26.65], [-0.6, 25.3], [0, 24.7], [0.6, 25.3], [0.6, 26.65]], 0.35), STONE, "shield", [0, wall + 0.75, 0], brick, 0.12);
+    // A lion that stands on its hind legs and looks back over its shoulder.
+    const lion: XY[] = [[-0.3, 0], [0.4, 0], [0.55, 0.35], [0.4, 0.8], [0.36, 1.2], [0.62, 1.4], [0.64, 1.85], [0.35, 2.1], [0, 2], [-0.08, 1.55], [-0.6, 1.45], [-0.6, 1.2], [-0.2, 0.95], [-0.05, 0.55], [-0.3, 0.35]];
+    for (const m of [-1, 1]) {
+      on(f, box(0.75, 0.4, 0.7), ARC, "pedestal", [m * 1.3, wall + 0.75, 24.05], brick);
+      on(f, slab(m > 0 ? lion : lion.map(([x, y]): XY => [-x, y]).reverse(), 0.45), PALE, "lion", [m * 1.25, wall + 0.55, 24.42]);
+    }
+  }
+
+  // Eight towers with eight sides from the ground to the gallery, 13 and 9.1 m from the middle. Below the gallery only the
+  // sides outside the walls are built: five on the inner towers, seven on those at the corners.
+  for (const f of [0, 2]) for (const u of [-13, -9.1, 9.1, 13]) {
+    const spot: P3 = [u, 4.5, 0];
+    const [first, last] = [u === -13 ? -4 : -2, u === 13 ? 4 : 2];
+    const skin = (line: XY[], part: string, kind: number = brick, value = 0, key = ARC) => on(f, octagon(line, first, last), key, part, spot, key === ARC ? kind : 0, value);
+    skin([[1.72, 0], [1.72, 0.45]], "stone", 0, 0, STONE);
+    skin([[1.72, 0.45], [1.24, 2.2]], "splay");
+    skin([[1.24, 2.2], [1.2, 4.05]], "plinth", rings, 2.2);
+    skin([[1.2, 4.05], [1.1, 4.15]], "ledge");
+    skin([[1.1, 8.85], [1.32, 9]], "ledge", brick, 0.3);
+    skin([[1.32, 9], [1.32, 10]], "band", medal, 9.5);
+    skin([[1.32, 10], [1.46, 10.1], [1.46, 10.32], [1.1, 10.5]], "ledge");
+    skin([[1.1, 19.5], [1.45, 20.2]], "corbels", corbels);
+    skin([[1.45, 20.2], [1.55, 20.25], [1.55, 20.8], [1, 20.88]], "ledge");
+    for (let i = first; i <= last; i++) {
+      // Slanting sides a little darker, those towards the next tower lie in the shade.
+      const dark = i % 2 ? 0.08 : Math.abs(i) === (Math.abs(u) === 13 ? 4 : 2) || (i === 2 && u === -13) || (i === -2 && u === 13) ? 0.3 : 0;
+      for (const line of [[[1.1, 4.15], [1.1, 8.85]], [[1.1, 10.5], [1.1, 19.5]], [[1, 20.88], [1, 23]]] as XY[][]) on(f, octagon(line, i, i), ARC, "shaft", spot, shaft, dark);
+    }
+    const all = (line: XY[], part: string, kind: number, value: number) => on(f, octagon(line), ARC, part, spot, kind, value);
+    all([[1, 23], [1.7, 24.1]], "flare", corbels, 0);
+    all([[1.7, 24.1], [1.7, 25.55]], "gallery", stars, 25.15);
+    all([[1.7, 25.55], [1.9, 25.65], [1.9, 25.95], [1.3, 26]], "gallery", brick, 0);
+    all([[1.45, 25.98], [1.42, 26.7], [1.2, 27.35], [0.8, 27.85], [0.4, 28.08]], "cupola", cupola, 25.98);
+    all([[0.4, 28.05], [0.4, 28.5]], "neck", brick, 0.1);
+    // Crown of a count, in red terracotta: eight points with balls.
+    const points = Array.from({ length: 8 }, (_, i) => join([
+      new CylinderGeometry(0.08, 0.15, 0.75, 3, 1, true).rotateX(0.3).translate(0, 29.2, 0.64),
+      new OctahedronGeometry(0.15).translate(0, 29.65, 0.76),
+    ]).rotateY((i * Math.PI) / 4));
+    on(f, join([octagon([[0.4, 28.42], [0.58, 28.55], [0.62, 28.9], [0.01, 28.95]]), ...points]), RED, "crown", spot);
+  }
+
+  // Twelve winged Fames on the capitals, one on each long face of every tower and one on the ends.
+  const fame = (f: number, u: number, v: number) => {
+    const wing: XY[] = [[0.08, 1.3], [0.55, 1.4], [0.95, 2.05], [1.12, 3], [0.6, 2.55], [0.08, 2.05]];
+    const wings = [-1, 1].flatMap((m) => [false, true].map((back) => {
+      const g = new ShapeGeometry(new Shape(wing.map(([x, y]) => new Vector2(back ? -m * x : m * x, y))));
+      return (back ? g.rotateY(Math.PI) : g).translate(0, 0, -0.12);
+    }));
+    const body = new LatheGeometry([[0.3, 0.3], [0.2, 1.2], [0.25, 1.75], [0.08, 1.95], [0.19, 2.15], [0.02, 2.4]].map(([r, h]) => new Vector2(r, h)), 5);
+    on(f, join([new OctahedronGeometry(0.36).translate(0, 0.2, 0), body]), PALE, "fame", [u, v, 20.9]);
+    on(f, join(wings), STONE, "wings", [u, v, 20.9]);
   };
-  for (const f of [0, 2]) for (const u of [-12.6, -9.1, 9.1, 12.6]) fame(f, u, wall + 1, Math.sign(u));
-  for (const f of [1, 3]) for (const u of [-wall, wall]) fame(f, u, side + 1, Math.sign(u));
+  for (const f of [0, 2]) for (const u of [-13, -9.1, 9.1, 13]) fame(f, u, 5.8);
+  for (const f of [1, 3]) for (const u of [-4.5, 4.5]) fame(f, u, 14.3);
+
   const model = k.model();
-  // Finer than on the large buildings, and the row of corbels and the reliefs of the spandrels stand out.
-  const surface: Record<string, [number, number, number]> = { [RED]: [0.8, 0.3, 0.15], [STONE]: [1.2, 0.7, 0.07], [WHITE]: [1, 1, 0.03], corbel: [0.45, 0.5, 0.4], spandrel: [0.6, 0.6, 0.3] };
-  for (const r of model.ranges) r.grain = [...(surface[r.part] ?? surface[r.key] ?? [0.45, 0.45, 0.2]), STEADY];
+  model.ranges.forEach((r, i) => (r.grain = grains[i]));
   return model;
 }
 
