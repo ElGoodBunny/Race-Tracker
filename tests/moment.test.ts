@@ -5,11 +5,11 @@ import type { CourseData } from "../src/lib/course";
 import { unpackScene } from "../src/lib/osm";
 import { FOLLOW_DIST_M, LOOK_AHEAD_M, TRANSITION_S, cameraPosition, createRig, depthOf, fitOverview, freeTilt, momentDepth, projector, viewFrame, type Anchor, type Pose } from "../src/lib/view3d/camera";
 import { sagradaParts } from "../src/lib/view3d/landmarks";
-import { landmarkKm, momentWeight } from "../src/lib/view3d/moment";
+import { landmarkKm, lookAt, marksOf, momentWeight } from "../src/lib/view3d/moment";
 import { depthRange } from "../src/lib/view3d/scene";
 import { headingOf, makeLocal, makeTrack } from "../src/lib/view3d/world";
 
-// Package 047: near a landmark with a model the follow camera turns to it and gets flat, so its towers show.
+// Package 047: near a landmark with a model the follow camera turns to it and gets flatter, so its towers show.
 const course = bcnJson.course as unknown as CourseData;
 const scene = unpackScene(JSON.parse(readFileSync("public/data/barcelona-2027/scene.json", "utf8")));
 const track = makeTrack(course, makeLocal(scene.origin));
@@ -19,7 +19,8 @@ const markKm = landmarkKm(track, jesus.x, jesus.y);
 const overview: Pose = fitOverview(track.xy, 4 / 3);
 const FRAME = 1 / 60;
 
-const look = (km: number) => ({ x: jesus.x, y: jesus.y, weight: momentWeight(km, markKm) });
+const marks = marksOf(scene.landmarks!, track);
+const look = (km: number) => lookAt(marks, km);
 const anchorAt = (km: number, withLook = true): Anchor => {
   const ahead = track.at(km + LOOK_AHEAD_M / 1000);
   return { x: ahead.x, y: ahead.y, heading: headingOf(track.at(km)), ...(withLook ? { look: look(km) } : {}) };
@@ -139,13 +140,12 @@ describe("how far one sees in the moment (package 082)", () => {
 });
 
 describe("depth at a landmark (package 084)", () => {
-  const DEG = Math.PI / 180;
   const fovs = { desktop: viewFrame(1280, 640, { top: 118, right: 428, bottom: 0, left: 0 }).fovDeg, phone: viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }).fovDeg };
   const at = (km: number, l: Anchor["look"]): Anchor => ({ ...anchorAt(km, false), look: l });
   const moment = at(markKm - 0.2, look(markKm - 0.2));
   /** A glance (glance.ts) at a tower 250 m ahead, far away from the Sagrada Família. */
   const tower = track.at(30.25);
-  const glance = at(30, { x: tower.x, y: tower.y, weight: 1, tilt: 16 * DEG, lift: 90, share: 1.1 });
+  const glance = at(30, { x: tower.x, y: tower.y, weight: 1, lift: 90, share: 1.1 });
   const rigFor = (fov: number) => {
     const rig = createRig(overview, { mode: "follow" });
     rig.setFov(fov);
@@ -165,6 +165,8 @@ describe("depth at a landmark (package 084)", () => {
         let pose = rig.step(0, stops[0]);
         for (const a of stops) pose = settle(rig, a);
         expect(depthOf(pose)).toBeLessThan(FOLLOW_DIST_M);
+        // Flatter than the free camera may be, it would jump up under the hand.
+        expect(pose.tilt).toBeGreaterThan(freeTilt(pose.dist, 1.15 * overview.dist));
         rig.release(pose);
         expect(depthOf(rig.step(FRAME, stops[0], pose))).toBeCloseTo(depthOf(pose), 6);
       }
@@ -212,6 +214,12 @@ describe("depth at a landmark (package 084)", () => {
       }
     });
   }
+
+  it("is there at an eighth of the weight already, before the camera is flat enough to see far over the roofs", () => {
+    const pose = settle(rigFor(fovs.desktop), at(markKm - 0.2, { ...look(markKm - 0.2)!, weight: 1 / 8 }));
+    const [x, y] = cameraPosition(pose);
+    expect(depthOf(pose)).toBeCloseTo(momentDepth(Math.hypot(x - jesus.x, y - jesus.y), pose.dist), 6);
+  });
 
   it("comes and goes with the camera, without a jump", () => {
     const rig = rigFor(fovs.desktop);

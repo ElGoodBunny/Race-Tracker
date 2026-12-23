@@ -3,10 +3,11 @@ import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vecto
 import { describe, expect, it } from "vitest";
 import { SIGHT_OSM, detailsFor, osmToDetails } from "../src/lib/details";
 import { unpackScene, type OverpassElement } from "../src/lib/osm";
-import { FOLLOW_DIST_M, LOOK_AHEAD_M, cameraPosition, createRig, projector, viewFrame, type Pose } from "../src/lib/view3d/camera";
+import { FIGURE_UNITS, FOLLOW_DIST_M, FOV_DEG, LOOK_AHEAD_M, LOOK_TILT, cameraPosition, createRig, figureScale, momentReach, projector, viewFrame, type Anchor, type Pose } from "../src/lib/view3d/camera";
 import { fitRoads } from "../src/lib/view3d/geometry";
-import { GLANCE_TILT, glances } from "../src/lib/view3d/glance";
-import { createLandmarks } from "../src/lib/view3d/landmarks";
+import { glances } from "../src/lib/view3d/glance";
+import { createLandmarks, sagradaParts } from "../src/lib/view3d/landmarks";
+import { lookAt, marksOf } from "../src/lib/view3d/moment";
 import { SIGHTS } from "../src/lib/view3d/sights";
 import { VIEW_TOKENS } from "../src/lib/view3d/view";
 import { headingOf, makeLocal, makeTrack } from "../src/lib/view3d/world";
@@ -235,26 +236,42 @@ describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)",
   });
 });
 
-describe("glances", () => {
-  const gone = new Set(details.replaced);
-  const { tops } = createLandmarks(details.sights, SIGHTS);
-  const houses = scene.buildings.filter((_, i) => !gone.has(i));
-  const look = glances(track, houses, details.sights.map((s, i) => ({ ...s, top: tops[i] })));
-  // The race page at 1280 × 800 and 390 × 844: canvas and the edges HUD, panel and sheet cover, measured on 23.12.
-  const frames = {
-    desktop: viewFrame(1280, 640, { top: 118, right: 428, bottom: 0, left: 0 }),
-    phone: viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }),
+const gone = new Set(details.replaced);
+const { tops } = createLandmarks(details.sights, SIGHTS);
+const houses = scene.buildings.filter((_, i) => !gone.has(i));
+const glanceAt = glances(track, houses, details.sights.map((s, i) => ({ ...s, top: tops[i] })));
+const look = (km: number, reach = momentReach(FOV_DEG)) => glanceAt(km, reach);
+// The race page at 1280 × 800 and 390 × 844: canvas and the edges HUD, panel and sheet cover, measured on 23.12.
+const frames = {
+  desktop: { ...viewFrame(1280, 640, { top: 118, right: 428, bottom: 0, left: 0 }), height: 640 },
+  phone: { ...viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }), height: 693 },
+};
+const overview: Pose = { x: 0, y: 0, dist: 9000, tilt: 50 * DEG, heading: Math.PI / 2 };
+/** The settled follow camera at `km`, looking at a landmark from the distance it really has. */
+const poseAt = (km: number, fovDeg: number, at: (km: number, reach: number) => Anchor["look"] = look) => {
+  const rig = createRig(overview, { mode: "follow" });
+  rig.setFov(fovDeg);
+  const ahead = track.at(km + LOOK_AHEAD_M / 1000);
+  const l = at(km, rig.reach);
+  return { look: l, pose: rig.step(0, { x: ahead.x, y: ahead.y, heading: headingOf(track.at(km)), look: l }) };
+};
+/** Whether a house stands between a and b, looked up every 5 m. */
+const hidden = (a: readonly number[], b: readonly number[]) => {
+  const inside = (r: number[], x: number, y: number) => {
+    let c = false;
+    for (let i = 0; i + 3 < r.length; i += 2) if (r[i + 1] > y !== r[i + 3] > y && x < ((r[i + 2] - r[i]) * (y - r[i + 1])) / (r[i + 3] - r[i + 1]) + r[i]) c = !c;
+    return c;
   };
-  const overview: Pose = { x: 0, y: 0, dist: 9000, tilt: 50 * DEG, heading: Math.PI / 2 };
-  /** The settled follow camera at `km`, with the glance for the distance it really has. */
-  const poseAt = (km: number, fovDeg: number) => {
-    const rig = createRig(overview, { mode: "follow" });
-    rig.setFov(fovDeg);
-    const ahead = track.at(km + LOOK_AHEAD_M / 1000);
-    const l = look(km, rig.reach);
-    return { look: l, pose: rig.step(0, { x: ahead.x, y: ahead.y, heading: headingOf(track.at(km)), look: l }) };
-  };
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const near = houses.filter((h) => h.h > Math.min(a[2], b[2]) && Math.hypot(h.ring[0] - (a[0] + b[0]) / 2, h.ring[1] - (a[1] + b[1]) / 2) < len / 2 + 150);
+  for (let d = 5; d < len - 5; d += 5) {
+    const [x, y, z] = [0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * d) / len);
+    if (near.some((h) => h.h > z + 0.5 && inside(h.ring, x, y))) return true;
+  }
+  return false;
+};
 
+describe("glances", () => {
   it("come before the Monumental, Colom, the port towers and the Torre Glòries, and not in between", () => {
     for (const km of [1.4, 23.55, 26.9, 32.9]) expect(look(km)?.weight, String(km)).toBeGreaterThan(0.9);
     for (const km of [0.2, 10, 20, 29, 38]) expect(look(km), String(km)).toBeUndefined();
@@ -271,10 +288,9 @@ describe("glances", () => {
 
   it("look higher and from further away at a tower than at a house, so all of it is in the frame", () => {
     const [low, tower] = [look(1.4)!, look(32.86)!];
-    expect(low.tilt).toBeCloseTo(GLANCE_TILT, 6);
     expect(low.share).toBeCloseTo(0.55, 2);
-    expect(tower.share!).toBeGreaterThanOrEqual(1);
-    expect(tower.lift!).toBeGreaterThan(2 * low.lift!);
+    expect(tower.share).toBeGreaterThanOrEqual(1);
+    expect(tower.lift).toBeGreaterThan(2 * low.lift);
   });
 
   for (const [name, f] of Object.entries(frames)) {
@@ -298,20 +314,6 @@ describe("glances", () => {
     });
 
     it(`have no house between runner, camera and building where the camera really stands, ${name}`, () => {
-      const inside = (r: number[], x: number, y: number) => {
-        let c = false;
-        for (let i = 0; i + 3 < r.length; i += 2) if (r[i + 1] > y !== r[i + 3] > y && x < ((r[i + 2] - r[i]) * (y - r[i + 1])) / (r[i + 3] - r[i + 1]) + r[i]) c = !c;
-        return c;
-      };
-      const hidden = (a: readonly number[], b: readonly number[]) => {
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const near = houses.filter((h) => h.h > Math.min(a[2], b[2]) && Math.hypot(h.ring[0] - (a[0] + b[0]) / 2, h.ring[1] - (a[1] + b[1]) / 2) < len / 2 + 150);
-        for (let d = 5; d < len - 5; d += 5) {
-          const [x, y, z] = [0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * d) / len);
-          if (near.some((h) => h.h > z + 0.5 && inside(h.ring, x, y))) return true;
-        }
-        return false;
-      };
       let n = 0;
       for (let km = 0; km < 42.1; km += 0.02) {
         const { look: l, pose } = poseAt(km, f.fovDeg);
@@ -329,8 +331,8 @@ describe("glances", () => {
   it("do not happen with a house between camera and runner", () => {
     const sight = { key: "x", ring: box(track.at(1).x, track.at(1).y, 5), top: 40 };
     const wall = { ring: box(track.at(0.7).x, track.at(0.7).y, 95), h: 300 };
-    expect(glances(track, [], [sight])(0.8)?.weight).toBeGreaterThan(0.9);
-    expect(glances(track, [wall], [sight])(0.8)).toBeUndefined();
+    expect(glances(track, [], [sight])(0.8, 300)?.weight).toBeGreaterThan(0.9);
+    expect(glances(track, [wall], [sight])(0.8, 300)).toBeUndefined();
   });
 
   it("do not happen with a house in the way that only the camera further back on the phone has before it", () => {
@@ -346,7 +348,7 @@ describe("glances", () => {
   });
 
   it("turn the camera above the roofs, and not in 2D", () => {
-    const a = { x: 0, y: 0, heading: 0, look: { x: 100, y: 100, weight: 1, tilt: GLANCE_TILT, lift: 20, share: 0.55 } };
+    const a = { x: 0, y: 0, heading: 0, look: { x: 100, y: 100, weight: 1, lift: 20, share: 0.55 } };
     const settle = (flat: boolean) => {
       const rig = createRig(overview, { mode: "follow" });
       rig.setFlat(flat);
@@ -355,10 +357,30 @@ describe("glances", () => {
       return p;
     };
     expect(settle(false)).toMatchObject({ dist: FOLLOW_DIST_M, lift: 20 });
-    expect(settle(false).tilt).toBeCloseTo(GLANCE_TILT, 6);
+    expect(settle(false).tilt).toBeCloseTo(LOOK_TILT, 6);
     expect(settle(false).heading).toBeCloseTo(Math.PI / 4, 3);
     expect(settle(true).lift).toBeUndefined();
   });
+});
+
+describe("the camera at the Sagrada Família stands above the roofs", () => {
+  const marks = marksOf(scene.landmarks!, track);
+  const ring = scene.landmarks!.find((l) => l.key === "sagrada-familia")!.ring;
+  const church = sagradaParts(ring).find((p) => p.name === "jesus")!;
+  for (const [name, f] of Object.entries(frames)) {
+    it(`shows the head of the runner and the church down to its gables from 300 to 150 m before, ${name}`, () => {
+      let n = 0;
+      for (let km = marks[0].km - 0.3; km < marks[0].km - 0.15; km += 0.01) {
+        const { look: l, pose } = poseAt(km, f.fovDeg, (k) => lookAt(marks, k));
+        expect(l!.weight).toBeCloseTo(1, 6);
+        n++;
+        const [p, eye] = [track.at(km), cameraPosition(pose)];
+        expect(hidden([p.x, p.y, 0.85 * FIGURE_UNITS * figureScale(pose.dist, f.height, pose.tilt)], eye), `runner at km ${km.toFixed(2)}`).toBe(false);
+        expect(hidden([church.x, church.y, 20], eye), `church at km ${km.toFixed(2)}`).toBe(false);
+      }
+      expect(n).toBeGreaterThanOrEqual(15);
+    });
+  }
 });
 
 describe("fitRoads: trees and streets fit together", () => {

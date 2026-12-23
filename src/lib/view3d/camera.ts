@@ -231,8 +231,8 @@ export interface Anchor {
   x: number;
   y: number;
   heading: number;
-  /** A landmark to show (package 047): where it stands and how much to look at it (moment.ts, 0 to 1). */
-  look?: { x: number; y: number; weight: number; /** A glance from above the roofs (glance.ts) instead of the level view: this flat, looking this high, from this share of the distance. */ tilt?: number; lift?: number; share?: number };
+  /** A landmark to show (moment.ts, glance.ts): where it stands, how much to look at it (0 to 1), how high, and from which share of Rig.reach. */
+  look?: { x: number; y: number; weight: number; lift: number; share: number };
   /** On a stretch at the sea: direction to the water and how much to look there (sea.ts). */
   sea?: { bearing: number; weight: number };
 }
@@ -246,12 +246,11 @@ export function seaHeading(heading: number, bearing: number, weight: number): nu
   return heading + SEA_SWING * Math.sin(bearing - heading) * weight;
 }
 
-/** The follow camera at full weight of a landmark: this flat, looking at a point this high, and at least
- * MOMENT_REACH_M / tan(half the vertical field of view of the free area) away: 380 m on the desktop, 670 m on the phone,
- * where HUD and sheet leave only a strip. Chosen so runner and the top of the Sagrada Família (172.5 m) fit into the free
- * area from 300 to 150 m before it (tests/moment.test.ts). */
-export const MOMENT_TILT = 2 * DEG;
-export const MOMENT_LIFT_M = 70;
+/** The follow camera at full weight of a landmark looks down this flat. Flatter, the roofs would hide the runner and the foot of
+ * the landmark, and a hand on the camera would lift it: the free camera stays above FREE_TILT. */
+export const LOOK_TILT = 16 * DEG;
+/** Its distance there is a share of MOMENT_REACH_M / tan(half the vertical field of view of the free area): 390 m on the
+ * desktop, about 600 m on the phone, where HUD and sheet leave only a strip. */
 export const MOMENT_REACH_M = 100;
 /** Depth of the view at a landmark (package 047): the fog starts MOMENT_BEHIND_M behind it, at the earliest where the follow
  * camera no longer sees it (package 082). Close to the landmark the city ends sooner, or it breaks the triangle budget
@@ -276,7 +275,7 @@ export interface Rig {
   readonly free: boolean;
   /** A flight between two poses is running. */
   readonly moving: boolean;
-  /** Distance of the camera at full weight of a landmark, in the free area as it is now. */
+  /** Distance of the camera at full weight of a landmark with share 1, in the free area as it is now. */
   readonly reach: number;
   /**
    * Switch mode or, when the camera is free, take it back (the "Zentrieren" button).
@@ -340,9 +339,9 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
     const w = weightOf(a);
     if (w <= 0) return pose;
     const look = a.look!;
-    pose.dist += (Math.max(followDist, reach * (look.share ?? 1)) - followDist) * w;
-    pose.tilt += ((look.tilt ?? MOMENT_TILT) - tilt) * w;
-    pose.lift = (look.lift ?? MOMENT_LIFT_M) * w;
+    pose.dist += (Math.max(followDist, reach * look.share) - followDist) * w;
+    pose.tilt += (LOOK_TILT - tilt) * w;
+    pose.lift = look.lift * w;
     const [cx, cy] = cameraPosition(pose);
     pose.depth = mixLog(depth, momentDepth(Math.hypot(look.x - cx, look.y - cy), pose.dist), Math.min(1, DEPTH_FIRST * w));
     return pose;
