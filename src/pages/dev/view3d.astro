@@ -239,9 +239,10 @@ const races = await Promise.all(
       }
     });
 
-    // Hooks for the measurement script (docs/decisions/2026-11-13-3d-konzept.md, step 5).
+    // Hooks for the measurement script (docs/decisions/2026-11-13-3d-konzept.md, step 5). Fixed keys, no user input.
     const gl = renderer.getContext();
     const px = new Uint8Array(4);
+    // nosemgrep: javascript.lang.security.insecure-object-assign.insecure-object-assign
     Object.assign(window, {
       __view3d: {
         buildMs,
