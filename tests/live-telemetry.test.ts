@@ -213,7 +213,8 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
   let failures = failFirst;
   const ranges: [number, number][] = [];
   const handlers: { event: string; filter?: string; fn: (p: unknown) => void }[] = [];
-  let status: ((s: string) => void) | undefined;
+  /** One per channel. */
+  const statuses: ((s: string) => void)[] = [];
   let removed = false;
   let channels = 0;
   const client = {
@@ -246,7 +247,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
           return ch;
         },
         subscribe(cb: (s: string) => void) {
-          status = cb;
+          statuses.push(cb);
           return ch;
         },
       };
@@ -257,7 +258,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return Promise.resolve("ok");
     },
   };
-  return { client: client as unknown as SupabaseClient, ranges, handlers, status: (s: string) => status!(s), removed: () => removed, channels: () => channels };
+  return { client: client as unknown as SupabaseClient, ranges, handlers, statuses, status: (s: string) => statuses.at(-1)!(s), removed: () => removed, channels: () => channels };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -339,6 +340,25 @@ describe("watchTelemetry: closed channel, tab and network back", () => {
     fake.status("TIMED_OUT");
     await wait(60_000);
     expect(fake.channels()).toBe(1);
+  });
+
+  it("a closed channel has nothing more to say: its late TIMED_OUT stops neither the next channel nor its loading", async () => {
+    const page = fakePage();
+    const rows = [row(0)];
+    const { fake, seen } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("CLOSED");
+    fake.statuses[0]("TIMED_OUT");
+    await wait(10_000);
+    expect(fake.channels()).toBe(2);
+    fake.statuses[1]("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("TIMED_OUT");
+    rows.push(row(5));
+    page.show();
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(2);
   });
 
   it("a failed load waits for the channel when that is gone too", async () => {

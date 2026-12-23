@@ -237,6 +237,8 @@ export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (ro
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let channel: RealtimeChannel;
+  /** Number of the channel that counts. A closed one can still report TIMED_OUT, that must not stop its successor. */
+  let current = 0;
   const emit = () => {
     if (!stopped) onRows([...rows.values()]);
   };
@@ -263,6 +265,7 @@ export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (ro
     emit();
   }
   function open() {
+    const mine = ++current;
     channel = client
       .channel(`telemetry:${slug}`)
       .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
@@ -271,11 +274,13 @@ export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (ro
         emit();
       });
     channel.subscribe((status: string) => {
-      if (stopped) return;
+      if (stopped || mine !== current) return;
       joined = status === "SUBSCRIBED";
       if (joined) return void reload();
       clearTimeout(timer);
-      if (status === "CLOSED") timer = setTimeout(open, REOPEN_MS);
+      if (status !== "CLOSED") return;
+      current++;
+      timer = setTimeout(open, REOPEN_MS);
     });
   }
   open();

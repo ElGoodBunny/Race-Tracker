@@ -174,6 +174,8 @@ export function subscribeRace(client: SupabaseClient, slug: string, onState: (s:
   /** The next load or, without a channel, the next channel. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   let channel: RealtimeChannel;
+  /** Number of the channel that counts. A closed one can still report TIMED_OUT, that must not stop its successor. */
+  let current = 0;
   const emit = (next: LiveState) => {
     state = next;
     if (!stopped) onState(state);
@@ -202,6 +204,7 @@ export function subscribeRace(client: SupabaseClient, slug: string, onState: (s:
   }
 
   function open() {
+    const mine = ++current;
     channel = client.channel(`race:${slug}`);
     for (const table of ["races", "spots", "messages", "checkpoints"] as const) {
       const filter = table === "races" ? `slug=eq.${slug}` : `race_slug=eq.${slug}`;
@@ -211,11 +214,14 @@ export function subscribeRace(client: SupabaseClient, slug: string, onState: (s:
       if (table !== "races") channel = channel.on("postgres_changes" as never, { event: "DELETE", schema: "public", table }, (p: Change) => onChange({ table, eventType: "DELETE", new: {}, old: p.old ?? {} }));
     }
     channel.subscribe((status: string) => {
-      if (stopped) return;
+      if (stopped || mine !== current) return;
       joined = status === "SUBSCRIBED";
       if (joined) return void reload();
       clearTimeout(timer);
-      if (status === "CLOSED") timer = setTimeout(open, REOPEN_MS);
+      if (status === "CLOSED") {
+        current++;
+        timer = setTimeout(open, REOPEN_MS);
+      }
       emit({ ...state, status: "offline" });
     });
   }

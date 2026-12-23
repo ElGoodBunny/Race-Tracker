@@ -16,7 +16,8 @@ const cp = (id: string, km: number, over: Row = {}): Row => ({ id, race_slug: SL
 function fakeClient(tables: Record<string, Row[]>) {
   const queries: { table: string; columns: string; eq: [string, unknown][]; order: [string, boolean][]; limit?: number }[] = [];
   const handlers: { table: string; event: string; filter?: string; fn: (p: unknown) => void }[] = [];
-  let status: ((s: string) => void) | undefined;
+  /** One per channel. */
+  const statuses: ((s: string) => void)[] = [];
   let channels = 0;
   let removed = false;
   let fail = false;
@@ -64,7 +65,7 @@ function fakeClient(tables: Record<string, Row[]>) {
           return ch;
         },
         subscribe(cb: (s: string) => void) {
-          status = cb;
+          statuses.push(cb);
           return ch;
         },
       };
@@ -85,7 +86,8 @@ function fakeClient(tables: Record<string, Row[]>) {
     queries,
     handlers,
     emit,
-    status: (s: string) => status!(s),
+    statuses,
+    status: (s: string) => statuses.at(-1)!(s),
     get removed() {
       return removed;
     },
@@ -401,6 +403,20 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     fake.status("TIMED_OUT");
     await wait(60_000);
     expect(fake.channels).toBe(1);
+  });
+
+  it("ein geschlossener Kanal hat nichts mehr zu melden: sein spätes TIMED_OUT hält weder den neuen auf noch setzt es ihn auf offline", async () => {
+    const { fake, last } = start(tables());
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("CLOSED");
+    fake.statuses[0]("TIMED_OUT");
+    await wait(10_000);
+    expect(fake.channels).toBe(2);
+    fake.statuses[1]("SUBSCRIBED");
+    await wait(0);
+    fake.statuses[0]("TIMED_OUT");
+    expect(last().status).toBe("live");
   });
 });
 
