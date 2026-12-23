@@ -51,7 +51,7 @@ Einspielen und Deployen im echten Projekt, Mails, Apple ID, die Datenschutzseite
 ## Einrichten
 Erst wenn PR 7 (Datenschutz) gemergt und um den Text aus der Entscheidung ergänzt ist. Keys und Dashboards fasst nur Dima an.
 
-Stand 23.12.2026: Meldungen 1 bis 7 sind erledigt. Die Startmeldung ging an drei angemeldete Geräte raus, danach ist der Start zurückgesetzt. Die Meldungen für Kilometer und Ziel sind im echten Betrieb noch nicht ausgelöst worden. Google 1 bis 4 sind eingetragen. Offen: Probe der Anmeldung mit Google.
+Stand 23.12.2026: Meldungen 1 bis 7 sind erledigt. Die Startmeldung ging an drei angemeldete Geräte raus, danach ist der Start zurückgesetzt. Die Meldungen für Kilometer und Ziel sind im echten Betrieb noch nicht ausgelöst worden. Google 1 bis 4 sind eingetragen, die Anmeldung ist auf dem iPhone geprobt: Das Gastkonto wurde mit Google verknüpft und behielt seine Meldungen.
 
 ### Meldungen
 1. Migration `20261222000000_push.sql` einspielen (Claude, nach Dimas Go)
