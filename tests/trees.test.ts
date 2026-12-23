@@ -97,6 +97,17 @@ describe("trees go by the depth of the view (package 084)", () => {
     expect(drawn(9000)).toBe(0);
     expect(drawn(650, 500)).toBe(0);
   });
+
+  it("the farthest leave one after the other on the way back, not all at once", () => {
+    let last = drawn(230, 230);
+    for (let d = 231; d <= 320; d++) {
+      const n = drawn(d, 230);
+      expect(n, String(d)).toBeLessThanOrEqual(last);
+      expect(last - n, String(d)).toBeLessThan(20);
+      last = n;
+    }
+    expect(last).toBe(300);
+  });
 });
 
 describe("trees beside the band", () => {
