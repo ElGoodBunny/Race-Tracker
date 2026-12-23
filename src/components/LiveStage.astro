@@ -102,6 +102,11 @@ const placeholder = Astro.slots.has("placeholder");
       <button type="button" class="button-sm" data-speed="10" aria-pressed="true">10×</button>
       <button type="button" class="button-sm" data-speed="60" aria-pressed="false">60×</button>
     </div>
+    <div class="scrub" data-replay>
+      <label class="body-6 muted" for="scrub">Spulen</label>
+      <input type="range" id="scrub" min="0" max={Math.ceil(races[0].course.km.at(-1)! * 10) / 10} step="0.1" value="0" />
+      <output class="body-6 mono" id="scrub-km" for="scrub">km 0,0</output>
+    </div>
     {/* On the phone the panel note is in the closed sheet, so the race page says it here: test run or recording. */}
     {!dev && <p class="body-6 muted" data-replay>{races[0].note}</p>}
   </div>
@@ -173,7 +178,11 @@ const placeholder = Astro.slots.has("placeholder");
   .seg button, .seg a, .solo { height: 44px; padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .seg a { display: inline-flex; align-items: center; text-decoration: none; }
   .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--thumb); color: var(--ink); }
-  .seg[hidden], .controls p[hidden] { display: none; }
+  .seg[hidden], .scrub[hidden], .controls p[hidden] { display: none; }
+  /* A row of its own, so a finger has the full width to find one of 42 km. */
+  .scrub { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: var(--s100); }
+  .scrub input { flex: 1; min-width: 0; max-width: 640px; height: 44px; margin: 0; accent-color: var(--route); cursor: pointer; }
+  .scrub output { min-width: 56px; text-align: right; }
   .solo { background: var(--surface-2); }
   /* Race page: the 2D map fills the stage until the 3D view fades in over it. Only opacity moves. */
   .placeholder { position: absolute; inset: 0; background: var(--land); }

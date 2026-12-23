@@ -6,6 +6,7 @@
 
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FOLLOW_MAX_M } from "./camera";
 import type { Layer } from "./layer";
 import { railsOuter, ribbonWidth } from "./scene";
 import { toThree, type Track } from "./world";
@@ -16,8 +17,8 @@ export const TABLE_DEEP = 6;
 const TABLE_HIGH = 10;
 /** Space between the band (or the sea rails) and the table, in metres. */
 export const GAP_M = 0.5;
-/** Shown up to this camera distance (m), like the trees. */
-const WATER_UNTIL_M = 300;
+/** Shown up to this camera distance (m): as far as the follow mode zooms out. */
+const WATER_UNTIL_M = FOLLOW_MAX_M;
 
 export interface WaterPlace {
   /** Centre of the table on the ground in scene metres. */

@@ -4,31 +4,39 @@
 // What a frame looks like is decided elsewhere: camera.ts (pose), scene.ts (city, ribbon), actors.ts (figures).
 // No element ids, globals or CSS reads in here, so the race page can embed it as it is (step 15).
 
-import { PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { Box3, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import type { CourseData } from "../course";
 import type { Sample } from "../live/source";
+import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
-import { createCity, createRibbon, createSeaRails, CITY_TOKENS, type CityColors } from "./scene";
+import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
+import { glances } from "./glance";
+import { SIGHTS, SIGHT_TOKENS } from "./sights";
 import { lookAt, marksOf } from "./moment";
+import { DETAIL_TOKENS, createDetails } from "./details";
+import { SEA_TOKENS, createSea, seaLooks } from "./sea";
 import { createTrees } from "./trees";
 import { createWater } from "./water";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
 export const VIEW_TOKENS = [
-  ...CITY_TOKENS, "landmark", "landmark-brick", "landmark-glass", "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
+  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
   ...[1, 2, 3, 4, 5, 6].map((i) => `flag-${i}`),
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
 /** Distance for depth and fog while the camera shows a landmark (package 047). */
-const MOMENT_DEPTH_M = 180;
+const MOMENT_DEPTH_M = 145;
+/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1.1 km. Reached
+ * at a quarter of the weight, before the camera is flat enough to see that far. */
+const GLANCE_DEPTH_M = 110;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -37,6 +45,8 @@ const DOLLY_S = 0.5;
 
 export interface ViewOptions {
   scene: SceneData;
+  /** Streets, crossings, beach, roof parts. Without them the city is drawn from scene.json alone. */
+  details?: Details | null;
   /** seaKm: stretches at the sea, drawn as rails beside the band (Paket 053). waterKm: water stations beside it (Paket 064). */
   course: Pick<CourseData, "route" | "km"> & { seaKm?: readonly (readonly [number, number])[]; waterKm?: readonly number[] };
   /** Current design tokens and theme. Called at the start and on setColors(). */
@@ -106,10 +116,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const track = makeTrack(o.course, makeLocal(o.scene.origin));
   /** Landmarks with a model, the follow camera shows them when the runner comes (package 047). */
   const marks = marksOf(o.scene.landmarks ?? [], track);
+  const seaAt = seaLooks(track, o.scene, o.course.seaKm ?? []);
   const lastKm = o.course.km[o.course.km.length - 1];
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV_DEG, 1, 1, 10_000);
-  const city = createCity(o.scene);
+  const city = createCity(o.scene, o.details ?? undefined);
+  /** Drawn together with the near tiles of the city, which leave their blocks out. */
+  const sights = o.details && createLandmarks(o.details.sights, SIGHTS);
+  const gone = new Set(o.details?.replaced);
+  const glanceAt = glances(track, o.scene.buildings.filter((_, i) => !gone.has(i)), sights ? o.details!.sights.map((s, i) => ({ ...s, top: sights.tops[i] })) : []);
   scene.add(city.group);
   const layers: Layer[] = [];
 
@@ -120,9 +135,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const controls = new MapControls(camera, canvas);
   controls.enableDamping = true;
   controls.minDistance = 60;
-  controls.maxDistance = 30_000;
-  controls.maxPolarAngle = (80 * Math.PI) / 180;
   controls.screenSpacePanning = false;
+  /** Where the free camera may look: the box around the course. Any height, a landmark lifts the target. */
+  const area = new Box3().setFromPoints(track.xy.map(([x, y]) => new Vector3(...toThree(x, y))));
+  area.min.y = -Infinity;
+  area.max.y = Infinity;
 
   let sample: Sample | null = null;
   let spots: readonly SpotState[] = [];
@@ -245,7 +262,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     rig.setFov(free.fovDeg);
-    rig.setOverview(fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg), fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT));
+    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg);
+    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT);
+    rig.setOverview(overview, above);
+    controls.maxDistance = Math.max(overview.dist, above.dist) * FREE_OUT;
     dirty = true;
   }
 
@@ -265,7 +285,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
 
     const km = sample ? Math.max(0, Math.min(lastKm, sample.km)) : 0;
     const at = track.at(km);
-    const ahead = track.at(km + LOOK_AHEAD_M / 1000);
+    // Seen from the side the point ahead would push the runner out of the middle, so at the sea the camera looks at the runner.
+    const sea = sample ? seaAt(km) : undefined;
+    const ahead = track.at(km + ((1 - (sea && !rig.flat ? sea.weight : 0)) * LOOK_AHEAD_M) / 1000);
     const heading = headingOf(at);
     // After a gap (hidden tab) or a jump there is nothing to catch up with: be there.
     runnerHeading = runnerHeading === null || !animate || gap > 0.25 ? heading : turnToward(runnerHeading, heading, dt, RUNNER_TURN, 10);
@@ -276,6 +298,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     drawnKm = sample ? km : -1;
     dirty = false;
 
+    let look: Anchor["look"];
     if (rig.free) {
       if (dolly) {
         dolly.elapsed += dt;
@@ -283,16 +306,27 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
         setCameraDist(Math.exp(Math.log(dolly.from) + (Math.log(dolly.to) - Math.log(dolly.from)) * k));
         if (k >= 1) dolly = null;
       }
+      // The map must not get lost: the point looked at stays on the course area, and far out the camera looks down.
+      const t = controls.target.clone().clamp(area.min, area.max);
+      camera.position.add(t).sub(controls.target);
+      controls.target.copy(t);
+      controls.maxPolarAngle = Math.PI / 2 - freeTilt(camera.position.distanceTo(t), controls.maxDistance);
       controls.update();
       pose = poseOfCamera();
     } else {
+      look = sample ? (lookAt(marks, km) ?? glanceAt(km)) : undefined;
       // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
-      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look: sample ? lookAt(marks, km) : undefined });
+      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea });
       applyPose(pose);
     }
     // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
-    // distance, or the view reaches 3 km over the roofs: fog from 1.2 km, the landmark stands well before it.
-    city.setDistance(camera, scene, pose.lift ? Math.min(pose.dist, MOMENT_DEPTH_M) : pose.dist);
+    // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
+    // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
+    // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
+    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    const seen = Math.min(pose.dist, depth);
+    city.setDistance(camera, scene, seen);
+    if (sights) sights.object!.visible = seen <= FINE_UNTIL_M;
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -334,11 +368,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   }
 
   let ready = false;
+  const seaLayer = createSea(o.scene, o.details?.sand ?? []);
+  if (seaLayer) add(seaLayer);
+  if (o.details) add(createDetails(o.details));
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
-  add(createTrees(o.scene.trees));
+  add(createTrees(o.scene.trees, o.details?.palms));
   add(createLandmarks(o.scene.landmarks ?? []));
+  if (sights) add(sights);
   const actors = createActors(track);
   add(actors);
   setColors();

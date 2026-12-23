@@ -28,8 +28,11 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
     L.pause();
     L.view.setMode("follow");
   });
-  for (const km of [21.0, 40.5, 41.4, 13.83]) {
+  // The last four are zoomed out (1.6 is one tap on the button, further taps end at 400 m): the most city in view.
+  // With details.json also the narrow old town (24.3) and the open sea (27.6), where the camera is flat and sees far.
+  for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [24.3, 1], [27.6, 1], [21.0, 1.6], [23.7, 1.6], [33.0, 1.6], [13.83, 1.6]]) {
     await seekKm(page, km);
+    await page.evaluate((z) => (window as any).__live.view.zoom(z), zoom);
     // The camera glides after the jump, in the landmark moment out to about 380 m.
     await page.waitForTimeout(5000);
     const s = await page.evaluate(() => {
@@ -37,7 +40,18 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
       v.render();
       return v.stats();
     });
-    console.log(`km ${km}: ${s.triangles} Dreiecke, ${s.calls} Aufrufe`);
-    expect(s.triangles, `km ${km}: ${s.triangles} Dreiecke, Grenze ${MAX_TRIANGLES}`).toBeLessThanOrEqual(MAX_TRIANGLES);
+    console.log(`km ${km}, Abstand mal ${zoom}: ${s.triangles} Dreiecke, ${s.calls} Aufrufe`);
+    expect.soft(s.triangles, `km ${km}: ${s.triangles} Dreiecke, Grenze ${MAX_TRIANGLES}`).toBeLessThanOrEqual(MAX_TRIANGLES);
   }
+  // The overview draws the houses without their parts and without streets: at most 400,000 triangles and 200 calls.
+  const o = await page.evaluate(async () => {
+    const v = (window as any).__live.view;
+    v.setMode("overview");
+    await new Promise((r) => setTimeout(r, 3000));
+    v.render();
+    return v.stats();
+  });
+  console.log(`Übersicht: ${o.triangles} Dreiecke, ${o.calls} Aufrufe`);
+  expect(o.triangles).toBeLessThanOrEqual(400_000);
+  expect(o.calls).toBeLessThanOrEqual(200);
 });

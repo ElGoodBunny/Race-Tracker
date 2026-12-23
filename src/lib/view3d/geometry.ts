@@ -13,6 +13,8 @@ export interface Mesh {
   positions: Float32Array;
   /** Three vertex indices per triangle, counter-clockwise seen from the front. */
   indices: Uint32Array;
+  /** Buildings only: grey r, g, b per vertex from 0 to 255, the same for a whole house. */
+  shades?: Uint8Array;
 }
 
 export interface Polygon {
@@ -23,6 +25,8 @@ export interface Polygon {
 
 export interface Building extends Polygon {
   h: number;
+  /** Where the walls start (m), 0 when left out. */
+  base?: number;
 }
 
 export interface Tile<T> {
@@ -62,12 +66,21 @@ function cover(rings: Vector2[][], base: number, out: number[]) {
 class Builder {
   pos: number[] = [];
   idx: number[] = [];
+  shades: number[] = [];
   vertex(p: Vector2, y: number) {
     this.pos.push(...toThree(p.x, p.y, y));
   }
   mesh(): Mesh {
     return { positions: new Float32Array(this.pos), indices: new Uint32Array(this.idx) };
   }
+}
+
+/** Darkest shade of a house, the lightest is 1. OSM has no roof colours here, so the shade varies by position like the trees. */
+const SHADE_MIN = 0.86;
+
+export function buildingShade(b: Building): number {
+  const h = Math.imul(Math.round(b.ring[0] * 2), 73856093) ^ Math.imul(Math.round(b.ring[1] * 2), 19349663) ^ Math.imul(Math.round(b.h * 2), 83492791);
+  return SHADE_MIN + ((1 - SHADE_MIN) * ((Math.imul(h ^ (h >>> 15), 2246822507) >>> 16) & 255)) / 255;
 }
 
 /**
@@ -83,7 +96,9 @@ export function buildingMesh(buildings: Building[]): Mesh {
     const top = m.pos.length / 3;
     const bottom = top + n;
     for (const r of rings) for (const p of r) m.vertex(p, b.h);
-    for (const r of rings) for (const p of r) m.vertex(p, 0);
+    for (const r of rings) for (const p of r) m.vertex(p, b.base ?? 0);
+    const shade = Math.round(255 * buildingShade(b));
+    for (let i = 0; i < 6 * n; i++) m.shades.push(shade);
     cover(rings, top, m.idx);
     // Walls face to the right of the ring direction: out of the building, into a courtyard.
     let start = 0;
@@ -96,7 +111,7 @@ export function buildingMesh(buildings: Building[]): Mesh {
       start += r.length;
     }
   }
-  return m.mesh();
+  return { ...m.mesh(), shades: new Uint8Array(m.shades) };
 }
 
 /** Flat areas (water, parks) on the ground, facing up, holes left open. */
@@ -110,6 +125,36 @@ export function areaMesh(polygons: Polygon[]): Mesh {
     cover(rings, base, m.idx);
   }
   return m.mesh();
+}
+
+/**
+ * Carriageways as flat strips, one mesh. Every strip runs on by half its width at both ends (at most 4 m), so streets
+ * that meet leave no notch at the corner.
+ */
+export function streetMesh(streets: readonly { w: number; line: number[] }[]): Mesh {
+  const pos: Float32Array[] = [];
+  const idx: number[] = [];
+  let base = 0;
+  for (const s of streets) {
+    const xy: [number, number][] = [];
+    for (let i = 0; i + 1 < s.line.length; i += 2) xy.push([s.line[i], s.line[i + 1]]);
+    const grow = (a: [number, number], b: [number, number]): [number, number] => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const k = Math.min(4, s.w / 2) / len;
+      return [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k];
+    };
+    const n = xy.length;
+    const [first, last] = [grow(xy[1], xy[0]), grow(xy[n - 2], xy[n - 1])];
+    xy[0] = first;
+    xy[n - 1] = last;
+    pos.push(ribbonPositions(ribbonSections(xy, xy.map(() => 0)), s.w));
+    for (const i of ribbonIndices(n)) idx.push(i + base);
+    base += 2 * n;
+  }
+  const positions = new Float32Array(base * 3);
+  let o = 0;
+  for (const p of pos) (positions.set(p, o), (o += p.length));
+  return { positions, indices: new Uint32Array(idx) };
 }
 
 /** Buildings grouped into square tiles by the centre of their outer ring, sorted by tile. */
@@ -143,18 +188,20 @@ export function cellMesh(buildings: Building[], size = TILE_M / 2): { mesh: Mesh
   const parts = groupTiles(buildings, size).map((c) => buildingMesh(c.buildings));
   const positions = new Float32Array(parts.reduce((n, m) => n + m.positions.length, 0));
   const indices = new Uint32Array(parts.reduce((n, m) => n + m.indices.length, 0));
+  const shades = new Uint8Array(positions.length);
   const cells: { start: number; count: number }[] = [];
   let p = 0;
   let i = 0;
   for (const m of parts) {
     positions.set(m.positions, p);
+    shades.set(m.shades!, p);
     const base = p / 3;
     for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k] + base;
     cells.push({ start: i, count: m.indices.length });
     p += m.positions.length;
     i += m.indices.length;
   }
-  return { mesh: { positions, indices }, cells };
+  return { mesh: { positions, indices, shades }, cells };
 }
 
 /** Bounding sphere [x, y, z, radius] of the vertices an index range uses: centre of their box, radius to the farthest. */

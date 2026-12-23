@@ -4,6 +4,7 @@ type RGB = [number, number, number];
 
 // Die Punkte wurden anhand der Barcelona-Szenenkoordinaten (Meer südlich der Küste, freie Fläche im Stadtgebiet)
 // gewählt und über view.screenOf auf die Übersicht projiziert.
+// Das Meer trägt --ocean (src/lib/view3d/sea.ts), nicht --water wie Teiche und Flüsse.
 const WATER_POINT: [number, number] = [3000, -1000];
 const GROUND_POINT: [number, number] = [4000, 7000];
 
@@ -45,7 +46,7 @@ test("Wasser und Boden folgen dem Systemthema", async ({ page }) => {
   const tokens = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     const rgb = (name: string) => style.getPropertyValue(name).trim();
-    return { water: rgb("--water"), ground: rgb("--ground") };
+    return { water: rgb("--ocean"), ground: rgb("--ground") };
   });
   const colors = (hex: string): RGB => hex.match(/[0-9a-f]{2}/gi)!.slice(0, 3).map((part) => parseInt(part, 16)) as RGB;
   const read = async () => ({ water: await pixelAt(page, WATER_POINT), ground: await pixelAt(page, GROUND_POINT) });
@@ -60,7 +61,7 @@ test("Wasser und Boden folgen dem Systemthema", async ({ page }) => {
   await page.waitForTimeout(250);
   check("dunkel", await read(), await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
-    return { water: style.getPropertyValue("--water").trim(), ground: style.getPropertyValue("--ground").trim() };
+    return { water: style.getPropertyValue("--ocean").trim(), ground: style.getPropertyValue("--ground").trim() };
   }));
   await page.emulateMedia({ colorScheme: "light" });
   await page.waitForTimeout(250);

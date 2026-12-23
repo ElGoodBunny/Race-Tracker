@@ -142,12 +142,12 @@ const STAR_R = 3.5;
 /** Pitched roofs of nave and transept, height of the ridge above the vault. */
 const ROOF_M = 28;
 
-function lathe(profile: [number, number][], r: number, h: number): BufferGeometry {
+export function lathe(profile: [number, number][], r: number, h: number): BufferGeometry {
   return new LatheGeometry(profile.map(([f, k]) => new Vector2(Math.max(k * r, 0.01), f * h)), SIDES);
 }
 
 /** Triangle of width w and height h in x and y, extruded by len along z, centred on x and z, standing on y = 0. */
-function prism(w: number, h: number, len: number): BufferGeometry {
+export function prism(w: number, h: number, len: number): BufferGeometry {
   const s = new Shape();
   s.moveTo(-w / 2, 0);
   s.lineTo(w / 2, 0);
@@ -156,7 +156,7 @@ function prism(w: number, h: number, len: number): BufferGeometry {
   return new ExtrudeGeometry(s, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
 }
 
-function flat(g: BufferGeometry): BufferGeometry {
+export function flat(g: BufferGeometry): BufferGeometry {
   const f = g.index ? g.toNonIndexed() : g;
   if (f !== g) g.dispose();
   f.clearGroups();
@@ -183,6 +183,21 @@ function star(): BufferGeometry {
   const g = mergeGeometries(parts)!;
   for (const p of parts) p.dispose();
   return g;
+}
+
+/** Joins flat() pieces to one model and frees them. */
+export function toModel(pieces: readonly { g: BufferGeometry; key: string; part: string }[]): Model {
+  const ranges: ColorRange[] = [];
+  let at = 0;
+  for (const { g, key, part } of pieces) {
+    const count = g.getAttribute("position").count;
+    ranges.push({ key, part, start: at, count });
+    at += count;
+  }
+  const geometry = mergeGeometries(pieces.map((p) => p.g))!;
+  for (const p of pieces) p.g.dispose();
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(at * 3), 3));
+  return { geometry, ranges };
 }
 
 /** The Sagrada Família with a colour per vertex (package 043). */
@@ -237,17 +252,7 @@ export function sagradaModel(ring: number[]): Model {
     }
   }
 
-  const ranges: ColorRange[] = [];
-  let at = 0;
-  for (const { g, key, part } of pieces) {
-    const count = g.getAttribute("position").count;
-    ranges.push({ key, part, start: at, count });
-    at += count;
-  }
-  const geometry = mergeGeometries(pieces.map((p) => p.g))!;
-  for (const p of pieces) p.g.dispose();
-  geometry.setAttribute("color", new BufferAttribute(new Float32Array(at * 3), 3));
-  return { geometry, ranges };
+  return toModel(pieces);
 }
 
 /** The model geometry alone. */
@@ -261,7 +266,7 @@ const BRICK_M = 37;
 export const ELPHI_WAVE: readonly (readonly [number, number])[] = [[-58, 86], [-50, 95], [-36, 88], [-20, 104], [-4, 94], [14, 108], [30, 90], [44, 97], [58, 84]];
 
 /** Direction of the long side of the smallest rectangle around the outline, pointing east. Unit vector in scene metres. */
-function longAxis(ring: number[]): [number, number] {
+export function longAxis(ring: number[]): [number, number] {
   let best = Infinity;
   let axis: [number, number] = [1, 0];
   for (let i = 0; i + 3 < ring.length; i += 2) {
@@ -382,24 +387,30 @@ export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange
   color.needsUpdate = true;
 }
 
-const MODELS: Record<string, (ring: number[]) => Model> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
+type Make = (ring: number[], holes?: number[][]) => Model;
+const MODELS: Record<string, Make> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
 
 /** All landmarks of the scene with a model, painted from the tokens. */
-export function createLandmarks(list: readonly { key: string; ring: number[] }[]): Layer {
+export function createLandmarks(list: readonly { key: string; ring: number[]; holes?: number[][] }[], makers = MODELS): Layer & { tops: number[] } {
   const material = new MeshLambertMaterial({ vertexColors: true });
   const group = new Group();
   const models: Model[] = [];
-  for (const l of list) {
-    const make = MODELS[l.key];
+  /** Height of each entry of the list (m), 0 without a model. */
+  const tops: number[] = list.map(() => 0);
+  for (const [i, l] of list.entries()) {
+    const make = makers[l.key];
     if (!make) continue;
-    const model = make(l.ring);
+    const model = make(l.ring, l.holes);
     models.push(model);
+    model.geometry.computeBoundingBox();
+    tops[i] = model.geometry.boundingBox!.max.y;
     const mesh = new Mesh(model.geometry, material);
     mesh.renderOrder = 3;
     group.add(mesh);
   }
   return {
     object: group,
+    tops,
     setColors(tokens) {
       for (const m of models) paintModel(m.geometry, m.ranges, tokens);
     },

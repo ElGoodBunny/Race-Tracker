@@ -6,8 +6,9 @@ import { fmtAgo, fmtDur, fmtIn, fmtKm, fmtPace } from "../lib/format";
 import { createClock, type Speed } from "../lib/live/clock";
 import { createSpotTracker, type Spot } from "../lib/live/events";
 import { upcomingSpots } from "../lib/live/upcoming";
-import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample } from "../lib/live/source";
+import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample, timeAtKm } from "../lib/live/source";
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
+import { detailsFor, type PackedDetails } from "../lib/details";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
 import { createLabels, type Labels } from "../lib/view3d/labels";
@@ -27,9 +28,9 @@ type Race = { slug: string; city: string; note: string; targetSec: number; plann
 const el = (id: string) => document.getElementById(id)!;
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 /** Like json, but null when the file is missing or broken: optional data must not stop the view. */
-const maybeJson = async <T,>(url: string) => {
+const maybeJson = async <T,>(url: string, signal?: AbortSignal) => {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
@@ -47,9 +48,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const race = races.find((r) => r.slug === new URLSearchParams(location.search).get("race")) ?? races[0];
   for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-race-link]")) if (a.dataset.raceLink === race.slug) a.setAttribute("aria-current", "page");
 
-  const [packed, trees, replay] = await Promise.all([
+  const [packed, trees, details, replay] = await Promise.all([
     json<PackedScene>(`/data/${race.slug}/scene.json`),
     json<number[]>(`/data/${race.slug}/trees.json`),
+    // Only decoration: a race without the file, a failed or a stuck load still gets its city.
+    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`, AbortSignal.timeout(10_000)),
     json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
   ]);
   // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
@@ -229,7 +232,21 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-wx-wind", wind ? `, ${wind}` : "");
     el("hud-wx-icon").setAttribute("href", `#wx-${describeWeather(w.code, w.day).icon}`);
   }
+  const scrub = el("scrub") as HTMLInputElement;
+  // On /dev/live the race comes from the address, the page only knows the first one.
+  scrub.max = String(Math.ceil(total * 10) / 10);
+  /** A finger is on the slider: then it leads, and the running replay must not pull it away. */
+  let scrubbing = false;
+  function showScrub(km: number) {
+    const text = `km ${fmtKm(km)}`;
+    if (el("scrub-km").textContent === text) return;
+    el("scrub-km").textContent = text;
+    scrub.setAttribute("aria-valuetext", text);
+    if (!scrubbing) scrub.value = km.toFixed(1);
+  }
+
   function showHud(s: Sample) {
+    showScrub(s.km);
     const done = s.km >= total - 0.05;
     put("hud-km", fmtKm(s.km));
     el("hud-progress").style.transform = `scaleX(${Math.min(1, s.km / total)})`;
@@ -385,9 +402,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let bibFont = false;
   const sceneData = unpackScene(packed, trees);
   const track = makeTrack(race.course, makeLocal(sceneData.origin));
+  const extras = detailsFor(details, sceneData.buildings);
   const mount = () => {
     const v = createView(canvas, {
       scene: sceneData,
+      details: extras,
       course: race.course,
       tokens: () => {
         const cs = getComputedStyle(root);
@@ -436,6 +455,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     edges = { top, right, bottom, left: 0 };
     return edges;
   }
+  let opening = 0;
   const first = mount();
   if (!first) {
     canvas.hidden = true;
@@ -531,6 +551,19 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     play.setAttribute("aria-pressed", String(on));
   }
   play.addEventListener("click", () => setPlaying(!clock.playing));
+  /** Jump to race time t (seconds), spots behind count as passed without an event. */
+  const seekTo = (t: number) => {
+    clearTimeout(opening);
+    clock.seek(t, performance.now());
+    tracker.reset(source.sampleAt(t).km);
+    // From the end back into the race "Noch einmal" becomes "Weiter" again.
+    if (!clock.playing) setPlaying(false);
+  };
+  scrub.addEventListener("input", () => {
+    if (!liveOn()) seekTo(timeAtKm(source, Number(scrub.value)));
+  });
+  for (const type of ["pointerdown", "touchstart"]) scrub.addEventListener(type, () => (scrubbing = true), { passive: true });
+  for (const type of ["pointerup", "touchend", "touchcancel", "change", "blur"]) scrub.addEventListener(type, () => (scrubbing = false));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     b.addEventListener("click", () => {
       clock.setSpeed(Number(b.dataset.speed) as Speed, performance.now());
@@ -570,7 +603,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   } catch {
     // Storage blocked: every visit opens with the overview.
   }
-  const opening = window.setTimeout(() => {
+  opening = window.setTimeout(() => {
     // Whoever has moved the map in the meantime keeps the camera.
     if (!view.free) view.setMode("follow");
   }, opened ? 0 : 1500);
@@ -626,10 +659,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       weatherRows: (rows: WeatherRow[]) => setWeatherRows(rows),
       /** Jump to race time t (seconds), spots behind count as passed without an event. */
       seek(t: number) {
-        clearTimeout(opening);
-        const now = performance.now();
-        clock.seek(t, now);
-        tracker.reset(source.sampleAt(t).km);
+        seekTo(t);
       },
       pause: () => setPlaying(false),
       play: () => setPlaying(true),
