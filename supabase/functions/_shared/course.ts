@@ -52,6 +52,8 @@ const MAX_SPEED = 8; // m/s
 const BACKTRACK_KM = 0.2;
 /** A best match further off the route than this (m) means the window lost the runner. */
 const FAR_M = 30;
+/** No match nearer than this (m): the km stayed behind at a turn while the runner went on. Who stops beside the course is nearer. */
+const LOST_M = 100;
 
 /**
  * For live positions: the runner is at the start line no earlier than this, in race time. Not 0, the start button may
@@ -74,14 +76,20 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
   const out: ReplaySample[] = [];
   let seg = 1;
   let lastKm = 0;
+  /** The last point with a match, before the first one the start line. */
+  let good = { t: lineAt, x: 0, y: 0, km: 0 };
 
   for (let i = 0; i < input.time.length; i++) {
     const [x, y] = xy(input.location[i]);
     // Nobody runs faster than 8 m/s. A match further ahead is capped at that, and every metre
     // beyond it counts like a metre off the route. So at a turn, where out and back lie on top
-    // of each other, the way back only wins once the runner can really be there.
+    // of each other, the way back only wins once the runner can really be there. Every metre behind the last match counts
+    // the same: with the GPS some metres to one side the way there would win again and again after the turn.
     const dt = input.time[i] - (i ? input.time[i - 1] : lineAt);
-    const maxKm = lastKm + (dt * MAX_SPEED) / 1000;
+    // Once the runner is lost, the time since the last match counts, or the km would never catch up. But no more than
+    // twice the straight line from there: who only stands, far from the course or in the start block, must not jump ahead.
+    const way = Math.min((input.time[i] - good.t) * MAX_SPEED, 2 * Math.hypot(x - good.x, y - good.y));
+    const maxKm = Math.max(lastKm + (dt * MAX_SPEED) / 1000, good.km + way / 1000);
     let best = { cost: Infinity, km: lastKm, seg };
     const search = (from: number, to: number) => {
       for (let s = from; s <= to; s++) {
@@ -95,7 +103,7 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
         const raw = course.km[s - 1] + t * (course.km[s] - course.km[s - 1]);
         const km = Math.min(maxKm, raw);
         if (km < lastKm - BACKTRACK_KM) continue;
-        const cost = d + (raw - km) * 1000;
+        const cost = d + (raw - km + Math.max(0, lastKm - raw)) * 1000;
         if (cost < best.cost) best = { cost, km, seg: s };
       }
     };
@@ -104,6 +112,7 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
     if (best.cost > FAR_M) search(1, pts.length - 1);
     seg = best.seg;
     lastKm = Math.max(lastKm, best.km);
+    if (best.cost <= LOST_M) good = { t: input.time[i], x, y, km: lastKm };
     const cad = input.cadence?.[i];
     out.push({
       t: input.time[i],

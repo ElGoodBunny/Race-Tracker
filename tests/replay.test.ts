@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import raceJson from "../src/content/races/hamburg-2026.json";
 import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import replay from "../public/data/hamburg-2026/replay.json";
-import type { CourseData } from "../src/lib/course";
+import { latLngAt, type CourseData } from "../src/lib/course";
 import { mixedSource, replaySource, rescaleSource } from "../src/lib/live/source";
-import { projectOnCourse, sampleAt, withoutStalls, type ReplaySample } from "../src/lib/replay";
+import { LIVE_LINE_S, projectOnCourse, sampleAt, withoutStalls, type ReplaySample } from "../src/lib/replay";
 
 const course = raceJson.course as unknown as CourseData;
 const samples: ReplaySample[] = replay.t.map((t, i) => ({
@@ -20,6 +20,40 @@ function longestStall(s: ReplaySample[]): number {
     else longest = Math.max(longest, s[i].t - s[since].t);
   }
   return longest;
+}
+
+type LatLng = [number, number];
+const barcelona = barcelonaJson.course as unknown as CourseData;
+/** A point moved by dx metres to the east and dy to the north. */
+const shift = ([lat, lng]: LatLng, dx: number, dy: number): LatLng => [lat + dy / 111320, lng + dx / (111320 * Math.cos((lat * Math.PI) / 180))];
+
+/** A run in Barcelona at 5:20 per km, one point every 5 s. sigma: GPS noise (m) that drifts like the real one, stopAt: 10 minutes standing there, `beside` metres off the course. */
+function barcelonaRun({ sigma = 0, seed = 1, from = 0, to = barcelonaJson.distanceKm, stopAt = -1, beside = 0 } = {}) {
+  let s = seed * 7919;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
+  const gauss = () => (rnd() + rnd() + rnd() + rnd()) * Math.sqrt(3);
+  const time: number[] = [];
+  const location: LatLng[] = [];
+  const truth: number[] = [];
+  let [ox, oy, km] = [0, 0, from];
+  let stand = stopAt < 0 ? 0 : 600;
+  for (let t = from * 320; km < to; t += 5) {
+    ox = 0.9 * ox + Math.sqrt(0.19) * gauss() * sigma;
+    oy = 0.9 * oy + Math.sqrt(0.19) * gauss() * sigma;
+    const stands = stand > 0 && km >= stopAt;
+    time.push(t);
+    truth.push(km);
+    location.push(shift(latLngAt(barcelona, km) as LatLng, ox + (stands ? beside : 0), oy));
+    if (stands) stand -= 5;
+    else km += 5 / 320;
+  }
+  return { time, location, truth };
+}
+
+/** How far the projected point is behind the runner and ahead of him at worst, in metres. */
+function worstLag(time: number[], location: LatLng[], truth: number[]) {
+  const off = projectOnCourse(barcelona, { time, location }, false, LIVE_LINE_S).map((p, i) => (p.km - truth[i]) * 1000);
+  return { behind: -Math.min(...off), ahead: Math.max(...off) };
 }
 
 describe("hamburg-2026 replay", () => {
@@ -76,6 +110,50 @@ describe("projectOnCourse", () => {
     for (const a of turn) {
       const b = turn.find((s) => s.t >= a.t + 20);
       if (b) expect(((b.km - a.km) * 1000) / (b.t - a.t)).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("follows the Hamburg track to the finish when every GPS point lies some metres to the side", () => {
+    // At the turn of km 17 the point stayed on the way there, up to 4.1 km short of the finish.
+    const live = replay.lat.map((lat, i) => [lat, replay.lng[i]] as LatLng);
+    for (const m of [3, 10, 20]) {
+      for (let dir = 0; dir < 8; dir++) {
+        const [dx, dy] = [m * Math.cos((dir * Math.PI) / 4), m * Math.sin((dir * Math.PI) / 4)];
+        const out = projectOnCourse(course, { time: replay.t, location: live.map((p) => shift(p, dx, dy)) }, false, LIVE_LINE_S);
+        const off = out.map((p, i) => Math.abs(p.km - replay.km[i]) * 1000);
+        expect(Math.max(...off), `${m} m, direction ${dir}`).toBeLessThan(120);
+      }
+    }
+  });
+
+  it("follows a runner in Barcelona whose GPS is off to one side", () => {
+    for (const m of [3, 10, 20, 30]) {
+      for (let dir = 0; dir < 8; dir++) {
+        const run = barcelonaRun();
+        const [dx, dy] = [m * Math.cos((dir * Math.PI) / 4), m * Math.sin((dir * Math.PI) / 4)];
+        expect(worstLag(run.time, run.location.map((p) => shift(p, dx, dy)), run.truth).behind, `${m} m, direction ${dir}`).toBeLessThan(200);
+      }
+    }
+  });
+
+  it("finds the runner again when the GPS noise left the point behind at a turn", () => {
+    for (const sigma of [10, 25]) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const run = barcelonaRun({ sigma, seed });
+        const { behind, ahead } = worstLag(run.time, run.location, run.truth);
+        expect(behind, `${sigma} m, seed ${seed}`).toBeLessThan(400);
+        expect(ahead, `${sigma} m, seed ${seed}`).toBeLessThan(200);
+      }
+    }
+  });
+
+  it("does not jump ahead while the runner stands for 10 minutes, on the course or up to 120 m beside it", () => {
+    // Every full km, among them the places where the way back lies next to the way there.
+    for (let km = 2; km < 42; km++) {
+      for (const [beside, sigma, limit] of [[0, 15, 250], [60, 5, 250], [-60, 5, 250], [120, 5, 500], [-120, 5, 500]]) {
+        const run = barcelonaRun({ sigma, seed: km, from: km - 1, to: km + 1, stopAt: km, beside });
+        expect(worstLag(run.time, run.location, run.truth).ahead, `km ${km}, ${beside} m beside`).toBeLessThan(limit);
+      }
     }
   });
 
