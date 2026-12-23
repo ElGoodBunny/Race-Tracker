@@ -1,6 +1,6 @@
 # 082 Sagrada Família, detailliertes Modell aus der Nähe
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/082-sagrada-detail
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
@@ -52,6 +52,41 @@ Die Wahrzeichen in `sights.ts` (Paket 083 läuft parallel und ändert in `landma
 ## Rückfragen
 
 ## Ergebnis
+**Erledigt**
+- Detailmodell `sagradaDetail` in `src/lib/view3d/landmarks.ts`, 15.889 Dreiecke, ein Zeichenaufruf. Alle Teile aus Auftrag 2 sind gebaut. Quellen, Stand und die Liste der Annäherungen stehen im Kopfkommentar
+- `sagradaModel` ist unverändert, ein Test hält Dreieckszahl und Prüfsumme fest. `setNear` schaltet bei `seen <= FINE_UNTIL_M` um, es ist immer genau ein Modell sichtbar
+- `momentDepth` in `view.ts`: Der Dunst beginnt im Kameramoment 80 m hinter der Kirche statt fest bei 932 m, frühestens bei 611 m
+- Drei neue Tokens (`--landmark-old`, `--landmark-new`, `--landmark-glaze`) in `tokens.css` hell und dunkel, in `VIEW_TOKENS` und mit Regel in `docs/DESIGN.md`
+- `e2e/follow-budget.e2e.ts` prüft zusätzlich km 13,86 und km 14,08 herausgezoomt
+- Entscheidung mit Messwerten, Quellen und Annahmen: `docs/decisions/2026-12-23-wahrzeichen-detail.md`
+
+**Belege**
+- `npm run check` 0 Fehler, `npm test` 64 Dateien und 1.056 Tests grün, `npm run build` grün. Die Tests zum Detailmodell waren zuerst rot (Commit 05f1964), der Fall zu `momentDepth` kam danach dazu
+- km 13,2 bis 14,8 alle 10 m, je 161 Punkte, höchster Wert je Reihe, kein Punkt über 120.000:
+
+| Fenster | normal | mal 1,6 | ganz heraus |
+|---|---|---|---|
+| 1280 × 800 | 112.148 (km 13,86) | 111.013 (13,94) | 115.504 (13,85) |
+| 390 × 844 | 95.135 (13,83) | 85.375 (13,83) | 84.964 (13,84) |
+
+- Vorher bei 1280 × 800 normal 123.628 (km 13,84). Am Handy sind die Werte um 3.000 bis 10.000 gestiegen
+- Übersicht 393.259 Dreiecke und 193 Aufrufe, wie vorher. Am Handy 394.528 und 197
+- Alle zwölf Punkte aus `follow-budget.e2e.ts` mit einem eigenen Skript nachgestellt, höchstens 114.080
+- Themenwechsel auf der Seite bei km 13,8 hell, dunkel, hell: Das Detailmodell wird jedes Mal neu gemalt, am Desktop und am Handy angesehen. Dazu ein Test
+- Bilder angesehen, hell und dunkel ohne schwarze Flächen: `sagrada-modell.jpg` (vier Seiten), `sagrada-moment.jpg` (km 13,6 bis 14,0, Handy und Desktop)
+- Skripte ohne Supabase zusammen 228 kB gzip über alle Seiten, Grenze pro Seite 250 kB
+
+**Nicht geprüft**
+- `npm run e2e`, wie im Auftrag vorgesehen. Der geänderte e2e-Test ist nur nachgestellt
+- Vergleich mit Fotos: Wikimedia war gesperrt, gebaut ist nach Texten und OSM-Umriss
+- Bildrate auf einem echten Handy. Alle Messungen sind Software-Rendering
+
+**Abweichungen und Hinweise**
+- Für das Zusammenführen mit 083: In `GRAIN` stehen drei neue Zeilen (`landmark-old`, `landmark-new`, `landmark-glaze`). `drawGrain` und `grainAttribute` sind unverändert, das neue Muster liegt in `drawCarve` und ruft `drawGrain` auf
+- Nicht alles ist belegt. Ohne Quelle sind einzelne Höhen (Glockentürme, Portale, Zypresse, Kreuzgang, Pfeiler der Glorienfassade, Brücken zwischen den Glockentürmen), die Ecken der Evangelisten, Fensterformen und Farbtöne. Sie sind im Kopfkommentar oder in der Entscheidung als Annäherung genannt statt weggelassen, weil die Teile selbst belegt sind
+- Marienturm und Langhaus stehen im Detailmodell ein paar Meter anders als im fernen Modell, weil sie dem OSM-Umriss genauer folgen. Beim Umschalten bei 400 m kann man einen kleinen Versatz sehen
+- Ganz herausgezoomt springen am Ende des Moments (km 13,90) am Handy Bäume ins Bild. Das war vorher schon so (Sprung um 13.212 Dreiecke, jetzt 14.358) und ist hier nicht angefasst
+- `landmarks.ts` hat jetzt gut 1.000 Zeilen. Eine eigene Datei für die Sagrada Família wäre besser, stand aber nicht in "Erlaubte Dateien"
 
 ## Tore
 
