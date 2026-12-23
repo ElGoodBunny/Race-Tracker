@@ -5,25 +5,15 @@
 // Deploy with verify_jwt = false: the watch sends its own token as Bearer, not a Supabase JWT.
 // Never log the token or coordinates.
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
 import { THIN_MS, keepPublic, thin } from "../_shared/phone.ts";
 import { batchStats, fromWatch, toWatchRows, type WatchPoint } from "../_shared/connectiq.ts";
+import { sameToken } from "../_shared/token.ts";
 import { ROUTES } from "../phone/routes.ts";
 
 // The watch reads the answer as JSON (HTTP_RESPONSE_CONTENT_TYPE_JSON). "stored" is shown on the data field.
 const ok = (n: number, stored: number) => Response.json({ result: "ok", in: n, stored });
 const fail = (status: number, text: string) => Response.json({ result: text }, { status });
-
-const enc = new TextEncoder();
-/** Compares hashes byte by byte, so the time does not tell how much of the token was right. Same as in phone/. */
-async function sameToken(a: string, b: string): Promise<boolean> {
-  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
-  const u = new Uint8Array(x);
-  const v = new Uint8Array(y);
-  let diff = 0;
-  for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
-  return diff === 0;
-}
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get("CONNECTIQ_TOKEN");
