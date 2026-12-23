@@ -29,13 +29,22 @@ import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
 export const VIEW_TOKENS = [
-  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
+  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-old", "landmark-new", "landmark-glaze", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
   ...[1, 2, 3, 4, 5, 6].map((i) => `flag-${i}`),
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
 /** Distance for depth and fog while the camera shows a landmark (package 047). */
 const MOMENT_DEPTH_M = 145;
+/** Close to the landmark the city ends sooner, or it breaks the triangle budget together with the detailed model: the fog
+ * starts MOMENT_BEHIND_M behind the landmark, at the earliest where the follow camera no longer sees it (package 082). */
+const MOMENT_BEHIND_M = 80;
+const MOMENT_MIN_DEPTH_M = 95;
+/** Distance for depth and fog in the moment: `far` metres from the camera to the landmark, `dist` to the point it looks at. */
+export function momentDepth(far: number, dist = FOLLOW_DIST_M): number {
+  // 900/140: where the fog starts, see depthRange in scene.ts.
+  return Math.min(MOMENT_DEPTH_M, Math.max(MOMENT_MIN_DEPTH_M, dist / 3, ((far + MOMENT_BEHIND_M) * 140) / 900));
+}
 /** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1 km. Reached
  * at a quarter of the weight, before the camera is flat enough to see that far. */
 const GLANCE_DEPTH_M = 100;
@@ -128,6 +137,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const gone = new Set(o.details?.replaced);
   const glanceAt = glances(track, o.scene.buildings.filter((_, i) => !gone.has(i)), sights ? o.details!.sights.map((s, i) => ({ ...s, top: sights.tops[i] })) : []);
   scene.add(city.group);
+  /** With a detailed model of the Sagrada Família for close up (package 082). */
+  const landmarks = createLandmarks(o.scene.landmarks ?? []);
   const layers: Layer[] = [];
 
   let width = 1;
@@ -329,10 +340,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
     // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
     // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
-    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
+    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? (look ? momentDepth(Math.hypot(camera.position.x - look.x, camera.position.z + look.y), pose.dist) : MOMENT_DEPTH_M) : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
     const seen = Math.min(pose.dist, depth);
     city.setDistance(camera, scene, seen);
     if (sights) sights.object!.visible = seen <= FINE_UNTIL_M;
+    landmarks.setNear(seen <= FINE_UNTIL_M);
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -388,7 +400,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
   add(createTrees(fit.trees, palms));
-  add(createLandmarks(o.scene.landmarks ?? []));
+  add(landmarks);
   if (sights) add(sights);
   const actors = createActors(track);
   add(actors);

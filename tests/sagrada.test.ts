@@ -265,5 +265,7 @@ describe("how far one sees in the moment (package 082)", () => {
     expect(momentDepth(2000)).toBe(145);
     expect(momentDepth(0)).toBeGreaterThanOrEqual(80);
     expect(momentDepth(500)).toBeLessThanOrEqual(momentDepth(700));
+    // Zoomed out the follow camera sees further, so the fog stays further away.
+    expect(momentDepth(400, 400)).toBeGreaterThan(momentDepth(400, 230));
   });
 });
