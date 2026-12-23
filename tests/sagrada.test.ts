@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
 import { Box3, BufferAttribute, Color, Vector3, type Mesh } from "three";
 import { createLandmarks, paintModel, sagradaDetail, sagradaGeometry, sagradaModel, sagradaParts } from "../src/lib/view3d/landmarks";
-import { VIEW_TOKENS, momentDepth } from "../src/lib/view3d/view";
+import { VIEW_TOKENS } from "../src/lib/view3d/view";
 
 // Package 042. Heights from the English Wikipedia article "Sagrada Família" (wikitext read 02.12.2026): Jesus tower
 // 172.5 m, finished 2026; nave vault 45 m, central vault 60 m, apse vault 75 m; fourteen spires stand, the Glory
@@ -230,11 +230,14 @@ describe("Sagrada Família, one model at a time (package 082)", () => {
     expect(meshes(layer)).toHaveLength(2);
     const seen = () => meshes(layer).filter((m) => m.visible).map(tris);
     expect(seen()).toEqual([6224]);
+    expect(layer.near).toBe(false);
     layer.setNear(true);
     expect(seen()).toHaveLength(1);
     expect(seen()[0]).toBeGreaterThan(6224);
+    expect(layer.near).toBe(true);
     layer.setNear(false);
     expect(seen()).toEqual([6224]);
+    expect(layer.near).toBe(false);
   });
 
   it("keeps a landmark without a second model visible at any distance", () => {
@@ -254,18 +257,5 @@ describe("Sagrada Família, one model at a time (package 082)", () => {
         for (const i of [0, Math.floor(c.count / 2), c.count - 1]) expect(c.getX(i)).toBeCloseTo(want.r, 5);
       }
     }
-  });
-});
-
-describe("how far one sees in the moment (package 082)", () => {
-  it("ends behind the landmark, never further than before and never closer than the city around the runner", () => {
-    // Fog starts at 900/140 of this depth (depthRange in scene.ts).
-    const clear = (d: number) => (momentDepth(d) * 900) / 140;
-    for (const d of [300, 500, 680, 800]) expect(clear(d)).toBeGreaterThan(d);
-    expect(momentDepth(2000)).toBe(145);
-    expect(momentDepth(0)).toBeGreaterThanOrEqual(80);
-    expect(momentDepth(500)).toBeLessThanOrEqual(momentDepth(700));
-    // Zoomed out the follow camera sees further, so the fog stays further away.
-    expect(momentDepth(400, 400)).toBeGreaterThan(momentDepth(400, 230));
   });
 });

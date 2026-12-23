@@ -1085,11 +1085,11 @@ const MODELS: Record<string, Make> = { "sagrada-familia": sagradaModel, elbphilh
 /** Landmarks with a second, detailed model for close up (package 082). */
 const CLOSE_UP: Record<string, Make> = { "sagrada-familia": sagradaDetail };
 
-/** All landmarks of the scene with a model, painted from the tokens. setNear: the detailed models in place of the plain ones. */
+/** All landmarks of the scene with a model, painted from the tokens. setNear: the detailed models in place of the plain ones, near: whether they are. */
 export function createLandmarks(
   list: readonly { key: string; ring: number[]; holes?: number[][] }[],
   makers = MODELS,
-): Layer & { tops: number[]; setNear(near: boolean): void } {
+): Layer & { tops: number[]; setNear(near: boolean): void; readonly near: boolean } {
   const material = new MeshLambertMaterial({ vertexColors: true });
   const paintSheets = drawGrain(material);
   // Wings, crown and gallery are open skins, seen from both sides.
@@ -1126,6 +1126,9 @@ export function createLandmarks(
     tops,
     setNear(near) {
       for (const p of pairs) [p.far.visible, p.near.visible] = [!near, near];
+    },
+    get near() {
+      return pairs.some((p) => p.near.visible);
     },
     setColors(tokens) {
       for (const m of models) paintModel(m.geometry, m.ranges, tokens);

@@ -13,7 +13,7 @@ import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, depthOf, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -34,20 +34,6 @@ export const VIEW_TOKENS = [
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
-/** Distance for depth and fog while the camera shows a landmark (package 047). */
-const MOMENT_DEPTH_M = 145;
-/** Close to the landmark the city ends sooner, or it breaks the triangle budget together with the detailed model: the fog
- * starts MOMENT_BEHIND_M behind the landmark, at the earliest where the follow camera no longer sees it (package 082). */
-const MOMENT_BEHIND_M = 80;
-const MOMENT_MIN_DEPTH_M = 95;
-/** Distance for depth and fog in the moment: `far` metres from the camera to the landmark, `dist` to the point it looks at. */
-export function momentDepth(far: number, dist = FOLLOW_DIST_M): number {
-  // 900/140: where the fog starts, see depthRange in scene.ts.
-  return Math.min(MOMENT_DEPTH_M, Math.max(MOMENT_MIN_DEPTH_M, dist / 3, ((far + MOMENT_BEHIND_M) * 140) / 900));
-}
-/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1 km. Reached
- * at a quarter of the weight, before the camera is flat enough to see that far. */
-const GLANCE_DEPTH_M = 100;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -82,7 +68,7 @@ export interface ViewStats {
   frameMs: number;
   geometries: number;
   textures: number;
-  /** Whether the landmarks stand in their detailed models (package 082). */
+  /** Whether a landmark stands in its detailed model (package 082), as the last frame drew it. */
   closeUp: boolean;
 }
 
@@ -164,9 +150,6 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   let lastNow = 0;
   let frameMs = 0;
   let pose: Pose = rig.step(0, { x: 0, y: 0, heading: 0 });
-  let closeUp = false;
-  /** Depth of the last frame of a landmark moment. */
-  let heldDepth = MOMENT_DEPTH_M;
   /** Zoom of the free camera, on the logarithm of the distance. */
   let dolly: { from: number; to: number; elapsed: number } | null = null;
   function setCameraDist(d: number) {
@@ -320,7 +303,6 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     drawnKm = sample ? km : -1;
     dirty = false;
 
-    let look: Anchor["look"];
     if (rig.free) {
       if (dolly) {
         dolly.elapsed += dt;
@@ -334,24 +316,16 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       controls.target.copy(t);
       controls.maxPolarAngle = Math.PI / 2 - freeTilt(camera.position.distanceTo(t), controls.maxDistance);
       controls.update();
-      pose = poseOfCamera();
-    } else {
-      look = sample ? (lookAt(marks, km) ?? glanceAt(km)) : undefined;
-      // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
-      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea });
-      applyPose(pose);
     }
-    // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
-    // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
-    // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
-    // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
-    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? (look ? (heldDepth = momentDepth(Math.hypot(camera.position.x - look.x, camera.position.z + look.y), pose.dist)) : rig.free ? heldDepth : MOMENT_DEPTH_M) : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
-    // A hand on the map in the moment keeps the depth it had, or the fog would jump back by 300 m in one frame.
-    const seen = Math.min(pose.dist, depth);
-    city.setDistance(camera, scene, seen);
-    closeUp = seen <= FINE_UNTIL_M;
-    if (sights) sights.object!.visible = closeUp;
-    landmarks.setNear(closeUp);
+    const look = sample ? (lookAt(marks, km) ?? glanceAt(km, rig.reach)) : undefined;
+    // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
+    pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea }, rig.free ? poseOfCamera() : undefined);
+    if (!rig.free) applyPose(pose);
+    const depth = depthOf(pose);
+    city.setDistance(camera, scene, depth);
+    const near = depth <= FINE_UNTIL_M;
+    if (sights) sights.object!.visible = near;
+    landmarks.setNear(near);
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -494,7 +468,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       frameMs,
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
-      closeUp,
+      closeUp: landmarks.near,
     }),
     dispose() {
       renderer.setAnimationLoop(null);

@@ -5,23 +5,24 @@
 
 import type { Building } from "./geometry";
 import { landmarkKm } from "./moment";
-import { FOLLOW_DIST_M, type Anchor } from "./camera";
+import { FOLLOW_DIST_M, FOV_DEG, momentReach, type Anchor } from "./camera";
 import type { Track } from "./world";
 
-/** The camera at full weight: this flat, looking at a point this share of the building high, at most GLANCE_LIFT_M. */
+/** The camera at full weight: this flat, looking at a point this share of the building high, at most GLANCE_LIFT_M, from this
+ * share of the distance at a landmark (Rig.reach), and at least the follow distance. */
 export const GLANCE_TILT = (16 * Math.PI) / 180;
 const LIFT_SHARE = 0.25;
 const GLANCE_LIFT_M = 35;
-/** Of a tower only the foot would be in the frame: from TALL_M up the camera gets flatter and looks higher, fully at TOWER_M. */
+const GLANCE_NEARER = 0.55;
+/** Of a tower only the foot would be in the frame: from TALL_M up the camera stands farther back and looks higher, fully at
+ * TOWER_M. Chosen so that on the phone the tip stays below the cards and the runner above the panel (tests/sights.test.ts). */
 const [TALL_M, TOWER_M] = [50, 140];
-const TOWER_TILT = (12 * Math.PI) / 180;
-const TOWER_LIFT_M = 44;
+const TOWER_SHARE = 1.1;
+const TOWER_LIFT_M = 90;
 /** Buildings farther from the course (m) get none. */
 const NEAR_M = 170;
 /** Comes from IN to FULL before the building (km), goes from OUT to END before it. */
 const [IN_KM, FULL_KM, OUT_KM, END_KM] = [0.42, 0.28, 0.1, 0.02];
-/** No house farther from the building (m) can stand in the way: the window plus the follow distance. */
-const AROUND_M = 800;
 const STEP_KM = 0.02;
 /** Steps over which it fades next to a stretch with a house in the way, and the shortest clear stretch worth it. */
 const EASE_STEPS = 5;
@@ -61,8 +62,8 @@ function blocked(a: P3, b: P3, houses: readonly Building[]): boolean {
   return false;
 }
 
-/** For every km the building to look at, or none. `buildings` without the blocks the models replace. */
-export function glances(track: Track, buildings: readonly Building[], sights: readonly Sight[]): (km: number) => Anchor["look"] {
+/** For every km the building to look at, or none, with the camera at Rig.reach. `buildings` without the blocks the models replace. */
+export function glances(track: Track, buildings: readonly Building[], sights: readonly Sight[]): (km: number, reach?: number) => Anchor["look"] {
   // Buildings next to each other (the two towers at the Port Olímpic, the three chimneys) share one glance.
   const groups: { x: number; y: number; top: number; n: number }[] = [];
   for (const s of sights) {
@@ -73,23 +74,28 @@ export function glances(track: Track, buildings: readonly Building[], sights: re
     if (g) Object.assign(g, { x: (g.x * g.n + x) / (g.n + 1), y: (g.y * g.n + y) / (g.n + 1), top: Math.max(g.top, s.top), n: g.n + 1 });
     else groups.push({ x, y, top: s.top, n: 1 });
   }
+  const n = Math.round((IN_KM - END_KM) / STEP_KM);
   const list = groups.flatMap(({ x, y, top }) => {
     const mark = landmarkKm(track, x, y);
     const at = track.at(mark);
     if (Math.hypot(at.x - x, at.y - y) > NEAR_M || mark <= END_KM) return [];
-    const from = mark - IN_KM;
-    const n = Math.round((IN_KM - END_KM) / STEP_KM);
     const tall = smooth((top - TALL_M) / (TOWER_M - TALL_M));
-    const tilt = GLANCE_TILT + (TOWER_TILT - GLANCE_TILT) * tall;
     const lift = Math.min(GLANCE_LIFT_M, top * LIFT_SHARE) * (1 - tall) + TOWER_LIFT_M * tall;
-    const houses = buildings.filter(({ ring: r }) => Math.hypot(r[0] - x, r[1] - y) < AROUND_M);
+    const share = GLANCE_NEARER + (TOWER_SHARE - GLANCE_NEARER) * tall;
+    return [{ x, y, top, lift, share, from: mark - IN_KM, reach: 0, weights: [] as number[] }];
+  });
+  /** Weight at every step of the window, with the camera `dist` metres back. */
+  const weigh = ({ x, y, top, lift, from }: (typeof list)[number], dist: number): number[] => {
+    // No house farther from the building can stand in the way.
+    const around = 1000 * IN_KM + NEAR_M + dist;
+    const houses = buildings.filter(({ ring: r }) => Math.hypot(r[0] - x, r[1] - y) < around);
     const clear = Array.from({ length: n + 1 }, (_, i) => {
       const km = from + i * STEP_KM;
       if (km < 0) return false;
       const p = track.at(km);
       const heading = Math.atan2(y - p.y, x - p.x);
-      const flat = FOLLOW_DIST_M * Math.cos(tilt);
-      const eye: P3 = [p.x - Math.cos(heading) * flat, p.y - Math.sin(heading) * flat, lift + FOLLOW_DIST_M * Math.sin(tilt)];
+      const flat = dist * Math.cos(GLANCE_TILT);
+      const eye: P3 = [p.x - Math.cos(heading) * flat, p.y - Math.sin(heading) * flat, lift + dist * Math.sin(GLANCE_TILT)];
       return !blocked([p.x, p.y, HIP_M], eye, houses) && !blocked(eye, [x, y, top * 0.6], houses);
     });
     const weights = clear.map(() => 0);
@@ -107,16 +113,18 @@ export function glances(track: Track, buildings: readonly Building[], sights: re
       }
       i = j;
     }
-    return weights.some((w) => w > 0) ? [{ x, y, lift, tilt, from, n, weights }] : [];
-  });
-  return (km) => {
+    return weights;
+  };
+  return (km, reach = momentReach(FOV_DEG)) => {
     let best: Anchor["look"];
     for (const g of list) {
       const f = (km - g.from) / STEP_KM;
-      if (f <= 0 || f >= g.n) continue;
+      if (f <= 0 || f >= n) continue;
+      // The free area changes only with the window, so this runs once per building, when the runner comes near.
+      if (g.reach !== reach) Object.assign(g, { reach, weights: weigh(g, Math.max(FOLLOW_DIST_M, reach * g.share)) });
       const i = Math.floor(f);
       const weight = g.weights[i] + (g.weights[i + 1] - g.weights[i]) * (f - i);
-      if (weight > 0 && (!best || weight > best.weight)) best = { x: g.x, y: g.y, weight, tilt: g.tilt, lift: g.lift };
+      if (weight > 0 && (!best || weight > best.weight)) best = { x: g.x, y: g.y, weight, tilt: GLANCE_TILT, lift: g.lift, share: g.share };
     }
     return best;
   };
