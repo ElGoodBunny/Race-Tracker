@@ -37,6 +37,8 @@ export interface Frame {
   /** Size of the view in CSS pixels. */
   width: number;
   height: number;
+  /** What bar and panel cover at the right edge, in CSS pixels. */
+  coveredRight: number;
   /** Scale of the runner and of the pins at this camera distance (camera.ts). */
   figureScale: number;
   pinScale: number;

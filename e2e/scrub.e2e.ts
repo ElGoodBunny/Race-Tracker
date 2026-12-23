@@ -23,3 +23,19 @@ test("Spulen: der Regler springt zum Abschnitt am Meer, im Rennen ist er weg", a
   await page.evaluate(() => (window as any).__live.telemetry(new Date(Date.now() - 600_000).toISOString(), []));
   await expect(scrub).toBeHidden();
 });
+
+test("Spulen direkt nach dem Öffnen: die Kamera fliegt trotzdem zum Läufer", async ({ page }) => {
+  await page.goto("/barcelona-2027");
+  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
+  await page.locator("#scrub").evaluate((n) => n.scrollIntoView({ block: "center" }));
+  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 50 });
+  const scrub = page.locator("#scrub");
+  // As a finger on the slider does it. The opening still shows the overview.
+  await scrub.evaluate((n: HTMLInputElement) => {
+    n.value = "20";
+    n.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(await page.evaluate(() => (window as any).__live.view.mode)).toBe("overview");
+  await expect(page.locator('#controls [data-mode="follow"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#hud-km")).toHaveText(/^20,\d$/);
+});

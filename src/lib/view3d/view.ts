@@ -13,7 +13,7 @@ import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -247,11 +247,13 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   controls.addEventListener("change", onControlsChange);
 
   let insetKey = "";
+  let coveredRight = 0;
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const insets = o.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    const key = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left}`;
+    const { overviewRight = 0 } = insets;
+    const key = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left} ${overviewRight}`;
     if (!w || !h || (w === width && h === height && key === insetKey)) return;
     if (w !== width || h !== height) renderer.setSize(w, h, false);
     width = w;
@@ -264,8 +266,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     rig.setFov(free.fovDeg);
-    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg);
-    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT);
+    coveredRight = insets.right + overviewRight;
+    const share = overviewRight / Math.max(1, w - insets.left - insets.right);
+    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, OVERVIEW_TILT, share);
+    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT, share);
     rig.setOverview(overview, above);
     controls.maxDistance = Math.max(overview.dist, above.dist) * FREE_OUT;
     dirty = true;
@@ -343,6 +347,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       free: rig.free,
       width,
       height,
+      coveredRight,
       figureScale: figureScale(pose.dist, height, pose.tilt),
       pinScale: pinScale(pose.dist, height),
       animate,

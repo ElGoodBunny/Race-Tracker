@@ -126,6 +126,8 @@ export interface Insets {
   right: number;
   bottom: number;
   left: number;
+  /** Covered further in on the right by something small (the camera bar on the phone): only the overview keeps clear of it. */
+  overviewRight?: number;
 }
 
 /**
@@ -144,8 +146,11 @@ export function viewFrame(width: number, height: number, i: Insets, fovDeg = FOV
   };
 }
 
-/** Overview: the whole course in the frame with a margin, north up, looking down at 50°. */
-export function fitOverview(points: readonly (readonly [number, number])[], aspect: number, margin = OVERVIEW_MARGIN, fovDeg = FOV_DEG, tilt = OVERVIEW_TILT): Pose {
+/**
+ * Overview: the whole course in the frame with a margin, north up, looking down at 50°. `right` is the share of the width
+ * that is covered on the right: the course fits into the rest, the camera looks at a point further east.
+ */
+export function fitOverview(points: readonly (readonly [number, number])[], aspect: number, margin = OVERVIEW_MARGIN, fovDeg = FOV_DEG, tilt = OVERVIEW_TILT, right = 0): Pose {
   let w = Infinity;
   let e = -Infinity;
   let s = Infinity;
@@ -156,16 +161,19 @@ export function fitOverview(points: readonly (readonly [number, number])[], aspe
     s = Math.min(s, y);
     n = Math.max(n, y);
   }
-  const pose: Pose = { x: (w + e) / 2, y: (s + n) / 2, dist: 5000, tilt, heading: Math.PI / 2 };
+  const pose: Pose = { x: 0, y: (s + n) / 2, dist: 5000, tilt, heading: Math.PI / 2 };
+  const aim = () => (pose.x = (w + e) / 2 + right * pose.dist * Math.tan((fovDeg * DEG) / 2) * aspect);
+  aim();
   // Move out or in until the outermost course point sits on the margin. Perspective makes this a few rounds.
   for (let i = 0; i < 8; i++) {
     const project = projector(pose, aspect, fovDeg);
     let reach = 0;
     for (const [x, y] of points) {
       const q = project(x, y);
-      reach = Math.max(reach, Math.abs(q.x), Math.abs(q.y));
+      reach = Math.max(reach, Math.abs(q.x + right) / (1 - right), Math.abs(q.y));
     }
     pose.dist *= reach / (1 - margin);
+    aim();
   }
   return pose;
 }
