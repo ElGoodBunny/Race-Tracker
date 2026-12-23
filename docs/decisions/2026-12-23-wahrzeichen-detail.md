@@ -40,7 +40,7 @@ Ein Shader, den die Grafikkarte nicht übersetzt, lässt das Gebäude einfach ve
   | Desktop jetzt | 87 % | 45 % | nie | 236 bis 291 px |
 
 - **Am Wahrzeichen** fängt der Dunst 80 m dahinter an, frühestens bei 611 m, spätestens bei 932 m (`momentDepth` in `camera.ts`). Das schafft den Platz für das Detailmodell
-- **Schwenk zu Türmen.** Die Torre Glòries und die beiden Türme am Hafen passen jetzt ganz ins Bild, auch am Handy zwischen Karten und Panel. Dafür geht die Kamera weiter zurück und schaut höher (Anteil 1,1 am Abstand des Moments, Blickpunkt 90 m), mit denselben 16° wie bei allen anderen. Die erste Runde hatte es mit einem flacheren Blick versucht, da blieb die Spitze hinter den Karten. Ob ein Haus im Weg steht, prüft der Schwenk mit dem Abstand, den die Kamera auf diesem Gerät wirklich hat
+- **Schwenk zu Türmen.** Die Torre Glòries und die beiden Türme am Hafen passen jetzt ganz ins Bild, in der Mitte des Schwenks auch am Handy zwischen Karten und Panel. Beim Hin- und Zurückschwenken streift die Spitze dort kurz die Karten. Dafür geht die Kamera weiter zurück und schaut höher (Anteil 1,1 am Abstand des Moments, Blickpunkt 90 m), mit denselben 16° wie bei allen anderen. Die erste Runde hatte es mit einem flacheren Blick versucht, da blieb die Spitze hinter den Karten. Ob ein Haus im Weg steht, prüft der Schwenk mit dem Abstand, den die Kamera auf diesem Gerät wirklich hat
 - **Bäume.** Zwischen 230 und 300 m Abstand gehen die fernen nach und nach, ab 300 m stehen die 300 nächsten je Art
 
 ## Gemessen
