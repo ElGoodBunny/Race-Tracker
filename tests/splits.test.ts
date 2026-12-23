@@ -45,6 +45,16 @@ describe("splitRows", () => {
     expect(r[1]).toMatchObject({ time: "48:20", clock: "09:33", src: { kind: "official", text: "offiziell" } });
     expect(r[5].src).toEqual({ kind: "plan", text: "Prognose" });
   });
+  it("without data: no times that nobody has measured, an official split stays", () => {
+    const empty = { time: "·", clock: "·", pace: "·", src: null };
+    const stale = est(START + 8 * 3600_000);
+    expect(stale.phase).toBe("stale");
+    expect(splitRows(stale, points, tz)).toEqual(points.map(({ name }) => ({ name, ...empty })));
+    // Without a connection the page sets the phase while the estimate below still runs (components/live-estimate.ts).
+    const cut = splitRows({ ...est(START + 3600_000, [{ km: 10, netSec: 2900, at: null, src: "official" }]), phase: "stale" }, points, tz);
+    expect(cut.map((r) => r.src?.text ?? null)).toEqual([null, "offiziell", null, null, null, null]);
+    expect(cut[1].time).toBe("48:20");
+  });
   it("pace per segment between the points", () => {
     const r = splitRows(est(START - 1), points, tz);
     expect(r.map((x) => x.pace)).toEqual(["4:44", "4:44", "4:44", "4:44", "4:44", "4:44"]);

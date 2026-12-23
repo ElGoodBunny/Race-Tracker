@@ -204,6 +204,18 @@ export function createLiveSource(options: MixOptions): LiveSource {
   };
 }
 
+/**
+ * What the view shows at time t. From the finish on the runner is at the line: the telemetry may stop short of it, and an
+ * official net time counted from the planned start ends before the way does when the wave started later.
+ */
+export function liveSample(source: LiveSource, t: number, finished: boolean, course: Pick<CourseData, "route" | "km">): Sample {
+  const s = source.sampleAt(t);
+  if (!finished) return s;
+  const km = course.km[course.km.length - 1];
+  const [lat, lng] = latLngAt(course as CourseData, km);
+  return { ...s, km, lat, lng };
+}
+
 const PAGE = 1000;
 /** Waits before loading the history again after a failed page (revision 02.12.): the next SUBSCRIBED may be far off. */
 const RELOAD_RETRY_MS = [3000, 10_000, 30_000];

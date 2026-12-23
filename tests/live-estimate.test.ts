@@ -7,7 +7,7 @@ import { splitPoints, splitRows } from "../src/lib/live/splits";
 import { liveRun, raceEstimate, raceInputs, spotEta, type RacePlan } from "../src/lib/live/spots";
 import { statusView } from "../src/lib/live/status";
 import type { CheckpointRow, RaceRow } from "../src/lib/live/supabase";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveSample, liveTime, rowsToPoints, type TelemetryRow } from "../src/lib/live/telemetry";
 
 const course = barcelonaJson.course as unknown as CourseData;
 const START = Date.parse("2027-03-14T07:30:00Z");
@@ -28,7 +28,7 @@ function viewSample(rows: TelemetryRow[], cps: CheckpointRow[], now: number, r =
   const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(r, cps, plan, now), leadS: LIVE_DELAY_S } });
   const t = liveTime(now, startMs, finishedMs);
   src.setPoints(rowsToPoints(rows, startMs, course, now), t);
-  return src.sampleAt(t);
+  return liveSample(src, t, finishedMs != null, course);
 }
 
 describe("live estimate", () => {
@@ -151,10 +151,28 @@ describe("live estimate", () => {
     const s = splitRows(est, splitPoints(DIST), "Europe/Madrid");
     expect(s.slice(0, 4).map((r) => [r.name, r.time, r.src?.text])).toEqual([
       ["5 km", "25:03", "offiziell"],
-      ["10 km", "50:00", "geschätzt"],
-      ["15 km", "1:20:00", "geschätzt"],
+      ["10 km", "50:00", "gemessen"],
+      ["15 km", "1:20:00", "gemessen"],
       ["20 km", "1:49:57", "Prognose"], // average pace up to the shown time, 30 s behind the clock
     ]);
+  });
+
+  it("a split passed in a gap of the telemetry stays estimated, after the finish the measured ones stay measured", () => {
+    const rows = [...watch(0, 2700, 300), ...watch(3300, 13000, 300)]; // nothing around km 10
+    const texts = (r: RaceRow, sec: number) => splitRows(estimator()(r, [], rows.filter((x) => Date.parse(x.recorded_at) <= at(sec)), at(sec)), splitPoints(DIST), "Europe/Madrid").map((s) => s.src?.text);
+    expect(texts(race(), 5000).slice(0, 4)).toEqual(["gemessen", "geschätzt", "gemessen", "Prognose"]);
+    expect(texts(race({ finished_at: iso(12660) }), 13000)).toEqual(["gemessen", "geschätzt", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "Ziel"]);
+    // Before the first row nothing is measured.
+    const late = splitRows(estimator()(race(), [], watch(3600, 4600, 300), at(4600)), splitPoints(DIST), "Europe/Madrid");
+    expect(late.slice(0, 3).map((s) => s.src?.text)).toEqual(["geschätzt", "geschätzt", "gemessen"]);
+  });
+
+  it("a sighting during an outage carries the way on, the measured splits before it stay", () => {
+    const rows = watch(0, 3100, 300); // dies at km 10.3
+    const est = estimator()(race(), [cp(17, 5400, "seen")], rows, at(5500));
+    expect(est.live).toBeUndefined();
+    const s = splitRows(est, splitPoints(DIST), "Europe/Madrid");
+    expect(s.slice(0, 4).map((r) => [r.time, r.src?.text])).toEqual([["25:00", "gemessen"], ["50:00", "gemessen"], [expect.stringMatching(/^1:18:/), "geschätzt"], [expect.any(String), "Prognose"]]);
   });
 
   it("new rows, a new checkpoint and a reset reach the same estimator", () => {
@@ -188,13 +206,34 @@ describe("start button forgotten or late (docs/decisions/2026-12-23-start-ohne-k
   it("an official finish without a pressed start keeps the view at the finish, a result in the race file brings the recording", () => {
     const finish = [cp(DIST, 12660, "official")];
     expect(run(unpressed(), finish, 13000)).toEqual({ startMs: at(0), finishedMs: at(12660), pressed: false });
-    expect(viewSample([], finish, at(13000), unpressed()).km).toBeCloseTo(DIST - 0.05, 3);
+    expect(viewSample([], finish, at(13000), unpressed()).km).toBeCloseTo(DIST, 5);
     const over = { ...plan, netSec: 12660 };
     expect(run(unpressed(), finish, 13000, over)).toBeNull();
     // Hamburg: a late sighting or rows of a test must not start it again.
     expect(run(unpressed(), [cp(41, 12000, "seen")], 13000, over)).toBeNull();
     const est = createEstimator(course, over)(unpressed(), [], watch(0, 12700, 300), at(13000));
     expect(est).toMatchObject({ phase: "done", netSec: 12660, kept: [] });
+  });
+
+  it("official finish time: the view stands at the finish with the time of the card, with and without a pressed start", () => {
+    // Over the mat 7 min after the planned start. Counted from the planned one, the net time ends while he is still at km 40.
+    const rows = watch(0, 13500, 300).map((r) => ({ ...r, km: Math.max(0, Math.min(DIST, ((Date.parse(r.recorded_at) - START) / 1000 - 420) / 300)) }));
+    const finish = [cp(DIST, 12660, "official")];
+    for (const [name, r] of [["not pressed", unpressed()], ["pressed", race()]] as const) {
+      expect(run(r, finish, 13600), name).toMatchObject({ startMs: at(0), finishedMs: at(12660) });
+      const s = viewSample(rows, finish, at(13600), r);
+      expect(s, name).toMatchObject({ km: course.km.at(-1), t: 12660 });
+      expect([s.lat, s.lng], name).toEqual(course.route.at(-1));
+      expect(estimator()(r, finish, rows, at(13600)), name).toMatchObject({ phase: "done", netSec: 12660 });
+    }
+  });
+
+  it("a sighting at the finish ends neither card nor view", () => {
+    const seen = [cp(42.19, 600, "seen")];
+    for (const r of [unpressed(), race()]) {
+      expect(estimator()(r, seen, watch(0, 720, 300), at(720))).toMatchObject({ phase: "run" });
+      expect(run(r, seen, 720)?.finishedMs).toBeNull();
+    }
   });
 
   it("without a pressed start the telemetry counts from the planned one, card and view show the same km", () => {

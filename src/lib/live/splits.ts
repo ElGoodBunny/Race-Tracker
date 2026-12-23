@@ -1,7 +1,9 @@
 // Split table (docs/tasks/028-claude-zwischenzeiten.md), ported from renderSplits() in legacy/hamburg-2026.html.
 // The legacy rows were fixed for Hamburg (5, 10, 15, turn, 20, finish), here they come from distance and turn.
-import { estPassTime, type Estimate } from "../estimate";
+import { estPassTime } from "../estimate";
 import { fmtClock, fmtDur, fmtPace } from "../format";
+import type { LiveEstimate } from "./live-estimate";
+import { LIVE_STALE_S } from "./telemetry";
 
 export interface SplitPoint {
   km: number;
@@ -32,7 +34,14 @@ export function splitPoints(distanceKm: number, turnKm?: number): SplitPoint[] {
   return pts;
 }
 
-export function splitRows(est: Estimate, points: SplitPoint[], tz: string): SplitRow[] {
+/** The telemetry has a point right before and right after km, no further apart than the HUD calls "gemessen". */
+function passMeasured({ kept }: LiveEstimate, km: number): boolean {
+  const i = kept.findIndex((x) => km <= x.km);
+  const [a, b] = [kept[i - 1], kept[i]];
+  return !!a?.measured && !!b?.measured && b.t - a.t <= LIVE_STALE_S * 1000;
+}
+
+export function splitRows(est: LiveEstimate, points: SplitPoint[], tz: string): SplitRow[] {
   const finishKm = points[points.length - 1]?.km;
   let prevKm = 0;
   let prevT = est.t0;
@@ -49,9 +58,13 @@ export function splitRows(est: Estimate, points: SplitPoint[], tz: string): Spli
     } else if (est.phase === "done" && measuredSec != null) {
       at = est.t0 + measuredSec * 1000;
       src = { kind: "seen", text: "gemessen" };
+    } else if (est.phase === "stale") {
+      // The card says "Keine Daten", a time next to it would be made up.
+      at = null;
+      src = null;
     } else if (km <= est.km && est.phase !== "pre") {
       at = estPassTime(est, km);
-      src = { kind: "seen", text: "geschätzt" };
+      src = { kind: "seen", text: passMeasured(est, km) ? "gemessen" : "geschätzt" };
     } else {
       at = est.eta(km);
       src = est.phase === "pre" ? { kind: "plan", text: "Plan" } : { kind: "plan", text: "Prognose" };

@@ -1,7 +1,7 @@
 // Client side of LiveStage.astro: clock, source, view, HUD and controls (docs/tasks/017-claude-einbau-rennseite.md).
 // Used by /dev/live and, loaded on demand, by the race page. Everything about 3D lives in src/lib/view3d.
 import { nearestKm, type CourseData } from "../lib/course";
-import { liveRun, raceEstimate, raceInputs, tapSpotKm, type LiveRun } from "../lib/live/spots";
+import { countedCheckpoints, liveRun, raceEstimate, raceInputs, tapSpotKm, type LiveRun } from "../lib/live/spots";
 import { fmtAgo, fmtDur, fmtIn, fmtKm, fmtPace } from "../lib/format";
 import { createClock, type Speed } from "../lib/live/clock";
 import { createSpotTracker, type Spot } from "../lib/live/events";
@@ -15,7 +15,7 @@ import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace, watchRows } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { loadSupabase } from "../lib/supabase";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveSample, liveTime, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
 import { forecastPace } from "../lib/live/live-estimate";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
@@ -97,6 +97,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const liveOn = () =>
     showsLive({ started: !!live, finished: live?.finishedMs != null, hasRows: newestT != null, rowsLoaded, anchors: !!card?.checkpoints.length });
   const timeAt = (now: number) => (live && liveOn() ? liveTime(Date.now(), live.startMs, live.finishedMs) : clock.time(now));
+  const liveAt = (t: number) => liveSample(liveSource, t, live?.finishedMs != null, race.course);
   /** Points of the live telemetry for the statistics: all sources of the race, not only the one the view follows (074). */
   let livePts: ReturnType<typeof statsPoints> = [];
   /** The points the view follows, for the forecast: the same pace as status card and spots. */
@@ -128,7 +129,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     liveSource.setPoints(pts, t, fadeIn);
     shownEmpty = rowsLoaded && !pts.length;
     // After a jump spots in between count as passed without confetti, when fading in they get their confetti on the way.
-    if (first && !fadeIn) tracker.reset(liveSource.sampleAt(t).km);
+    if (first && !fadeIn) tracker.reset(liveAt(t).km);
     refreshMode();
   }
   /** Start, finish or reset, from liveRun. With null the demo runs as before. */
@@ -147,7 +148,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (live) {
       applyTelemetry();
       // Spots behind the runner count as passed without confetti, as after a seek.
-      if (entering) tracker.reset(liveSource.sampleAt(timeAt(performance.now())).km);
+      if (entering) tracker.reset(liveAt(timeAt(performance.now())).km);
     } else {
       stats = createStats(known());
       splitCount = -1;
@@ -416,7 +417,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       onTap,
       // One measurement per frame: clock, source, events, then the view and the HUD get the same sample.
       tick(now) {
-        const sample = (liveOn() ? liveSource : source).sampleAt(timeAt(now));
+        const sample = liveOn() ? liveAt(timeAt(now)) : source.sampleAt(timeAt(now));
         const passed = tracker.update(sample.km, spots);
         announce(passed);
         view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id), passedNow: passed.includes(s) })));
@@ -511,7 +512,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (bibFont) view.setBib(bib);
     showWho();
     // Last official split, shown by showHud (065).
-    const split = lastOfficialSplit(checkpoints);
+    const split = lastOfficialSplit(countedCheckpoints(row, checkpoints, plan));
     splitLine = split ? splitText(split) : "";
     if (changed) refreshMode();
   }
