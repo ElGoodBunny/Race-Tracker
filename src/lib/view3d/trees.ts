@@ -18,7 +18,7 @@ import { toThree, type Track } from "./world";
 const TREES_UNTIL_M = FOLLOW_MAX_M;
 /** From this distance on the city fills most of the triangle budget, so only the FAR_MAX nearest trees are drawn. */
 const FAR_M = 300;
-const FAR_MAX = 480;
+const FAR_MAX = 300;
 /** The set of trees is looked up again when the camera target has moved this far (m). */
 const REFILL_M = 30;
 

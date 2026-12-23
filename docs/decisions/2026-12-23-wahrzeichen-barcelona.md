@@ -51,7 +51,7 @@ Dima: Bäume standen an einigen Stellen mitten auf der Straße, das Männchen bl
 
 ## Gemessen
 Software-Rendering, Desktop 1280 × 800, Grenze im Folgemodus 120.000 Dreiecke.
-- Rund um die Schwenks alle 30 m: höchstens 108.279 (km 33,01), ganz herausgezoomt 116.800 (km 25,29). Dafür stehen ab 300 m Abstand nur noch die 480 nächsten Bäume je Art
+- Rund um die Schwenks alle 30 m: höchstens 108.279 (km 33,01), ganz herausgezoomt 116.800 (km 25,29). Dafür stehen ab 300 m Abstand nur noch die 480 nächsten Bäume je Art (seit Paket 083 die 300 nächsten)
 - Über die ganze Strecke in 201 Punkten: 110.510 am Desktop, 88.494 am Handy (390 × 844)
 - Übersicht unverändert 392.633 Dreiecke und 193 Aufrufe
 - Bei den Schwenks endet die Sicht nach 1 km im Dunst, sonst waren es bei km 32,98 mehr als 150.000 Dreiecke

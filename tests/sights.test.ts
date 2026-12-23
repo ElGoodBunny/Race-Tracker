@@ -185,6 +185,13 @@ describe("glances", () => {
     }
   });
 
+  it("look flatter and higher at a tower than at a house, so its top is in the frame", () => {
+    const [low, tower] = [look(1.4)!, look(32.9)!];
+    expect(low.tilt).toBeCloseTo(GLANCE_TILT, 6);
+    expect(tower.tilt!).toBeLessThan(GLANCE_TILT * 0.75);
+    expect(tower.lift!).toBeGreaterThan(low.lift!);
+  });
+
   it("do not happen with a house between camera and runner", () => {
     const sight = { key: "x", ring: box(track.at(1).x, track.at(1).y, 5), top: 40 };
     const wall = { ring: box(track.at(0.7).x, track.at(0.7).y, 95), h: 300 };

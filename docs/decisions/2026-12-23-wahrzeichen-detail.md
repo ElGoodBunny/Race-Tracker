@@ -24,6 +24,11 @@ Software-Rendering, km 13,2 bis 14,8 alle 10 m, 161 Punkte je Reihe. Grenze 120.
 
 Höchstens 82 Zeichenaufrufe. Übersicht am Desktop unverändert 393.259 Dreiecke und 193 Aufrufe, am Handy 394.528 und 197 (dort vorher nicht gemessen).
 
+## Schwenk zu Türmen (Disponent, nach dem Zusammenführen)
+Am Handy zeigte der Schwenk von der Torre Glòries und den Türmen am Port Olímpic nur den Sockel, der Rest lag über dem Bildrand. Ab 50 m Höhe schaut die Kamera jetzt flacher und höher, voll bei 140 m: 12° statt 16°, Blickpunkt 44 m statt höchstens 35 m über dem Boden (`glance.ts`). Flacher als 12° geht nicht, sonst steht bei km 32,9 ein Haus zwischen Kamera und Läufer und der Schwenk entfällt. Höher als 44 m rutscht der Läufer am Handy hinter das Panel.
+
+Der Arc de Triomf hat 4.650 Dreiecke mehr und steht bei km 25,3 mit im Bild. Ganz herausgezoomt waren es dort 122.074. Ab 300 m Abstand stehen deshalb nur noch die 300 nächsten Bäume je Art (vorher 480), damit sind es 117.394. Alle Schwenks alle 10 m gemessen (1280 × 800): höchstens 111.814 normal (km 32,73), 117.394 ganz herausgezoomt (km 25,29).
+
 ## Quellen
 Gelesen am 23.12.2026. Welche Zahl woher kommt, steht oben in `src/lib/view3d/landmarks.ts`.
 - sagradafamilia.org: Hefte 4 bis 9 zu Aufbau, Apsis, Fassaden und Schiffen, Heft 10 zu den Türmen (Stand 27.02.2026), dazu die Seiten zu Kreuz, Marienstern und Evangelisten

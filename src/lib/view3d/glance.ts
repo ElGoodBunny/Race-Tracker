@@ -12,6 +12,10 @@ import type { Track } from "./world";
 export const GLANCE_TILT = (16 * Math.PI) / 180;
 const LIFT_SHARE = 0.25;
 const GLANCE_LIFT_M = 35;
+/** A tower would stand with its top outside the frame: from TALL_M up the camera gets flatter and looks higher, fully at TOWER_M. */
+const [TALL_M, TOWER_M] = [50, 140];
+const TOWER_TILT = (12 * Math.PI) / 180;
+const TOWER_LIFT_M = 44;
 /** Buildings farther from the course (m) get none. */
 const NEAR_M = 170;
 /** Comes from IN to FULL before the building (km), goes from OUT to END before it. */
@@ -75,15 +79,17 @@ export function glances(track: Track, buildings: readonly Building[], sights: re
     if (Math.hypot(at.x - x, at.y - y) > NEAR_M || mark <= END_KM) return [];
     const from = mark - IN_KM;
     const n = Math.round((IN_KM - END_KM) / STEP_KM);
-    const lift = Math.min(GLANCE_LIFT_M, top * LIFT_SHARE);
+    const tall = smooth((top - TALL_M) / (TOWER_M - TALL_M));
+    const tilt = GLANCE_TILT + (TOWER_TILT - GLANCE_TILT) * tall;
+    const lift = Math.min(GLANCE_LIFT_M, top * LIFT_SHARE) * (1 - tall) + TOWER_LIFT_M * tall;
     const houses = buildings.filter(({ ring: r }) => Math.hypot(r[0] - x, r[1] - y) < AROUND_M);
     const clear = Array.from({ length: n + 1 }, (_, i) => {
       const km = from + i * STEP_KM;
       if (km < 0) return false;
       const p = track.at(km);
       const heading = Math.atan2(y - p.y, x - p.x);
-      const flat = FOLLOW_DIST_M * Math.cos(GLANCE_TILT);
-      const eye: P3 = [p.x - Math.cos(heading) * flat, p.y - Math.sin(heading) * flat, lift + FOLLOW_DIST_M * Math.sin(GLANCE_TILT)];
+      const flat = FOLLOW_DIST_M * Math.cos(tilt);
+      const eye: P3 = [p.x - Math.cos(heading) * flat, p.y - Math.sin(heading) * flat, lift + FOLLOW_DIST_M * Math.sin(tilt)];
       return !blocked([p.x, p.y, HIP_M], eye, houses) && !blocked(eye, [x, y, top * 0.6], houses);
     });
     const weights = clear.map(() => 0);
@@ -101,7 +107,7 @@ export function glances(track: Track, buildings: readonly Building[], sights: re
       }
       i = j;
     }
-    return weights.some((w) => w > 0) ? [{ x, y, lift, from, n, weights }] : [];
+    return weights.some((w) => w > 0) ? [{ x, y, lift, tilt, from, n, weights }] : [];
   });
   return (km) => {
     let best: Anchor["look"];
@@ -110,7 +116,7 @@ export function glances(track: Track, buildings: readonly Building[], sights: re
       if (f <= 0 || f >= g.n) continue;
       const i = Math.floor(f);
       const weight = g.weights[i] + (g.weights[i + 1] - g.weights[i]) * (f - i);
-      if (weight > 0 && (!best || weight > best.weight)) best = { x: g.x, y: g.y, weight, tilt: GLANCE_TILT, lift: g.lift };
+      if (weight > 0 && (!best || weight > best.weight)) best = { x: g.x, y: g.y, weight, tilt: g.tilt, lift: g.lift };
     }
     return best;
   };
