@@ -2,9 +2,10 @@
 // Finds the newest milestone of every running race and sends one push message per subscribed device.
 // Deploy with verify_jwt = false: the scheduler sends its own secret. Never log endpoints or keys of subscriptions.
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
 import * as webpush from "npm:web-push@4.0.0";
 import { newestMilestone, pushMessage, racePoints, STALE_S, type MilestoneRace, type MilestoneRow, type Split } from "../_shared/milestones.ts";
+import { sameToken } from "../_shared/token.ts";
 import { ROUTES } from "../phone/routes.ts";
 import { RACES } from "./races.ts";
 
@@ -22,7 +23,7 @@ interface Subscription {
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get("MILESTONE_CRON_SECRET");
-  if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
+  if (!secret || !(await sameToken(req.headers.get("x-cron-secret") ?? "", secret))) return new Response("forbidden", { status: 403 });
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY");
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   // Contact for the push services: https address of the page or mailto.
