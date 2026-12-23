@@ -48,7 +48,8 @@ secret_detection:
     entrypoint: [""]
   before_script: []
   script:
-    - gitleaks git . --no-banner
+    # --redact: a found secret must not be readable in the job log
+    - gitleaks git . --no-banner --redact
 sast:
   stage: quality
   image:
@@ -56,5 +57,11 @@ sast:
     entrypoint: [""]
   before_script: []
   script:
+    # Semgrep skips the scripts in .astro files, so it gets them as .ts with the same line numbers
+    - |
+      find src -name '*.astro' | while read -r f; do
+        mkdir -p "/tmp/astro/$(dirname "$f")"
+        awk -f scripts/astro-scripts.awk "$f" > "/tmp/astro/$f.ts"
+      done
     # legacy/ is only a reference and never deployed
-    - semgrep scan --config p/default --metrics=off --exclude legacy --error .
+    - semgrep scan --config p/default --metrics=off --exclude legacy --error . /tmp/astro
