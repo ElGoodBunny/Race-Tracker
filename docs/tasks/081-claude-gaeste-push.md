@@ -69,7 +69,7 @@ Stand 23.12.2026: Meldungen 1 bis 5 sind erledigt, die Function antwortet mit de
      where exists (select 1 from public.races where actual_start between now() - interval '7 hours 30 minutes' and now())
    $$);
    ```
-6. Cloudflare, Build-Variable `PUBLIC_VAPID_KEY` mit dem öffentlichen Schlüssel, neu bauen. "Retry build" nach dem Eintragen hat am 23.12. die Variable nicht übernommen, ein neuer Commit löst einen frischen Bau aus
+6. Cloudflare, Build-Variable `PUBLIC_VAPID_KEY` mit dem öffentlichen Schlüssel, neu bauen. Jede Vorschau hat bei Cloudflare eine eigene Kopie der Build-Variablen, spätere Änderungen an den allgemeinen Einstellungen gelten nur für neue Vorschauen. Für `phase-2` die Variable deshalb auch direkt bei dieser Vorschau eintragen
 7. Probe auf dem iPhone: Seite auf den Home-Bildschirm, Meldungen einschalten, in den Einstellungen Start drücken. Die Meldung zum Start kommt binnen einer Minute. Danach Start zurücksetzen
 
 **Vorsicht:** Jeder gedrückte Start schickt eine echte Meldung an alle, die eingeschaltet haben. Proben also, bevor der Link herumgeht.
