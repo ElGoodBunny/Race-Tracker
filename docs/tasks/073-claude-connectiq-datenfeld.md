@@ -86,4 +86,9 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 - Nachgeprüft mit derselben Trennung, gut 9 Minuten lang: Anzeige `E-104 90`, Speicher mit vollem Puffer 49,1 von 124,4 kB. Nach dem Verbinden kamen die 90 Punkte in drei Anfragen nach, nach rund einer Minute war der neueste Punkt wieder 0 s alt.
 - Für den Testlauf: Die Anzeige `<ok>/<Versuche>` zählt auch Versuche ohne Handy (hier 8/46), obwohl die gepufferten Punkte ankommen. Die Grenze von 10 % Fehlversuchen passt also nur, solange das Handy in Reichweite ist.
 
+**Nachtrag 23.12., erster Versuch mit der echten Uhr**
+- Datenfeld per OpenMTP nach `GARMIN/Apps` kopiert, im Profil "Laufen". Gesendet während einer Autofahrt, iPhone mit Garmin Connect im Hintergrund.
+- Protokoll über 9 Minuten: 37 Anfragen, alle angekommen, Zähler der Uhr zuletzt 36/37 (die laufende zählt erst danach). Abstand höchstens 15,4 s, neuester Punkt 1 bis 5 s alt, alle Punkte mit Puls und `fix`. Gespeichert wurde wie gewollt nichts. Ohne Berechtigung `Background` sendet also auch die echte Uhr.
+- Offen bleibt der Trainingslauf nach den Kriterien oben: Akku, Kadenz gegen Garmin Connect, 10 Minuten mit gesperrtem iPhone.
+
 ## Review
