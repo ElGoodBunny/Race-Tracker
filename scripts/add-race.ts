@@ -172,7 +172,7 @@ if (courseOk) {
     // The scene.json on disk is an old one then, details for it would be out of date after the next run.
     if (!sceneOk) throw new Error(`${problem}. Neu erzeugt wird sie erst, wenn szene bestanden ist`);
     const r = runScript(fetchDetailsArgs(slug, values.fetch), `${problem}\n${cacheHint}`);
-    return `${problem}, neu erzeugt: ${lines(r.stdout).at(-1)}`;
+    return `${problem}. Neu erzeugt: ${lines(r.stdout).at(-1)}`;
   });
 
   step("meer", () => {
