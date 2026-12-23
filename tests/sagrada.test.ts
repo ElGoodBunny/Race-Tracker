@@ -257,8 +257,8 @@ describe("Sagrada Família close up (package 082)", () => {
     const far = sagradaModel(ring);
     const cm = Int32Array.from(far.geometry.getAttribute("position").array as Float32Array, (v) => Math.round(v * 100));
     expect(cm.length / 9).toBe(6224);
-    expect(createHash("sha256").update(cm).digest("hex")).toBe("HASH_CM");
-    expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("HASH_RANGES");
+    expect(createHash("sha256").update(cm).digest("hex")).toBe("bd179f394dfd51c7ffb2be18467c02c7ffced1aaf884fd77814fe3107dd8a1f5");
+    expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("f98c8061308a5b1245ec7cf68f661abc412feeffbb7435c3f97d0b4d6be21778");
   });
 });
 
@@ -291,9 +291,10 @@ describe("Sagrada Família after photos (package 086)", () => {
   it("ends every bell tower the same way: pale cone, band, knob, filled disc on top, no cross and no green", () => {
     for (const tower of of("apostle")) {
       const at = place(tower);
-      const stack = ["cone", "band", "knob", "disc"].map((part) => {
-        const mine = of(part).filter((r) => Math.hypot(place(r).across - at.across, place(r).along - at.along) < 2);
-        expect(mine.length, part).toBeGreaterThan(0);
+      // The balls along the rim belong to the disc.
+      const stack = [["cone"], ["band"], ["knob"], ["disc", "rim"]].map((parts) => {
+        const mine = parts.flatMap(of).filter((r) => Math.hypot(place(r).across - at.across, place(r).along - at.along) < 2);
+        expect(mine.length, parts[0]).toBeGreaterThanOrEqual(parts.length);
         for (const r of mine) expect([r.key, r.mix?.[0]]).not.toContain("flag-4");
         return box(mine);
       });
