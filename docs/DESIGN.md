@@ -31,6 +31,7 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Datenzeilen (Statuskachel, Zwischenzeiten): Name links, Wert rechtsbündig, dazwischen feine Linien
 - Akzente: Ultramarin `--accent` für Aktionen, `--link` für Text und Links, `--route` für die Strecke. `--signal` (Rot) nur für den Läufer, Live und Puls, in der 2D-Karte und im Vorschaubild auch für den Startpunkt und den Ring um Spots. Nie für Buttons oder Text
 - Türkis `--sea` nur für die Säume neben dem Streckenband auf den Abschnitten am Meer, in 3D und in der 2D-Karte. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-02-meer-band.md`
+- Blau in fünf Helligkeiten (`--heat-1` bis `--heat-5`) nur für die eingefärbte Strecke im Ergebnis und ihre Legende. Nie als Fläche, nie für Text. Begründung: `docs/decisions/2026-12-18-ergebnisseite.md`
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
 - Icons: Phosphor als Inline-SVG

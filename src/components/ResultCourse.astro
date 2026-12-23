@@ -1,0 +1,207 @@
+---
+// Course coloured per km by pulse or pace, with legend, key message and table (docs/tasks/080-claude-ergebnis-ansicht.md).
+// Drawn at build time from the race's own recording, readable without JavaScript. The script only switches data-metric.
+// Renders nothing for a race without a result or without its own recording: the 3D view plays Hamburg on other courses,
+// here that would be a wrong result. The base map is drawn like in CourseMap.astro, without sea rails and water stations.
+import { existsSync, readFileSync } from "node:fs";
+import type { CollectionEntry } from "astro:content";
+import { latLngAt, makeProjection, type LatLng } from "../lib/course";
+import { fmtPace } from "../lib/format";
+import { routeBetween } from "../lib/live/map";
+import { replaySamples, resultLegend, resultSegments, resultSummary, stepBounds, stepOf, type Metric } from "../lib/result";
+
+interface Props {
+  race: CollectionEntry<"races">["data"];
+}
+const { race } = Astro.props;
+const file = `public/data/${race.slug}/replay.json`;
+const points = race.result && existsSync(file) ? replaySamples(JSON.parse(readFileSync(file, "utf8"))) : [];
+const segments = resultSegments(points, race.distanceKm);
+const has = (m: Metric) => segments.some((s) => s[m] != null);
+const metrics: Metric[] = has("hr") ? ["hr", "pace"] : ["pace"];
+
+const TEXT = {
+  hr: { button: "Puls", title: "Die Strecke nach Puls", unit: "Puls in bpm" },
+  pace: { button: "Pace", title: "Die Strecke nach Pace", unit: "Pace pro km" },
+};
+const views = metrics.map((metric) => {
+  const values = segments.map((s) => s[metric]);
+  return { metric, ...TEXT[metric], legend: resultLegend(values, metric), gaps: values.includes(null), summary: resultSummary(points, segments, metric) };
+});
+
+const c = race.course;
+const { vbw, vbh, project } = makeProjection(c.bounds);
+const path = (pts: LatLng[], close = false) =>
+  pts.map((p, i) => `${i ? "L" : "M"}${project(p).map((v) => v.toFixed(1)).join(",")}`).join("") + (close ? "Z" : "");
+const bounds = { hr: stepBounds(segments.map((s) => s.hr)), pace: stepBounds(segments.map((s) => s.pace)) };
+// Each segment runs on a little below the next one, else the background shines through the joint as a thin line.
+const LAP_KM = 0.02;
+const segs = segments.map((s, i) => ({
+  d: path(routeBetween(c as never, s.fromKm, s.toKm + LAP_KM)),
+  under: path(routeBetween(c as never, s.fromKm + LAP_KM, s.toKm)),
+  hr: stepOf(s.hr, bounds.hr, "hr") ?? "none",
+  pace: stepOf(s.pace, bounds.pace, "pace") ?? "none",
+  title: `km ${i + 1}: ${s.pace == null ? "keine Messung" : `${fmtPace(s.pace)} /km${s.hr == null ? "" : `, ${s.hr} bpm`}`}`,
+}));
+const kmMarks = Array.from({ length: Math.floor(race.distanceKm / 5) }, (_, i) => (i + 1) * 5).map((k) => ({ k, xy: project(latLngAt(c as never, k)) }));
+// The offsets in the race file fit the thin line of the live map. The line here is wider, so the labels move further out:
+// those beside the course by 4 px, those above or below by 10 px.
+const out = (offset: number, by: number) => offset + Math.sign(offset) * by;
+/** Width of the map (px) next to the heading on a wide screen. A label that would run over its edge there is left out. */
+const MAP_PX = 618;
+const labels = c.landmarks
+  .filter((l) => l.label)
+  .map((l) => {
+    // On the small map the start is only "Start", the street would run into the km marks.
+    const [, name, rest] = l.label!.match(/^(Start)( .+)$/) ?? [null, l.label!, ""];
+    const dy = l.dy ?? 0;
+    return { ...l, name, rest, dx: out(l.dx ?? 0, 4), dy: l.anchor === "middle" ? out(dy, 10) : dy, xy: project(c.route[l.idx] as LatLng) };
+  })
+  .filter((l) => {
+    const width = 7 * l.label!.length;
+    const left = (l.xy[0] / vbw) * MAP_PX + l.dx - (l.anchor === "end" ? width : l.anchor === "middle" ? width / 2 : 0);
+    return left >= 0 && left + width <= MAP_PX;
+  });
+const start = project(c.route[0] as LatLng);
+const finish = project(c.route[c.route.length - 1] as LatLng);
+/** Marks and labels keep their size on screen, --k comes from the script. below: room they need under the point, so they stay on the map. */
+const at = ([x, y]: [number, number], below = 0) =>
+  `transform:translate(${x.toFixed(1)}px,min(${y.toFixed(1)}px,${vbh}px - ${below}px*var(--k,1))) scale(var(--k,1))`;
+// Like the hero in src/pages/[race].astro.
+const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
+---
+
+{has("pace") && (
+  <div class="card result" data-result data-metric={metrics[0]}>
+    <div class="head">
+      {views.map((v) => <h3 class="title-1" data-for={v.metric}>{v.title}</h3>)}
+      {views.length > 1 && (
+        <div class="switch" role="group" aria-label="Einfärbung">
+          {views.map((v, i) => <button type="button" class="button-sm" data-set={v.metric} aria-pressed={i === 0 ? "true" : "false"}>{v.button}</button>)}
+        </div>
+      )}
+    </div>
+
+    <figure>
+      <svg class="course" viewBox={`0 0 ${vbw} ${vbh}`} role="img" aria-label={`Strecke ${race.title}, pro km eingefärbt nach ${views.map((v) => v.button).join(" oder ")}. Die Werte stehen in der Tabelle darunter.`}>
+        <rect width={vbw} height={vbh} fill="var(--land)" />
+        {c.features.parks.map((p) => <path d={path(p as LatLng[], true)} fill="var(--park)" />)}
+        {c.features.water.map((p) => <path d={path(p as LatLng[], true)} fill="var(--water)" stroke="var(--water-line)" stroke-width="1" />)}
+        {c.features.canals.map((p) => <path d={path(p as LatLng[])} fill="none" stroke="var(--water)" stroke-width="6" stroke-linecap="round" />)}
+        <path class="under" d={path(c.route as LatLng[])} />
+        {/* Once more below each segment: where the course passes itself, it parts the two lines. */}
+        {segs.map((s) => (
+          <>
+            <path class="under" d={s.under} />
+            <path class="seg" d={s.d} data-hr={s.hr} data-pace={s.pace}><title>{s.title}</title></path>
+          </>
+        ))}
+        {kmMarks.map(({ k, xy }) => (
+          <g class="km-mark" style={at(xy)}>
+            <circle r="11" fill="var(--surface)" stroke="var(--line)" />
+            <text class="mono" text-anchor="middle" dy="4">{k}</text>
+          </g>
+        ))}
+        <circle style={at(start)} r="7" fill="var(--signal)" />
+        <circle style={at(finish)} r="7" fill="var(--ink)" />
+        {labels.map((l) => (
+          <text class:list={["name", { "wide-only": !l.mobile }]} style={at(l.xy, l.dy + 5)} x={l.dx} y={l.dy} text-anchor={l.anchor ?? "start"}>{l.name}{l.rest && <tspan class="wide-only">{l.rest}</tspan>}</text>
+        ))}
+      </svg>
+    </figure>
+
+    {views.map((v) => (
+      <div class="legend" data-legend data-for={v.metric}>
+        <p class="caption-4 muted">{v.unit}</p>
+        <ul class="body-6">
+          {v.legend.map((e) => <li><span class="sw" data-step={e.step}></span><span class="mono">{e.label}</span></li>)}
+          {v.gaps && <li><svg class="sw" data-step="none" viewBox="0 0 24 8" aria-hidden="true"><path d="M0,4H24" stroke="var(--route-todo)" stroke-width="8" stroke-dasharray="6 3" /></svg>keine Messung</li>}
+        </ul>
+      </div>
+    ))}
+    {views.map((v) => v.summary && <p class="body-3" data-summary data-for={v.metric}>{v.summary}</p>)}
+    <p class="caption-4 muted">Gemessen mit {owner} Uhr, ein Wert pro km.</p>
+
+    <details>
+      <summary class="body-5">Alle km als Tabelle</summary>
+      <table class="body-6">
+        <thead><tr><th class="caption-4" scope="col">km</th><th class="caption-4" scope="col">Pace pro km</th><th class="caption-4" scope="col">Puls in bpm</th></tr></thead>
+        <tbody>
+          {segments.map((s, i) => <tr><th class="mono" scope="row">{i + 1}</th><td class="mono">{s.pace == null ? "k. A." : fmtPace(s.pace)}</td><td class="mono">{s.hr ?? "k. A."}</td></tr>)}
+        </tbody>
+      </table>
+    </details>
+  </div>
+)}
+
+<script>
+  const card = document.querySelector<HTMLElement>("[data-result]");
+  if (card) {
+    const buttons = card.querySelectorAll<HTMLButtonElement>("[data-set]");
+    for (const b of buttons) {
+      b.addEventListener("click", () => {
+        card.dataset.metric = b.dataset.set;
+        for (const x of buttons) x.setAttribute("aria-pressed", String(x === b));
+      });
+    }
+    // Map units per screen pixel, at least 1, like scale() in course-map.ts.
+    const svg = card.querySelector<SVGSVGElement>("svg.course")!;
+    const width = svg.viewBox.baseVal.width;
+    new ResizeObserver(() => svg.style.setProperty("--k", Math.max(1, (width / (svg.clientWidth || width)) * 0.95).toFixed(3))).observe(svg);
+  }
+</script>
+
+<style>
+  .result { display: flex; flex-direction: column; gap: var(--s300); margin-top: var(--s300); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s200); }
+  /* The parts of both metrics are in the markup, only the chosen one shows. */
+  [data-metric="hr"] [data-for="pace"], [data-metric="pace"] [data-for="hr"] { display: none; }
+  /* Like the button groups below the 3D view (LiveStage.astro). */
+  .switch { display: inline-flex; padding: var(--s25); border-radius: 9999px; background: var(--surface-2); }
+  .switch button { height: 44px; padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
+  .switch button[aria-pressed="true"] { background: var(--thumb); color: var(--ink); }
+
+  figure { margin: 0; container-type: inline-size; }
+  .course { width: 100%; height: auto; display: block; border-radius: 12px; background: var(--land); }
+  .under, .seg { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  /* Keeps the scale at 3:1 where the course runs over water and park. */
+  .under { stroke: var(--land); stroke-width: 10px; }
+  .seg { stroke: var(--step); stroke-width: 6px; }
+  .km-mark text { font-size: 12px; font-weight: 600; fill: var(--ink); }
+  .name { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: var(--land); stroke-width: 4px; }
+
+  .legend { display: flex; flex-direction: column; gap: var(--s75); }
+  .legend ul { display: flex; flex-wrap: wrap; gap: var(--s75) var(--s200); margin: 0; padding: 0; list-style: none; }
+  .legend li { display: inline-flex; align-items: center; gap: var(--s75); }
+  .sw { width: var(--s300); height: var(--s75); background: var(--step); }
+
+  [data-metric="hr"] .seg[data-hr="0"], [data-metric="pace"] .seg[data-pace="0"], .sw[data-step="0"] { --step: var(--heat-1); }
+  [data-metric="hr"] .seg[data-hr="1"], [data-metric="pace"] .seg[data-pace="1"], .sw[data-step="1"] { --step: var(--heat-2); }
+  [data-metric="hr"] .seg[data-hr="2"], [data-metric="pace"] .seg[data-pace="2"], .sw[data-step="2"] { --step: var(--heat-3); }
+  [data-metric="hr"] .seg[data-hr="3"], [data-metric="pace"] .seg[data-pace="3"], .sw[data-step="3"] { --step: var(--heat-4); }
+  [data-metric="hr"] .seg[data-hr="4"], [data-metric="pace"] .seg[data-pace="4"], .sw[data-step="4"] { --step: var(--heat-5); }
+  /* Not measured: dashed as well, not only another colour. */
+  [data-metric="hr"] .seg[data-hr="none"], [data-metric="pace"] .seg[data-pace="none"] { --step: var(--route-todo); stroke-dasharray: 6 6; }
+  .sw[data-step="none"] { background: none; }
+
+  summary { cursor: pointer; padding-block: var(--s100); }
+  table { width: 100%; border-collapse: collapse; }
+  table th, table td { padding: var(--s75) 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
+  table thead th { border-top: 0; }
+  table th:first-child { text-align: left; }
+  thead th { color: var(--muted); font-weight: 500; }
+
+  /* Next to the heading the section is a grid (.aside in global.css), the card goes below the table. */
+  @media (min-width: 1001px) {
+    .result { grid-column: 2; }
+  }
+  /* On a small map only the landmarks marked for the phone, like CourseMap.astro. By the width of the map, not of the
+     window: next to the heading it is small on a narrow desktop too. */
+  @container (max-width: 600px) {
+    .wide-only { display: none; }
+  }
+  /* Windows contrast themes drop the background of the chosen button, like .seg in global.css. */
+  @media (forced-colors: active) {
+    .switch button[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  }
+</style>

@@ -1,6 +1,6 @@
 # 079 Ergebnisseite: Abschnitte und Stufen
 Besitzer: claude
-Status: offen
+Status: review
 Branch: claude/079-ergebnis-logik (von `phase-2`)
 Roadmap: VISION 5, Ergebnisseite. Klasse Logik, Risiko normal
 
@@ -177,6 +177,27 @@ Keine bestehende Datei in src/lib wird geändert, es wird nur aus ihnen importie
 ## Rückfragen
 
 ## Ergebnis
+Stand 23.12.2026, gebaut auf `nacht/ergebnis` zusammen mit Paket 080, eigene Commits.
+
+Erledigt: `src/lib/result.ts` mit den sieben Funktionen aus dem Auftrag, `tests/result.test.ts` mit 22 Tests. Keine bestehende Datei in `src/lib/` geändert.
+
+Geprüft
+- Prüfpunkt 4 vor dem Bau gelaufen, alle fünf Zeilen wie erwartet
+- Rot zuerst: `npx vitest run tests/result.test.ts` ohne Modul: `Cannot find module '../src/lib/result'`. Danach `Tests 22 passed (22)`
+- `tests/stats.test.ts`, `tests/replay.test.ts`, `tests/mixed-source.test.ts` unverändert und grün (mit den neuen Tests zusammen 56)
+- `npm run check`: 0 errors, 0 warnings, 1 hint. `npm test`: 59 Dateien, 784 Tests grün
+- `grep -rn "lib/result" src/pages src/components` war nach diesem Paket leer. `e2e/bundle.e2e.ts` grün: Hamburg `Laden 28.2 kB gzip`, `nach 3D ohne Supabase 200.5 kB gzip`. `e2e/follow-budget.e2e.ts` lief am Ende von Paket 080, Ergebnis dort. Den ganzen `npm run e2e` habe ich nicht laufen lassen, laut Auftrag nur die betroffenen Dateien
+
+Gegenproben, je einmal, danach zurückgenommen
+- `stepOf` gibt für Pace `c` zurück: `counts a faster pace as the higher step` rot, `expected [ 2, 2, 2, +0, 1, +0, 1, 3, 3, …(12) ] to deeply equal [ 2, 2, 2, 4, 3, 4, 3, 1, 1, 2, …(11) ]`
+- Rest immer als eigener Abschnitt: 7 Tests rot, darunter `has 21 segments, the last one from 20 km to the finish`, `expected [ Array(22) ] to have a length of 21 but got 22`
+- Untere Grenze ausgeschlossen: 3 Tests rot, darunter `counts the point at the boundary to the segment that starts there`, `expected 150 to be 152`
+
+Auslegungen
+- "Letzter Messpunkt" in Regel 2 ist der letzte Punkt, der nicht zurückspringt. Das passt zur Regel in `timeAtKm`
+- Ein Rennen, das kürzer ist als ein halber Abschnitt, bekommt einen Abschnitt statt keinen. Der Fall steht nicht im Paket
+
+Abweichung: Das Paket nennt den Branch `claude/079-ergebnis-logik` von `phase-2`. Beide Pakete liegen nach Auftrag des Leads auf `nacht/ergebnis`.
 
 ## Tore
 

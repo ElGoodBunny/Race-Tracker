@@ -17,6 +17,8 @@
   --glass-muted:#515154; --glass:rgba(255,255,255,.72); --glass-clear:rgba(255,255,255,.40); --glass-edge:rgba(210,210,215,.5);
   --water:#C6DCE8; --water-line:#9FBFD1; --park:#D3E5D4; --land:#FAFAF9;
   --route:#1238E8; --route-ink:#FFFFFF; --route-todo:#BCC7F5;
+  /* coloured course of the result (Paket 080): the route blue in five steps, 3 is --route. Lines only, never surfaces or text */
+  --heat-1:#5B8AFE; --heat-2:#2E62FF; --heat-3:#1238E8; --heat-4:#0924AF; --heat-5:#051971;
   /* the runner, live and pulse. Never for buttons or text */
   --signal:#E8174B;
   /* stretches at the sea: rails beside the route band, 3D and 2D (Paket 053) */
@@ -43,6 +45,7 @@
   --link:#7391FF;
   --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1D1D1F;
   --route:#5B82FF; --route-ink:#000000; --route-todo:#26335F; --signal:#FF375F;
+  --heat-1:#5268A5; --heat-2:#5575D4; --heat-3:#5B82FF; --heat-4:#7A9DFF; --heat-5:#99B6FF;
   --sea:#2A8FA6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
@@ -58,6 +61,7 @@
   --link:#7391FF;
   --water:#11303F; --water-line:#1E4A5F; --park:#14301E; --land:#1D1D1F;
   --route:#5B82FF; --route-ink:#000000; --route-todo:#26335F; --signal:#FF375F;
+  --heat-1:#5268A5; --heat-2:#5575D4; --heat-3:#5B82FF; --heat-4:#7A9DFF; --heat-5:#99B6FF;
   --sea:#2A8FA6;
   --good:#3DBB84; --warn:#E3A84C; --bad:#FF6B6B;
   --flag-1:#FF6A33; --flag-2:#F2C53D; --flag-3:#4DA3EE; --flag-4:#3DBB84; --flag-5:#B57BE0; --flag-6:#F06292;
