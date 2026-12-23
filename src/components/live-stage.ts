@@ -537,7 +537,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     });
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.addEventListener("click", () => view.setMode(b.dataset.mode as Mode));
-  el("center").addEventListener("click", () => view.setMode(view.mode));
+  // Always to the runner, also from the overview: there it used to stay in the overview and nothing seemed to happen.
+  el("center").addEventListener("click", () => view.setMode("follow"));
   el("zoom-in").addEventListener("click", () => view.zoom(1 / 1.6));
   el("zoom-out").addEventListener("click", () => view.zoom(1.6));
   el("flat").addEventListener("click", () => {

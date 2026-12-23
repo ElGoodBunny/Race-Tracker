@@ -42,6 +42,12 @@ Dima (22.12.) wollte vor dem Übernehmen alles noch einmal geprüft haben. Vier 
 - Zweite Runde (Fable als Berater, Opus 5.6 auf die Änderungen): Das Mausrad blieb in der 3D-Ansicht hängen und zoomte, seit die Ansicht randlos ist, kam man kaum daran vorbei. Auf der Rennseite scrollt es jetzt die Seite, Zoom geht über die Knöpfe, zwei Finger und Strg oder Cmd mit dem Rad (`e2e/race-page.e2e.ts`). Im Querformat war der Läufer verdeckt
 - Skip-Link, Fokus hinter dem offenen Menü, weiches Scrollen trotz reduzierter Bewegung, Kontrastmodus von Windows
 
+## Nachtrag: Zentrieren sitzt auf der Karte
+Dima (22.12.): Zentrieren funktioniert am iPhone nicht. Drei Ursachen, nachgestellt in Chrome mit Handygröße und Touch, nicht auf einem echten iPhone:
+- Aus der Übersicht führte der Knopf nur zurück in die Übersicht. Jetzt führt er immer zum Läufer, die Übersicht hat ihren eigenen Knopf
+- Er stand unter der Karte. Die ist am Handy höher als der Bildschirm, und ein Finger auf der Karte verschiebt sie, statt die Seite zu scrollen. Jetzt sitzt er als Icon (Phosphor `gps`) in der Kameraleiste, wie im 3D-Konzept vorgesehen (`2026-11-13-3d-konzept.md`, "Bedienung"). `e2e/center.e2e.ts` hält alles fest
+- War die Seite gescrollt, sprang die Karte beim Ziehen um den Scrollweg weiter (gemessen 119 m bei einem kurzen Wisch). Wer nach dem Zentrieren die Karte berührte, verlor den Läufer sofort wieder. Der nachgereichte `pointerdown` in `view.ts` kennt jetzt das Fenster und damit den Scrollweg
+
 ## Was gleich bleibt
 - Der Tracker folgt weiter dem Hell- oder Dunkelmodus des Geräts
 - Reihenfolge der Abschnitte, Schätzung und Live-Daten. In `src/lib/` hat sich nichts geändert
