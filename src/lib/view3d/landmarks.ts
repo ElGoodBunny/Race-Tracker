@@ -1,24 +1,23 @@
 // Landmarks with a model of their own (docs/tasks/042-claude-sagrada.md, step 14). Their OSM block is left out of the
 // buildings when the scene is built (LANDMARK_OSM in osm.ts), the OSM outline comes along as footprint.
-// One mesh per landmark with a colour per vertex, painted from the tokens (package 043): stone in --landmark, the
-// mosaic tips of the apostle towers in --flag-1 to --flag-4, cross and star in --building. The Sagrada Família has a
-// second mesh for close up (package 082), only one of the two is drawn.
+// One mesh per landmark with a colour per vertex, painted from the tokens (package 043), some pieces from a mix of two
+// (package 086). The Sagrada Família has a second mesh for close up (package 082), only one of the two is drawn.
 //
 // Sagrada Família. From the English Wikipedia article "Sagrada Família" (wikitext read 02.12.2026): Jesus tower
 // 172.5 m, finished 2026; central nave vault 45 m, side naves 30 m, central vault 60 m, apse vault 75 m; length 90 m,
 // width 60 m; fourteen spires stand (8 apostles, 4 Evangelists, Mary, Jesus), the Glory facade is unfinished.
 // The article gives no heights for the other towers, only their order (apostles, Evangelists, Mary, Jesus), and gives
-// the star on the Mary tower as twelve pointed and 7 m across. Those heights, the shape of the towers, the cross, the
-// roofs and the gables, and where exactly everything stands, are an approximation on the axes of the OSM outline.
+// the star on the Mary tower as twelve pointed and 7 m across. The bell towers stand and end as on photos, see below. The
+// shape of the middle towers, the cross, the roofs and the gables are an approximation on the axes of the OSM outline.
 //
 // Sagrada Família close up (package 082), a second model with what stands at the end of 2026. Read on 23.12.2026, "B" are
 // the booklets on sagradafamilia.org (B10 of 27.02.2026), "WP" is the article above:
 //   State: Jesus tower complete since 20.02.2026 (WP), of the Glory facade only the base pillars (domusweb.it 15.07.2026),
 //     north sacristy, lanterns on the roofs and the four Glory towers still to come (ara.cat 06/2026), chapel of the
 //     Assumption under construction until 2027 (ara.cat). None of these is drawn, except the pillars
-//   Towers: apostles 98.5 to 120 m, Evangelists 135 m, Mary 138 m, Jesus 172.5 m, Mary and Jesus about 18 m across,
-//     bridges at 85 m, 12 ribs on the Nativity and 14 on the Passion bell towers, square foot, tips with mitre, crosier
-//     and ring in coloured mosaic, 12, 14 and 8 paraboloids for Jesus, Mary and the Evangelists (B10)
+//   Towers: Evangelists 135 m, Mary 138 m, Jesus 172.5 m, Mary and Jesus about 18 m across, bridges at 85 m, 12 ribs on
+//     the Nativity and 14 on the Passion bell towers, square foot, 12, 14 and 8 paraboloids for Jesus, Mary and the
+//     Evangelists (B10)
 //   Cross: 17 m high, 13.5 m wide, lower arm 7.25 m, core 4.7 m, arms 4.4 × 4.5 m, eight corners inside and four outside,
 //     white glazed ceramic and glass (sagradafamilia.org, blog.sagradafamilia.org)
 //   Mary: stone crown 6 m with twelve iron stars, shaft 18 m in white and blue mosaic, star 7.5 m (sagradafamilia.org)
@@ -30,9 +29,20 @@
 //     them, cross 7.5 × 4.25 m (B7), bridge with the bronze Ascension (WP)
 //   Apse: seven chapels with three windows each, six buttresses, pinnacles almost 50 m high, built 1890 to 1893 (B5).
 //     West sacristy: 43 m, 18.55 m square, twelve paraboloids, red ridges, bronze crown of 2 m (B10)
-// Where nave, apse, sacristy and cloister stand comes from the OSM outline (© OpenStreetMap contributors, ODbL). The
-// sources do not give: height of each single bell tower, which Evangelist stands where, height of portals, cypress,
-// galleries, pediments, cloister and pillars, number of windows, the exact curves and colours. Those are approximations.
+// Measured on photos (package 086): Google Landmarks Dataset v2, pictures from Wikimedia Commons taken before 2019, read
+// on 23.12.2026. Four of the Nativity facade and one of the Passion facade, their cameras fitted to each other, scale from
+// the inner Nativity tower of 107 m and the bay of 7.5 m. Good to about half a metre, on the Passion side to one or two:
+//   Bell towers: 7.5 and 15 m to each side of the middle of the facade, tops 107 and 98.5 m, Passion 112 and 103 m. Louvres
+//     over the upper 27 and 23 m of the shaft, a closed band, slots of 8 m, below that nearly closed. Tip of 23.3 m: grey
+//     cone, red and white band, knob with a hole, neck, filled disc of 4 m with pale balls along the rim
+//   Nave: rose of 5.2 m around 16.5 m, narrow windows from 21 to 24.4 m, aisle gables from 26.3 to 39.5 m, above them the
+//     white gables up to 59.6 m, open under the tip, with an oval window around 41.3 m
+//   Nativity facade: middle gable 39 m, opening 30 m, side gables 22 to 24 m, pinnacles 37 m, cypress from 48.8 to 61 m
+//   Passion facade: roof over the columns up to about 33 m. Apse: stone spires up to 49.5 m
+//   Colours: brightness of cones, louvres, facade, nave and gables, each against the closed band of the bell towers
+// Where nave, apse, sacristy and cloister stand comes from the OSM outline (© OpenStreetMap contributors, ODbL). Neither
+// text nor photo gives: which Evangelist stands where, height of the Passion gallery and the cloister, the lower half of
+// the apse, number of windows, the exact curves, the colours of the middle towers. Those are approximations.
 //
 // Elbphilharmonie (package 067). Form from the legacy artifact (legacy/hamburg-2026.html, buildLandmarks): the brick
 // Kaispeicher A 37 m high, on it the glass top with a wavy roof between 84 and 108 m. The legacy drew a 120 × 40 m box
@@ -59,7 +69,6 @@ import {
   Shape,
   ShapeGeometry,
   ShapeUtils,
-  TorusGeometry,
   Vector2,
   Vector3,
 } from "three";
@@ -83,6 +92,26 @@ export interface Part {
 
 /** Side naves, the height the outline is raised to. */
 const BODY_M = 30;
+/** Where the middle of nave and apse lies in the OSM outline, this far to the north east of the middle of the outline. */
+const NAVE_OFF_M = 2.4;
+
+/**
+ * Bell towers of the apostles, from the crossing: x towards the Nativity facade, z towards the Glory facade. Two pairs on
+ * each facade with a wide gap between them, the inner towers higher. Louvres from `slats` on, the last 23.3 m are the tip.
+ */
+const BELLS = [-1, 1].flatMap((side) => [-15.3, -7.5, 7.5, 15.3].map((z) => {
+  const inner = Math.abs(z) < 10;
+  const top = side < 0 ? (inner ? 112 : 103) : inner ? 107 : 98.5;
+  return { x: side < 0 ? -36.6 : 31.2, z, top, slats: top - (inner ? 50 : 46) };
+}));
+const BELL_R = 3.9;
+const BELL_TIP_M = 23.3;
+/** Outline of a bell tower up to its tip: height and radius. */
+const bell = ({ top, slats }: { top: number; slats: number }): [number, number][] => {
+  const tip = top - BELL_TIP_M;
+  const at = (k: number) => slats + k * (tip - 2.8 - slats);
+  return [[0, BELL_R], [slats - 11.7, BELL_R], [slats - 3.7, 3.8], [slats, 3.5], [at(0.4), 3.2], [at(0.75), 2.8], [at(1), 2.5], [tip, 2.35]];
+};
 
 /** Unit vectors of the church in scene metres: t across towards the Nativity facade (NE), n along the nave towards the apse (NW). */
 function axes(ring: number[]): { t: [number, number]; n: [number, number] } {
@@ -114,7 +143,7 @@ export function sagradaParts(ring: number[]): Part[] {
     ns.push((ring[i] - cx) * n[0] + (ring[i + 1] - cy) * n[1]);
   }
   const [tMin, tMax, nMin, nMax] = [Math.min(...ts), Math.max(...ts), Math.min(...ns), Math.max(...ns)];
-  const t0 = (tMin + tMax) / 2;
+  const t0 = (tMin + tMax) / 2 + NAVE_OFF_M;
   // The crossing lies 54 m before the end of the apse, on the line of the six pillars of the Passion facade in OSM
   // (rings of relation 9194723). The Glory facade at the other end keeps 15 m for its steps.
   const nC = nMax - 54;
@@ -133,16 +162,15 @@ export function sagradaParts(ring: number[]): Part[] {
     tower("jesus", t0, nC, 60, 172.5, 9),
     ...[-1, 1].flatMap((a) => [-1, 1].map((b) => tower("evangelist", t0 + 13 * a, nC + 13 * b, 45, 135, 5.5))),
     tower("mary", t0, nC + 30, 75, 138, 6.5),
-    // Four apostles at each end of the transept: Passion to the south west, Nativity to the north east. The two in the
-    // middle of each group stand higher than the two outside, as on both facades.
-    ...[-12, -4, 4, 12].map((v) => tower("apostle", tMin + 6, nC + v, 0, Math.abs(v) < 8 ? 110 : 102, 4)),
-    ...[-12, -4, 4, 12].map((v) => tower("apostle", tMax - 6, nC + v, 0, Math.abs(v) < 8 ? 100 : 92, 4)),
+    ...BELLS.map(({ x, z, top }) => tower("apostle", t0 + x, nC - z, 0, top, BELL_R)),
   ];
 }
 
 /** Which token paints a run of vertices, and which part of the model it is. */
 export interface ColorRange {
   key: string;
+  /** A second token mixed in, and its share. */
+  mix?: [string, number];
   part: string;
   start: number;
   count: number;
@@ -161,9 +189,6 @@ const SIDES = 16;
 /** Tower outline from the foot (0) to where the tip starts (1), as part of the height and of the radius: almost
  * straight below, a long pointed curve above. */
 const BODY: [number, number][] = [[0, 1], [0.4, 0.94], [0.6, 0.84], [0.72, 0.7], [0.82, 0.53], [0.9, 0.36], [0.96, 0.2], [1, 0.08]];
-/** Mosaic tip of an apostle tower, a bulb on the point. Height as part of the tower height. */
-const TIP_H = 0.14;
-const TIP: [number, number][] = [[0, 0.08], [0.2, 0.42], [0.42, 0.52], [0.64, 0.4], [0.84, 0.16], [1, 0]];
 /** Point of the Evangelist, Mary and Jesus towers above the outline. */
 const POINT: [number, number][] = [[0, 0.08], [1, 0]];
 /** Cross on the Jesus tower, its top is the 172.5 m of the tower. Arms to four sides. */
@@ -195,6 +220,13 @@ export function flat(g: BufferGeometry): BufferGeometry {
   return f;
 }
 
+/** The triangles of a flat() geometry that pass, asked by their first corner. */
+function pick(g: BufferGeometry, wanted: (i: number) => boolean): BufferGeometry {
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, new BufferAttribute((a.array as Float32Array).filter((_, n) => wanted(3 * Math.floor(n / 9))), 3));
+  return out;
+}
+
 /** Twelve points on the directions of the corners of an icosahedron, around a small core. Centred on 0. */
 function star(): BufferGeometry {
   const ico = new IcosahedronGeometry(1, 0);
@@ -216,13 +248,24 @@ function star(): BufferGeometry {
   return g;
 }
 
+/** A token, or two and the share of the second. */
+type Paint = string | readonly [string, string, number];
+interface Piece {
+  g: BufferGeometry;
+  key: string;
+  part: string;
+  mix?: [string, number];
+}
+const piece = (g: BufferGeometry, paint: Paint, part: string): Piece =>
+  typeof paint === "string" ? { g, key: paint, part } : { g, key: paint[0], part, mix: [paint[1], paint[2]] };
+
 /** Joins flat() pieces to one model and frees them. */
-export function toModel(pieces: readonly { g: BufferGeometry; key: string; part: string }[]): Model {
+export function toModel(pieces: readonly Piece[]): Model {
   const ranges: ColorRange[] = [];
   let at = 0;
-  for (const { g, key, part } of pieces) {
+  for (const { g, ...rest } of pieces) {
     const count = g.getAttribute("position").count;
-    ranges.push({ key, part, start: at, count });
+    ranges.push({ ...rest, start: at, count });
     at += count;
   }
   const geometry = mergeGeometries(pieces.map((p) => p.g))!;
@@ -231,55 +274,87 @@ export function toModel(pieces: readonly { g: BufferGeometry; key: string; part:
   return { geometry, ranges };
 }
 
+/* Stone and colours of the Sagrada Família, both models. */
+const STONE = "landmark";
+const OLD = "landmark-old";
+const NEW = "landmark-new";
+const GLAZE = "landmark-glaze";
+const RED = "landmark-red";
+const NAVE: Paint = [STONE, NEW, 0.5];
+/** Tips of the bell towers, Nativity and Passion: cone, red and white band, filled disc. */
+const tipPaint = (passion: boolean): Record<"cone" | "band" | "disc", Paint> => ({
+  cone: passion ? [STONE, GLAZE, 0.2] : [GLAZE, OLD, 0.6],
+  band: [RED, GLAZE, 0.5],
+  disc: [RED, NEW, 0.55],
+});
+
 /** The Sagrada Família with a colour per vertex (package 043). */
 export function sagradaModel(ring: number[]): Model {
   const { t } = axes(ring);
   const angle = Math.atan2(t[1], t[0]);
-  const pieces: { g: BufferGeometry; key: string; part: string }[] = [];
+  const parts = sagradaParts(ring);
+  const pieces: Piece[] = [];
   // Built around the origin on the axes of the church (local x along t, local z against n), then turned and moved.
-  const put = (g: BufferGeometry, p: { x: number; y: number }, y: number, key: string, part: string) =>
-    pieces.push({ g: flat(g.rotateY(angle).translate(p.x, y, -p.y)), key, part });
+  const put = (g: BufferGeometry, p: { x: number; y: number }, y: number, paint: Paint, part: string) =>
+    pieces.push(piece(flat(g.rotateY(angle).translate(p.x, y, -p.y)), paint, part));
 
   const shape = new Shape();
   for (let i = 0; i < ring.length - 2; i += 2) (i ? shape.lineTo : shape.moveTo).call(shape, ring[i], ring[i + 1]);
-  pieces.push({ g: flat(new ExtrudeGeometry(shape, { depth: BODY_M, bevelEnabled: false }).rotateX(-Math.PI / 2)), key: "landmark", part: "body" });
+  const body = flat(new ExtrudeGeometry(shape, { depth: BODY_M, bevelEnabled: false }).rotateX(-Math.PI / 2));
+  // Its walls at the Nativity facade and around the apse are of the old stone, as close up.
+  const [at, normal, jesus] = [body.getAttribute("position"), body.getAttribute("normal"), parts.find((p) => p.name === "jesus")!];
+  const old = (i: number) => {
+    const middle = (of: (k: number) => number) => (Math.min(of(i), of(i + 1), of(i + 2)) + Math.max(of(i), of(i + 1), of(i + 2))) / 2;
+    const [dx, dz] = [middle((k) => at.getX(k)) - jesus.x, middle((k) => at.getZ(k)) + jesus.y];
+    const [x, z] = [dx * t[0] - dz * t[1], dx * t[1] + dz * t[0]];
+    return Math.abs(normal.getY(i)) < 0.5 && (x > 28 ? z < 19 : x > -22 && z < -17);
+  };
+  for (const [paint, wanted] of [[NAVE, false], [OLD, true]] as const) pieces.push(piece(pick(body, (i) => old(i) === wanted), paint, "body"));
+  body.dispose();
 
-  let flag = 0;
-  for (const p of sagradaParts(ring)) {
+  let bells = 0;
+  let gables = 0;
+  for (const p of parts) {
     const h = p.top - p.base;
     if (p.kind === "block") {
       if (p.name === "crossing" || p.name === "apse") {
-        put(new CylinderGeometry(p.w! / 2, p.w! / 2, h, SIDES, 1).translate(0, h / 2, 0), p, p.base, "landmark", p.name);
+        put(new CylinderGeometry(p.w! / 2, p.w! / 2, h, SIDES, 1).translate(0, h / 2, 0), p, p.base, STONE, p.name);
       } else if (p.name === "gable") {
-        put(prism(p.d!, h, p.w!).rotateY(Math.PI / 2), p, p.base, "landmark", p.name);
+        // First the Passion facade, then the Nativity facade in its darker stone.
+        put(prism(p.d!, h, p.w!).rotateY(Math.PI / 2), p, p.base, gables++ ? OLD : STONE, p.name);
       } else {
-        put(new BoxGeometry(p.w!, h, p.d!).translate(0, h / 2, 0), p, p.base, "landmark", p.name);
+        put(new BoxGeometry(p.w!, h, p.d!).translate(0, h / 2, 0), p, p.base, NAVE, p.name);
         // Nave: ridge along the nave (local z). Transept: ridge across (local x).
         const roof = p.name === "nave" ? prism(p.w!, ROOF_M, p.d!) : prism(p.d!, ROOF_M, p.w!).rotateY(Math.PI / 2);
-        put(roof, p, p.top, "landmark", "roof");
+        put(roof, p, p.top, NAVE, "roof");
       }
       continue;
     }
     const r = p.r!;
     if (p.name === "apostle") {
-      const tip = h * TIP_H;
-      put(lathe(BODY, r, h - tip), p, p.base, "landmark", p.name);
-      put(lathe(TIP, r, tip), p, p.top - tip, `flag-${(flag++ % 4) + 1}`, "tip");
+      const b = BELLS[bells++];
+      const paint = tipPaint(b.x < 0);
+      const turned = (profile: [number, number][]) => new LatheGeometry(profile.map(([y, k]) => new Vector2(k, y)), SIDES);
+      put(turned(bell(b)), p, 0, b.x < 0 ? STONE : OLD, p.name);
+      const tip = p.top - BELL_TIP_M;
+      put(turned([[0, 2.5], [9.7, 1.15]]), p, tip, paint.cone, "cone");
+      put(turned([[9.7, 1.1], [14.5, 1.3], [19.5, 0.6]]), p, tip, paint.band, "band");
+      put(turned([[19.5, 0.3], [21.4, 1.9], [BELL_TIP_M, 0.2]]).scale(0.4, 1, 1), p, tip, paint.disc, "disc");
     } else if (p.name === "jesus") {
       const body = h - CROSS_H;
-      put(lathe(BODY, r, body * 0.9), p, p.base, "landmark", p.name);
-      put(lathe(POINT, r, body * 0.1 + 1), p, p.base + body * 0.9, "landmark", p.name);
+      put(lathe(BODY, r, body * 0.9), p, p.base, NEW, p.name);
+      put(lathe(POINT, r, body * 0.1 + 1), p, p.base + body * 0.9, NEW, p.name);
       const arms = [new BoxGeometry(1.6, CROSS_H, 1.6).translate(0, CROSS_H / 2, 0), new BoxGeometry(9, 1.6, 1.6).translate(0, CROSS_H * 0.68, 0), new BoxGeometry(1.6, 1.6, 9).translate(0, CROSS_H * 0.68, 0)].map(flat);
       put(mergeGeometries(arms)!, p, p.top - CROSS_H, "building", "cross");
       for (const a of arms) a.dispose();
     } else if (p.name === "mary") {
       const body = h - 2 * STAR_R;
-      put(lathe(BODY, r, body * 0.9), p, p.base, "landmark", p.name);
-      put(lathe(POINT, r, body * 0.1 + 1), p, p.base + body * 0.9, "landmark", p.name);
+      put(lathe(BODY, r, body * 0.9), p, p.base, NEW, p.name);
+      put(lathe(POINT, r, body * 0.1 + 1), p, p.base + body * 0.9, NEW, p.name);
       put(star(), p, p.top - STAR_R, "building", "star");
     } else {
-      put(lathe(BODY, r, h * 0.9), p, p.base, "landmark", p.name);
-      put(lathe(POINT, r, h * 0.1), p, p.base + h * 0.9, "landmark", p.name);
+      put(lathe(BODY, r, h * 0.9), p, p.base, NEW, p.name);
+      put(lathe(POINT, r, h * 0.1), p, p.base + h * 0.9, NEW, p.name);
     }
   }
 
@@ -293,27 +368,27 @@ export function sagradaGeometry(ring: number[]): BufferGeometry {
 
 /* ---------- Sagrada Família close up (package 082) ---------- */
 
-/** Where the middle of nave and apse lies in the OSM outline, this far to the north east of the middle of the outline. */
-const NAVE_OFF_M = 2.4;
 /** The base module of the church: one bay. */
 const BAY_M = 7.5;
-const STONE = "landmark";
-const OLD = "landmark-old";
-const NEW = "landmark-new";
-const GLAZE = "landmark-glaze";
 
-/** Openings drawn by the shader (drawCarve): slabs between ribs, rhombs, round windows, two lancets under a rose. SHADE: dark by the first number. */
-const SLABS = 1;
+/**
+ * What the shader draws on a wall (drawCarve): louvres between ribs, rhombs, round windows, two lancets under a rose,
+ * tall slots, a rose window with twelve panes. SHADE: dark by the first number, uneven by the second.
+ */
+const SLATS = 1;
 const RHOMB = 2;
 const ROUND = 3;
 const TRACERY = 4;
 const SHADE = 5;
+const SLOT = 6;
+const ROSE = 7;
 
 /**
- * Skin over rings of equally many points, bottom to top, with flat faces. at(ring, point) is the place in the pattern of
- * openings (column, row), kind(ring) which one from this ring to the next. `open`: the last point does not join the first.
+ * Skin over rings of equally many points, bottom to top, with flat faces. at(ring, point, from) is the place in the pattern
+ * of openings (column, row) on the strip that starts at ring `from`, kind(from) which one. `open`: the last point does not
+ * join the first.
  */
-function loft(rings: P3[][], at?: (i: number, j: number) => P2, kind: (i: number) => number = () => 0, open = false): BufferGeometry {
+function loft(rings: P3[][], at?: (i: number, j: number, from: number) => P2, kind: (i: number) => number = () => 0, open = false): BufferGeometry {
   const pos: number[] = [];
   const carve: number[] = [];
   const m = rings[0].length;
@@ -321,7 +396,7 @@ function loft(rings: P3[][], at?: (i: number, j: number) => P2, kind: (i: number
     const k = kind(i);
     const corner = (r: number, c: number) => {
       pos.push(...rings[r][c % m]);
-      carve.push(...(at ? at(r, c) : [0, 0]), k);
+      carve.push(...(at ? at(r, c, i) : [0, 0]), k);
     };
     const same = (r: number) => rings[r][j].every((v, n) => Math.abs(v - rings[r][(j + 1) % m][n]) < 1e-6);
     if (!same(i)) [[i, j], [i + 1, j + 1], [i, j + 1]].forEach(([r, c]) => corner(r, c));
@@ -338,8 +413,10 @@ interface Skin {
   /** Ribs around the tower. Between two ribs the wall lies back by this share of the radius. */
   ribs: number;
   back: number;
-  /** Openings from this height on: kind, height of one row, up to this height. */
-  open?: { kind: number; row: number; from: number; to: number };
+  /** Openings: kind, height of one row, from this height up to this one. */
+  open?: { kind: number; row: number; from: number; to: number }[];
+  /** Light and dark patches on the wall without openings, and half as much shade on it below the first openings. */
+  rough?: number;
   /** Square below this height, round from the second one on. */
   square?: [number, number];
   /** Wider across the nave (x) or along it (z). */
@@ -359,14 +436,18 @@ function ribbed(profile: [number, number][], s: Skin): BufferGeometry {
       return [c * r * k * (s.sx ?? 1), y, d * r * k * (s.sz ?? 1)];
     });
   });
-  const o = s.open;
-  return loft(rings, (i, j) => [j / 2, o ? profile[i][0] / o.row : 0], (i) => (o && profile[i][0] >= o.from && profile[i + 1][0] <= o.to ? o.kind : 0));
+  const open = (i: number) => s.open?.find((o) => profile[i][0] >= o.from - 1e-6 && profile[i + 1][0] <= o.to + 1e-6);
+  return loft(rings, (i, j, from) => {
+    const o = open(from);
+    const low = profile[from][0] < (s.open?.[0].from ?? Infinity) - 1e-6;
+    return o ? [j / 2, (profile[i][0] - o.from) / o.row] : [low ? 0.5 * (s.rough ?? 0) : 0, s.rough ?? 0];
+  }, (i) => open(i)?.kind ?? (s.rough ? SHADE : 0));
 }
 
-/** Wall panel w × h with cols × rows openings, standing on y = 0, facing z. */
-function pane(w: number, h: number, cols: number, rows: number, kind: number): BufferGeometry {
+/** Wall panel w × h with cols × rows openings, standing on y = 0, facing z. The pattern starts at row `from`. */
+function pane(w: number, h: number, cols: number, rows: number, kind: number, from = 0): BufferGeometry {
   const row = (y: number): P3[] => [[-w / 2, y, 0], [w / 2, y, 0]];
-  return loft([row(h), row(0)], (i, j) => [j * cols, (1 - i) * rows], () => kind, true);
+  return loft([row(h), row(0)], (i, j) => [j * cols, from + (1 - i) * rows], () => kind, true);
 }
 
 /** Leaning column: middle and radius from the foot up, cut level. */
@@ -382,10 +463,31 @@ function gableEnd(half: number, a: number, b: number, c: number, d: number): Buf
   return loft([[[-half, c, 0], [0, d, 0], [half, c, 0]], [[-half, a, 0], [0, b, 0], [half, a, 0]]], undefined, undefined, true);
 }
 
-/** The whole piece this much darker: walls in the shade of what stands before them. */
-function shaded(g: BufferGeometry, by: number): BufferGeometry {
+/** The whole piece this much darker, like a wall in the shade of what stands before it, and `rough`: with light and dark patches. */
+function shaded(source: BufferGeometry, by: number, rough = 0): BufferGeometry {
+  const g = flat(source);
   const n = g.getAttribute("position").count;
-  return g.setAttribute("carve", new BufferAttribute(new Float32Array(3 * n).map((_, i) => [by, 0, SHADE][i % 3]), 3));
+  return g.setAttribute("carve", new BufferAttribute(new Float32Array(3 * n).map((_, i) => [by, rough, SHADE][i % 3]), 3));
+}
+
+/** Rings around the upright axis with `sides` corners: height, radius. */
+const turned = (sides: number, rings: P2[]) => loft(rings.map(([y, r]) => Array.from({ length: sides }, (_, j): P3 => {
+  const f = (2 * Math.PI * (j + 0.5)) / sides;
+  return [Math.cos(f) * r, y, Math.sin(f) * r];
+})));
+
+/** Rough stone: like turned(), with every corner a little out of place. */
+const rubble = (sides: number, rings: P2[], seed: number) => shaded(loft(rings.map(([y, r], i) => Array.from({ length: sides }, (_, j): P3 => {
+  const f = (2 * Math.PI * (j + 0.6 * dice(seed + 7 * i + 31 * j))) / sides;
+  const k = r * (0.75 + 0.5 * dice(seed + 13 * i + 5 * j));
+  return [Math.cos(f) * k, y, Math.sin(f) * k];
+}))), 0.12, 0.5);
+
+/** Two struts that lean against each other like an A, open between them. Half as wide as `half` at the foot, facing z. */
+function struts(half: number, foot: number, head: number, thick: number, depth: number): BufferGeometry {
+  const drop = (thick * (head - foot)) / half;
+  const cut = (x: number, y: number, dx: number, dy: number): P3[] => [[x, y, depth], [x + dx, y - dy, depth], [x + dx, y - dy, 0], [x, y, 0]];
+  return loft([cut(-half, foot, thick, 0), cut(0, head, 0, drop), cut(half, foot, -thick, 0)]);
 }
 
 /** Box standing on y = 0. */
@@ -403,23 +505,23 @@ const join = (parts: BufferGeometry[]) => {
   return g;
 };
 
-/** Takes one piece: colour, part, where its foot stands and how far it is turned around it. */
-type Put = (g: BufferGeometry, key: string, part: string, x?: number, y?: number, z?: number, turn?: number) => void;
+/** Takes one piece: paint, part, where its foot stands and how far it is turned around it. */
+type Put = (g: BufferGeometry, paint: Paint, part: string, x?: number, y?: number, z?: number, turn?: number) => void;
 
 /**
- * The Sagrada Família as it stands at the end of 2026, for the view from the course (package 082). Built around the
+ * The Sagrada Família as it stands at the end of 2026, for the view from the course (packages 082 and 086). Built around the
  * crossing in metres: x towards the Nativity facade, z towards the Glory facade, so the apse is at negative z. At the end
  * it is turned onto the OSM outline.
  */
 export function sagradaDetail(ring: number[]): Model {
   const { t } = axes(ring);
   const crossing = sagradaParts(ring).find((p) => p.name === "jesus")!;
-  const pieces: { g: BufferGeometry; key: string; part: string }[] = [];
-  const put: Put = (source, key, part, x = 0, y = 0, z = 0, turn = 0) => {
+  const pieces: Piece[] = [];
+  const put: Put = (source, paint, part, x = 0, y = 0, z = 0, turn = 0) => {
     const carve = source.getAttribute("carve");
     const g = flat(source).rotateY(turn).translate(x, y, z);
     g.setAttribute("carve", carve ?? new BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3));
-    pieces.push({ g, key, part });
+    pieces.push(piece(g, paint, part));
   };
   naveAndTransept(put);
   middleTowers(put);
@@ -429,7 +531,7 @@ export function sagradaDetail(ring: number[]): Model {
   apseAndSacristy(put);
   cloister(put);
   const model = toModel(pieces);
-  model.geometry.rotateY(Math.atan2(t[1], t[0])).translate(crossing.x + NAVE_OFF_M * t[0], 0, -(crossing.y + NAVE_OFF_M * t[1]));
+  model.geometry.rotateY(Math.atan2(t[1], t[0])).translate(crossing.x, 0, -crossing.y);
   return model;
 }
 
@@ -438,28 +540,35 @@ const AISLE_X = 23;
 const NAVE_X = 8.2;
 const NAVE_FROM = 2 * BAY_M;
 const NAVE_TO = 7 * BAY_M;
+/** Top of the aisle wall, there the gables begin. */
+const EAVES = 26.3;
 /** The transept from the Passion facade to the Nativity facade. */
 const TRANSEPT: P2 = [-36, 31.5];
+const WHITE: Paint = [GLAZE, NEW, 0.25];
 
-/** Nave with lower aisles, transept and the end wall at the Glory facade. Every bay ends in a pediment, its roof runs across. */
+/** Nave with lower aisles, transept and the end wall at the Glory facade. Every bay ends in a gable, below at the aisle and above it at the nave. */
 function naveAndTransept(put: Put) {
   const [long, middle] = [NAVE_TO - NAVE_FROM, (NAVE_FROM + NAVE_TO) / 2];
-  put(cuboid(2 * AISLE_X, 31, long), STONE, "aisle", 0, 0, middle);
-  put(cuboid(2 * NAVE_X, 47, long), STONE, "nave", 0, 0, middle);
+  put(cuboid(2 * AISLE_X, EAVES, long), NAVE, "aisle", 0, 0, middle);
+  put(cuboid(2 * NAVE_X, 47, long), NAVE, "nave", 0, 0, middle);
   const width = TRANSEPT[1] - TRANSEPT[0];
-  put(cuboid(width, 31, 30), STONE, "aisle", (TRANSEPT[0] + TRANSEPT[1]) / 2);
-  put(cuboid(width, 47, 2 * NAVE_X), STONE, "transept", (TRANSEPT[0] + TRANSEPT[1]) / 2);
-  for (const x of [-30, -22.5, 22.5, 28]) put(prism(BAY_M, 11.5, 2 * NAVE_X + 0.4), STONE, "pediment", x, 46.8);
+  put(cuboid(width, 31, 30), NAVE, "aisle", (TRANSEPT[0] + TRANSEPT[1]) / 2);
+  put(cuboid(width, 47, 2 * NAVE_X), NAVE, "transept", (TRANSEPT[0] + TRANSEPT[1]) / 2);
+  for (const x of [-30, -22.5, 22.5, 28]) put(prism(BAY_M, 11.5, 2 * NAVE_X + 0.4), NAVE, "pediment", x, 46.8);
 
-  // One bay of an aisle, facing `turn`: windows in two storeys, pediment with a round window and a basket of fruit.
+  // One bay of an aisle, facing `turn`: windows, a rose of 5.2 m, a row of narrow windows, an open gable with a small
+  // oval window and fruit on its tip.
   const bay = (x: number, z: number, turn: number, fruit: string) => {
-    const at = (out: number): P2 => [x + out * Math.sin(turn), z + out * Math.cos(turn)];
-    const on = (g: BufferGeometry, key: string, part: string, y: number, out: number) => put(g, key, part, at(out)[0], y, at(out)[1], turn);
-    on(pane(5.4, 11.5, 2, 1, TRACERY), STONE, "window", 3.5, 0.12);
-    on(pane(5.4, 13.5, 2, 1, TRACERY), STONE, "window", 16.5, 0.12);
-    on(prism(6.6, 10, 1.2), STONE, "pediment-aisle", 30.5, 0.1);
-    on(pane(3, 3.6, 1, 1, ROUND), STONE, "window", 31.6, 0.75);
-    on(join([ball(1.15).translate(0.8, 0.9, 0), ball(1.15).translate(-0.8, 0.9, 0.3), ball(1.1, 2.3), new ConeGeometry(1.9, 1.6, 6, 1, true).rotateX(Math.PI)]), fruit, "fruit", 40.6, 0.1);
+    const on = (g: BufferGeometry, paint: Paint, part: string, y: number, out: number) => put(g, paint, part, x + out * Math.sin(turn), y, z + out * Math.cos(turn), turn);
+    on(pane(5.6, 9, 2, 1, TRACERY), NAVE, "window", 4, 0.12);
+    on(pane(5.6, 5.6, 1, 1, ROSE), NAVE, "rose", 13.7, 0.12);
+    on(cuboid(BAY_M, 0.6, 0.6), NAVE, "aisle", 19.7, 0.2);
+    on(pane(5.8, 3.4, 5, 0.66, SLOT, 0.34), NAVE, "window", 21.4, 0.12);
+    on(struts(3.75, EAVES, 39.5, 1.25, 1.1), [STONE, NEW, 0.75], "pediment-aisle", 0, 0);
+    on(gableEnd(2.9, EAVES, EAVES, 26.4, 35), NAVE, "aisle", 0, 0.4);
+    on(pane(1.6, 2.8, 1, 1, ROUND), NAVE, "window", 27, 0.5);
+    on(shaded(gableEnd(1.3, 30.6, 30.6, 30.6, 35.2), 0.65), STONE, "aisle", 0, 0.5);
+    on(join([ball(1).scale(1, 1.15, 1), new ConeGeometry(0.75, 1.5, 5, 1, true).translate(0, 1.3, 0)]), [fruit, NEW, 0.6], "fruit", 39.6, 0.5);
   };
   // East from the apse: loquats, cherries, plums, peaches, pears. West from the apse: chestnuts, persimmons, figs,
   // almonds, apples. On the transept oranges towards the sea and pomegranates towards the mountains.
@@ -469,29 +578,39 @@ function naveAndTransept(put: Put) {
   bay(-29, -15, Math.PI, "flag-6");
   for (let i = 0; i < 5; i++) {
     const z = NAVE_FROM + (i + 0.5) * BAY_M;
-    put(prism(BAY_M, 11.5, 2 * NAVE_X + 0.4).rotateY(Math.PI / 2), STONE, "pediment", 0, 46.8, z);
+    // The roof lies behind the white gables, in their shade.
+    put(shaded(prism(BAY_M, 10, 2 * NAVE_X - 2).rotateY(Math.PI / 2), 0.35), NAVE, "roof", 0, 46.8, z);
     for (const s of [-1, 1]) {
       const turn = (s * Math.PI) / 2;
       bay(s * AISLE_X, z, turn, (s > 0 ? east : west)[i]);
-      put(cuboid(1.7, 34, 1.3), STONE, "pier", s * (AISLE_X + 0.3), 0, z + BAY_M / 2);
-      put(new ConeGeometry(0.9, 4, 4).rotateY(Math.PI / 4), STONE, "pier", s * (AISLE_X + 0.3), 36, z + BAY_M / 2);
+      put(cuboid(1.3, EAVES + 0.4, 1.1), NAVE, "pier", s * (AISLE_X + 0.4), 0, z + BAY_M / 2);
       // Low roof of the aisle. The lanterns planned on top of it do not stand yet.
-      put(new ConeGeometry(Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).scale(AISLE_X - NAVE_X, 4.5, BAY_M), STONE, "roof", (s * (AISLE_X + NAVE_X)) / 2, 33.2, z);
-      // The middle nave above it, grapes and wheat on the tips.
-      put(pane(5.6, 12, 2, 1, TRACERY), STONE, "window", s * (NAVE_X + 0.12), 34, z, turn);
-      put(pane(3, 5, 1, 1, ROUND), STONE, "window", s * (NAVE_X + 0.32), 47.5, z, turn);
-      put(join([ball(0.8), ball(0.8).translate(0, 1.1, 0.5), ball(0.8).translate(0, 1.1, -0.5), ball(0.7, 2)]), i % 2 ? "flag-5" : "flag-2", "grapes", s * NAVE_X, 58.4, z);
+      put(new ConeGeometry(Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).scale(AISLE_X - NAVE_X - 1, 5, BAY_M), NAVE, "roof", (s * (AISLE_X + NAVE_X)) / 2, EAVES + 2.5, z);
+      // The middle nave above it: a white wall with jagged top and an oval window between two white struts, open above,
+      // grapes and wheat on the tip.
+      const on = (g: BufferGeometry, paint: Paint, part: string, y: number, out: number) => put(g, paint, part, s * (NAVE_X + out), y, z, turn);
+      const jagged = [[-3.7, 37], [-2.3, 43.8], [-1.5, 43.4], [-0.8, 44.9], [0, 44.1], [0.8, 44.9], [1.5, 43.4], [2.3, 43.8], [3.7, 37]];
+      on(loft([jagged.map(([x, y]): P3 => [x, y, 0]), jagged.map(([x]): P3 => [x, 33.5, 0])], undefined, undefined, true), WHITE, "gable", 0, 0.5);
+      on(struts(4, 35.5, 59.6, 1.2, 1.2), WHITE, "gable", 0, 0.1);
+      on(pane(2.4, 5, 1, 1, ROUND), WHITE, "window", 38.8, 0.62);
+      on(pane(5.2, 2.2, 3, 0.66, SLOT, 0.34), WHITE, "window", 34.8, 0.62);
+      on(shaded(gableEnd(3, 40, 40, 40, 54), 0.6), STONE, "nave", 0, 0.05);
+      on(join([ball(0.85).scale(1, 1.3, 1), cuboid(0.35, 1.2, 0.35).translate(0, 0.9, 0)]), [i % 2 ? "flag-5" : "flag-2", NEW, 0.6], "grapes", 59.6, 0.6);
     }
   }
+  // The transept ends in the same gable between the towers of the Passion facade.
+  put(struts(4, 40, 56.5, 1.3, 1), WHITE, "gable", -36, 0, 0, -Math.PI / 2);
+  put(gableEnd(3, 40, 40, 44, 50), WHITE, "gable", -36.3, 0, 0, -Math.PI / 2);
+  put(pane(3.4, 6.4, 1, 1, ROUND), WHITE, "window", -36.4, 40.6, 0, -Math.PI / 2);
   // The crossing with the working platform at 54 m, on it the slopes up to the Jesus tower.
   put(cuboid(30, 54, 30), STONE, "crossing");
   put(new CylinderGeometry(9.5, 21, 8, 4, 1, true).rotateY(Math.PI / 4), STONE, "crossing", 0, 58);
 
   // Glory facade: the end wall of the nave and the base pillars in front of it, nothing more stands.
-  for (const x of [-15.5, 15.5]) put(pane(11, 21, 3, 1, TRACERY), STONE, "window", x, 6, NAVE_TO + 0.12);
-  put(pane(13, 26, 3, 1, TRACERY), STONE, "window", 0, 18, NAVE_TO + 0.12);
-  put(prism(2 * NAVE_X, 11.5, 1), STONE, "glory", 0, 46.8, NAVE_TO - 0.4);
-  for (const x of [-21, -13.5, -7, 0, 7, 13.5, 21]) put(new CylinderGeometry(1.1, 1.5, 9, 8), STONE, "glory", x, 4.5, NAVE_TO + 1);
+  for (const x of [-15.5, 15.5]) put(pane(11, 18, 3, 1, TRACERY), NAVE, "window", x, 6, NAVE_TO + 0.12);
+  put(pane(13, 26, 3, 1, TRACERY), NAVE, "window", 0, 18, NAVE_TO + 0.12);
+  put(prism(2 * NAVE_X, 11.5, 1), NAVE, "glory", 0, 46.8, NAVE_TO - 0.4);
+  for (const x of [-21, -13.5, -7, 0, 7, 13.5, 21]) put(new CylinderGeometry(1.1, 1.5, 9, 8), NAVE, "glory", x, 4.5, NAVE_TO + 1);
 }
 
 /** One arm of the big cross, upright: eight corners at the core, four at the end. */
@@ -507,7 +626,7 @@ function crossArm(len: number, foot: number, end: number): BufferGeometry {
 /** Jesus with the cross, the four Evangelists with their figures, Mary with crown and star. */
 function middleTowers(put: Put) {
   put(ribbed([[52, 9], [66, 9], [76, 8.9], [86, 8.6], [96, 8.15], [106, 7.5], [115, 6.75], [123, 5.95], [130, 5.1], [136, 4.3], [142, 3.5], [148, 2.8], [153, 2.3], [155.6, 2.1]],
-    { ribs: 12, back: 0.09, open: { kind: RHOMB, row: 5, from: 52, to: 148 } }), NEW, "jesus");
+    { ribs: 12, back: 0.09, open: [{ kind: RHOMB, row: 5, from: 52, to: 148 }] }), NEW, "jesus");
   // Lower arm 7.25 m, core 4.7 m, arms 4.4 m: 17 m high and 13.5 m wide. Glass at the ends.
   const core = 155.5 + 7.25 + 2.35;
   const around = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
@@ -524,7 +643,7 @@ function middleTowers(put: Put) {
     const [x, z] = [13 * sx, 13 * sz];
     const out = Math.atan2(sx, sz);
     put(ribbed([[44, 5], [60, 5], [74, 5], [84, 4.85], [93, 4.5], [101, 3.95], [108, 3.3], [114, 2.6], [118, 2.1], [120, 1.9]],
-      { ribs: 8, back: 0.15, open: { kind: RHOMB, row: 4.4, from: 44, to: 118 } }), NEW, "evangelist", x, 0, z);
+      { ribs: 8, back: 0.15, open: [{ kind: RHOMB, row: 4.4, from: 44, to: 118 }] }), NEW, "evangelist", x, 0, z);
     put(cuboid(8, 2, 2), NEW, "bridge", 0.72 * x, 85, 0.72 * z, Math.atan2(-z, x));
     put(ball(2.3), "landmark-gold", "icosahedron", x, 121.8, z);
     put(cuboid(2.4, 1, 1.9), GLAZE, "book", x, 123.9, z, out);
@@ -534,7 +653,7 @@ function middleTowers(put: Put) {
 
   const mary = -3 * BAY_M;
   put(ribbed([[45, 9], [62, 9], [72, 8.8], [80, 8.2], [87, 7.4], [93, 6.4], [98, 5.4], [102, 4.5], [105, 3.8], [106.5, 3.5]],
-    { ribs: 14, back: 0.08, open: { kind: RHOMB, row: 4.4, from: 45, to: 102 } }), NEW, "mary", 0, 0, mary);
+    { ribs: 14, back: 0.08, open: [{ kind: RHOMB, row: 4.4, from: 45, to: 102 }] }), NEW, "mary", 0, 0, mary);
   // Stone crown 6 m high with twelve iron stars, white and blue shaft 18 m high, star 7.5 m across.
   put(ribbed([[106.5, 3.4], [109, 3.1], [111, 3.6], [112.5, 4.2], [112.4, 2.4]], { ribs: 12, back: 0.18 }), NEW, "crown", 0, 0, mary);
   put(join(Array.from({ length: 12 }, (_, i) => ball(0.55).translate(4.5, 111.6 + (i % 3) * 0.9, 0).rotateY((i * Math.PI) / 6))), "landmark-iron", "crown", 0, 0, mary);
@@ -551,68 +670,110 @@ function middleTowers(put: Put) {
   put(star().rotateZ(-Math.atan(2 / (1 + Math.sqrt(5)))).scale(size, size, size), GLAZE, "star", 0, 138 - 7.5 / 2, mary);
 }
 
-/** The eight bell towers of the apostles: slabs between ribs, square foot, a tip of coloured mosaic 20 m high. */
+/** The eight bell towers of the apostles: slots, a closed band and dense louvres between ribs, square foot, on top a pale cone and a filled disc. */
 function bellTowers(put: Put) {
-  const outline: P2[] = [[0, 1], [0.3, 1], [0.42, 1], [0.54, 0.98], [0.64, 0.94], [0.73, 0.88], [0.81, 0.8], [0.88, 0.7], [0.94, 0.58], [1, 0.44]];
-  const mosaic = ["flag-1", "flag-2", "flag-4", "landmark-red"];
-  // Rings of the tip with `sides` corners: height, radius, turn.
-  const turned = (sides: number, rings: P3[]) => loft(rings.map(([y, r, f0]) => Array.from({ length: sides }, (_, j): P3 => {
-    const f = f0 + (2 * Math.PI * j) / sides;
-    return [Math.cos(f) * r, y, Math.sin(f) * r];
-  })));
-  const tower = (x: number, z: number, top: number, passion: boolean, n: number) => {
-    const stone = top - 20;
-    const face = passion ? -Math.PI / 2 : Math.PI / 2;
-    put(ribbed(outline.map(([k, r]) => [k * stone, 3.9 * r]), {
-      ribs: passion ? 14 : 12, back: 0.1, square: [0.3 * stone, 0.42 * stone], ...(passion ? { sx: 0.92, sz: 1.06 } : {}),
-      open: { kind: SLABS, row: 2.4, from: 0.42 * stone, to: stone },
-    }), passion ? STONE : OLD, "apostle", x, 0, z);
-    // Neck, twisted crosier, ring of the mitre with white balls, cross.
-    put(turned(6, [[0, 1.75, 0], [1.2, 2, 0], [2.4, 1.5, 0], [6.5, 1.1, 0]]), "landmark-gold", "pinnacle", x, stone, z);
-    put(turned(3, [[6.5, 1.5, 0], [9, 1.25, 0.63], [12, 0.95, 1.26], [14.6, 0.7, 1.88]]), mosaic[n % 4], "pinnacle", x, stone, z);
-    put(new TorusGeometry(1.45, 0.62, 4, 10), n % 2 ? "flag-2" : "landmark-gold", "pinnacle", x, stone + 15.8, z, face);
-    put(join([
-      ...Array.from({ length: 8 }, (_, i) => new OctahedronGeometry(0.42).translate(0, 2.35, 0).rotateZ((i * Math.PI) / 4)),
-      cuboid(0.5, 2, 0.5).translate(0, 2.2, 0), cuboid(1.7, 0.5, 0.5).translate(0, 3, 0),
-    ]), GLAZE, "pinnacle", x, stone + 15.8, z, face);
-  };
-  [-12.6, -4.4, 4.4, 12.6].forEach((z, n) => {
-    const inner = Math.abs(z) < 8;
-    tower(31.2, z, inner ? 107 : 98.5, false, n);
-    tower(-36.6, z, inner ? 112 : 107, true, n + 1);
-  });
+  for (const b of BELLS) {
+    const { x, z, top, slats } = b;
+    const passion = x < 0;
+    const [stone, paint, tip, side] = [passion ? STONE : OLD, tipPaint(passion), top - BELL_TIP_M, Math.sign(x)];
+    put(ribbed(bell(b), {
+      ribs: passion ? 14 : 12, back: 0.1, rough: passion ? 0.2 : 0.6, square: [slats - 28, slats - 18],
+      open: [{ kind: SLOT, row: 8, from: slats - 11.7, to: slats - 3.7 }, { kind: SLATS, row: 1.5, from: slats, to: tip - 2.8 }, { kind: SLOT, row: 2.8, from: tip - 2.8, to: tip }],
+    }), stone, "apostle", x, 0, z);
+    // The apostle under his canopy, looking out.
+    put(rubble(5, [[-2, 0.3], [0, 1.2], [3, 0.9], [5, 0.2]], z), [stone, NEW, passion ? 0.4 : 0], "statue", x + side * BELL_R, slats - 18, z);
+    // Cone, red and white band, knob with a hole, neck, disc with pale balls along its rim.
+    put(turned(8, [[0, 2.45], [0.7, 2.65], [1.2, 2.35], [9.7, 1.15]]), paint.cone, "cone", x, tip, z);
+    put(turned(6, [[9.7, 1.05], [13, 0.95]]), paint.band, "band", x, tip, z);
+    put(turned(6, [[13, 0.95], [14.2, 1.35], [15.4, 1.3], [16.2, 0.95]]), ["landmark-gold", GLAZE, 0.55], "knob", x, tip, z);
+    for (const s of [-1, 1]) put(shaded(new PlaneGeometry(0.8, 0.9), 0.7), OLD, "knob", x + s * 1.3, tip + 14.8, z, (s * Math.PI) / 2);
+    put(turned(5, [[16.2, 0.95], [18.6, 0.8], [19.6, 0.6]]), [GLAZE, stone, 0.45], "neck", x, tip, z);
+    const rim = (f: number, k: number): P2 => {
+      const [c, d] = [Math.cos(f), Math.sin(f)];
+      const r = k / (Math.abs(c) ** 1.5 + Math.abs(d) ** 1.5) ** (1 / 1.5);
+      return [21.4 + 1.55 * r * c, 1.5 * r * d];
+    };
+    const plate = [-0.55, 0, 0.55].map((out) => Array.from({ length: 10 }, (_, j): P3 => {
+      const [y, w] = rim((j * Math.PI) / 5, out ? 0.55 : 1);
+      return [out, y, w];
+    }));
+    put(loft([plate[0].map((): P3 => [-0.6, 21.4, 0]), ...plate, plate[0].map((): P3 => [0.6, 21.4, 0])]), paint.disc, "disc", x, tip, z);
+    put(join(Array.from({ length: 10 }, (_, j) => {
+      const [y, w] = rim((j * Math.PI) / 5, 1);
+      return new OctahedronGeometry(0.45).translate(0, y, w);
+    })), [stone, GLAZE, 0.5], "rim", x, tip, z);
+  }
+  // Walls and small bridges within a pair, the arched bridge between the pairs.
+  for (const x of [31.2, -36.6]) {
+    const [stone, up] = x > 0 ? [OLD, 0] : [STONE, 3];
+    for (const z of [-11.4, 11.4]) {
+      put(shaded(cuboid(4.5, 42 + up, 3), 0.3, 0.3), stone, "wall", x, 0, z);
+      for (const y of [61.5, 70.5]) put(shaded(cuboid(1.4, 2, 3), 0.2), stone, "bridge", x, y + up, z);
+    }
+    const arch = new Shape([[-5, 2], [-5, -0.5], [-2.5, 1.2], [0, 1.7], [2.5, 1.2], [5, -0.5], [5, 2], [0, 3]].map(([u, v]) => new Vector2(u, v)));
+    put(new ExtrudeGeometry(arch, { depth: 1.8, bevelEnabled: false }).translate(0, 0, -0.9).rotateY(Math.PI / 2), stone, "bridge", x, 57.5 + up / 1.5, 0);
+  }
 }
 
-/** Nativity facade: three portals like caves, the largest in the middle, on it the cypress with doves and the red tau cross. */
+/**
+ * Porch of the Nativity facade: two ragged arms of stone that lean together to a steep gable, and behind them the wall that
+ * falls back into the shade, dark under the tip, with a door below. Half width, top of the upright foot, tip of the gable,
+ * of the opening and of the door. Facing z, the wall stands at z = 0.
+ */
+function porch(half: number, foot: number, tip: number, opening: number, door: number, seed: number): BufferGeometry[] {
+  const n = 16;
+  // Half width, foot, tip, bend of the line, depth and shade of each ring.
+  const skin = (rings: number[][], rough: number, dark: (y: number) => number) => {
+    const at = rings.map(([w, f, h, bend, deep], k) => Array.from({ length: n + 3 }, (_, i): P3 => {
+      if (i === 0 || i === n + 2) return [i ? w : -w, 0, deep];
+      const x = (2 * (i - 1)) / n - 1;
+      const off = deep ? dice(seed * 131 + k * 17 + i * 29) - 0.5 : 0;
+      return [w * x * (1 + 0.12 * off), f + (h - f) * (1 - Math.abs(x) ** bend) + 0.2 * half * off, deep * (1 - 0.3 * (1 - Math.abs(x))) + (0.4 + 0.12 * half) * off];
+    }));
+    return loft(at, (i, j) => [Math.min(0.85, rings[i][5] + dark(at[i][j][1])), rough], () => SHADE, true);
+  };
+  const inner = [0.68 * half, foot - 1.5, opening, 1.15];
+  return [
+    skin([[half + 0.5, foot, tip, 0.85, 0, 0.3], [half, foot, tip, 0.85, 4, 0], [...inner, 4.6, 0], [...inner, 2.4, 0.5]], 0.55, () => 0),
+    skin([[...inner, 2.4, 0.4], [0.62 * half, foot - 2, 0.85 * opening, 1.4, 1.2, 0.3], [0.5 * half, 0.6 * foot, 0.6 * opening, 2, 0.9, 0.15], [0.42 * half, 0.5 * door, door, 2, 0.5, 0.6]],
+      0.8, (y) => (y > 0.6 * opening ? 0.5 : 0)),
+  ];
+}
+
+/** Nativity facade: three porches like caves under steep gables, the middle one highest, on it the cypress with doves and the red tau cross. */
 function nativityFacade(put: Put) {
-  put(cuboid(6, 25, 32), OLD, "nativity", 32.2);
-  const portals = [{ z: 0, w: 5.9, h: 50, door: 15 }, { z: 10.4, w: 5.2, h: 37, door: 11 }, { z: -10.4, w: 5.2, h: 37, door: 11 }];
-  portals.forEach(({ z, w, h, door }, n) => {
-    put(cave(w, h, 0.5 * w, door, 29 + 11 * n), OLD, "nativity", 35, 0, z, Math.PI / 2);
-    put(archway(0.5 * w, door), "landmark-iron", "portal", 35.6, 0, z, Math.PI / 2);
-    // Stalactites along the rim.
-    put(join(Array.from({ length: 10 }, (_, i) => {
-      const k = (i - 4.5) / 5;
-      const len = 2.4 + 2.4 * dice(39 * i + 13 * n);
-      return new ConeGeometry(0.62, len, 4, 1, true).rotateX(Math.PI).translate(40.8 - 2.6 * dice(3 * i + n), 0.8 * h * (1 - Math.abs(k) ** 2.2) + 1 - len / 2, z + 0.95 * w * k);
-    })), OLD, "nativity");
+  put(shaded(cuboid(4, 42, 8), 0.65, 0.4), OLD, "nativity", 30.6);
+  [{ z: 0, half: 7.2, foot: 13.5, tip: 39, opening: 30, door: 9.5 }, { z: 11.7, half: 4, foot: 10, tip: 24, opening: 19, door: 7.5 }, { z: -11.7, half: 4, foot: 10, tip: 24, opening: 19, door: 7.5 }].forEach((p, n) => {
+    const [arms, hollow] = porch(p.half, p.foot, p.tip, p.opening, p.door, 29 + 11 * n);
+    put(arms, [OLD, NEW, 0.2], "nativity", 34.4, 0, p.z, Math.PI / 2);
+    put(hollow, OLD, "nativity", 34.4, 0, p.z, Math.PI / 2);
+    put(shaded(archway(0.42 * p.half, p.door), 0.72), OLD, "portal", 34.95, 0, p.z, Math.PI / 2);
+    // Stalactites along the opening.
+    put(shaded(join(Array.from({ length: 10 }, (_, i) => {
+      const k = (i < 5 ? i - 5.5 : i - 3.5) / 6;
+      const len = (0.18 + 0.2 * dice(39 * i + 13 * n)) * p.half;
+      return new ConeGeometry(0.07 * p.half, len, 4, 1, true).rotateX(Math.PI).translate(38.4 - 1.2 * (1 - Math.abs(k)), p.foot + (p.opening - p.foot) * (1 - Math.abs(k) ** 1.2) - len / 2, p.z + 0.66 * p.half * k);
+    })), 0, 0.5), [OLD, NEW, 0.2], "nativity");
   });
-  // Two columns between the portals, each with a trumpeting angel.
-  for (const z of [-5.5, 5.5]) {
-    put(column([[0, 0, 0], [0, 2, 0], [0, 15, 0], [0, 18, 0]], [1.3, 0.8, 0.7, 1.7], 7), OLD, "nativity", 40.6, 0, z);
-    put(join([new ConeGeometry(0.9, 4, 6).translate(0, 2, 0), ball(0.55, 4.2), new ConeGeometry(0.35, 3, 4).rotateZ(Math.PI / 2 - 0.4).translate(1.6, 4.6, 0)]), STONE, "angels", 40.6, 18, z);
+  // Rough pinnacles over the outer porches, over the middle one the fluted rock that carries the cypress.
+  for (const z of [-11.8, 11.8]) put(rubble(7, [[20, 1.5], [23.5, 1.9], [26, 1.4], [28.5, 1.7], [32, 1.2], [35.5, 1.1], [37, 0.4]], 5 + z), [OLD, NEW, 0.12], "nativity", 36.6, 0, z);
+  put(ribbed([[30, 3.6], [35, 3.3], [39, 2.8], [41, 2.9], [44, 2], [47, 1.5], [48.8, 1.8]], { ribs: 6, back: 0.35, rough: 0.5 }), [OLD, NEW, 0.12], "nativity", 36.2);
+  // Two columns between the porches, each with a trumpeting angel, small turrets at both ends.
+  for (const s of [-1, 1]) {
+    put(column([[0, 0, 0], [0, 2, 0], [0, 13, 0], [0, 16, 0]], [1.2, 0.8, 0.7, 1.5], 7), OLD, "nativity", 39.6, 0, 7.6 * s);
+    put(join([new ConeGeometry(0.8, 3.6, 6).translate(0, 1.8, 0), ball(0.5, 3.8), new ConeGeometry(0.3, 2.6, 4).rotateZ(Math.PI / 2 - 0.4).translate(1.4, 4.2, 0)]), [OLD, NEW, 0.25], "angels", 39.6, 16, 7.6 * s);
+    put(rubble(6, [[0, 1.2], [12, 1.2], [13.5, 1.7], [18, 1.2], [22, 0.7], [25, 0.1]], 60 + s), OLD, "nativity", 34.6, 0, 20.4 * s);
   }
-  put(ribbed([[0, 0.7], [1.6, 1.9], [4, 2.35], [8, 2], [12, 1.35], [15, 0.6], [16.5, 0.01]], { ribs: 5, back: 0.22 }), "flag-4", "cypress", 38, 46);
-  put(join(Array.from({ length: 11 }, (_, i) => new OctahedronGeometry(0.5).scale(1.2, 0.8, 0.8).translate(2.35 - i * 0.13, 3 + i * 1.05, 0).rotateY(i * 2.4))), GLAZE, "dove", 38, 46);
-  put(join([cuboid(0.7, 3, 0.7), cuboid(0.7, 0.8, 2.8).translate(0, 2.6, 0)]), "flag-1", "tau", 38, 62.3);
-  put(cuboid(1.6, 1.8, 6), OLD, "bridge", 31.2, 58);
+  put(ribbed([[0, 1], [1.2, 2.1], [3.2, 2.4], [6, 1.8], [9, 1.05], [12, 0.1]], { ribs: 5, back: 0.2, rough: 0.5 }), ["tree", STONE, 0.5], "cypress", 37.4, 48.8);
+  put(join(Array.from({ length: 11 }, (_, i) => new OctahedronGeometry(0.45).scale(1.3, 0.8, 0.8).translate(2.4 - i * 0.13, 1.8 + i * 0.8, 0).rotateY(i * 2.4))), GLAZE, "dove", 37.4, 48.8);
+  put(join([cuboid(0.6, 2.6, 0.6), cuboid(0.6, 0.7, 2.2).translate(0, 1.7, 0)]), [RED, "flag-1", 0.4], "tau", 37.4, 60.6);
 }
 
 /** Passion facade: six columns that lean in, on them a gallery of eighteen thin ones under a pediment, the stone cross on top. */
 function passionFacade(put: Put) {
-  const W = 17;
+  const W = 20;
   // Heights of roof and pediment at the sides and in the middle.
-  const [roof, foot, top]: P2[] = [[17, 24], [18.3, 26], [23, 38]];
+  const [roof, foot, top]: P2[] = [[18.5, 31], [20, 33], [24, 41]];
   const sloped = ([side, middle]: P2, thick: number, depth: number) => {
     const s = new Shape();
     s.moveTo(-W, side);
@@ -624,58 +785,61 @@ function passionFacade(put: Put) {
     return new ExtrudeGeometry(s, { depth, bevelEnabled: false }).rotateY(-Math.PI / 2);
   };
   // The walls behind the columns lie in their shade.
-  put(shaded(gableEnd(W, 0, 0, ...roof), 0.45), STONE, "passion", -40.6, 0, 0, -Math.PI / 2);
-  put(shaded(gableEnd(W, ...roof, ...top), 0.45), STONE, "passion", -40.65, 0, 0, -Math.PI / 2);
-  for (const z of [-9, 0, 9]) put(archway(2.4, z ? 9 : 12), "landmark-iron", "door", -40.7, 0, z, -Math.PI / 2);
-  put(sloped(roof, 1.3, 7.5), STONE, "passion", -36.5);
-  put(sloped(top, 1.8, 6), STONE, "gallery", -37.4);
+  put(shaded(gableEnd(W, 0, 0, ...roof), 0.62), STONE, "passion", -40.8, 0, 0, -Math.PI / 2);
+  put(shaded(gableEnd(W, ...roof, ...top), 0.62), STONE, "passion", -40.85, 0, 0, -Math.PI / 2);
+  for (const z of [-11, 0, 11]) put(shaded(archway(2.4, z ? 7 : 9), 0.75), STONE, "door", -40.9, 0, z, -Math.PI / 2);
+  put(sloped(roof, 1.3, 7.5), STONE, "passion", -36.7);
+  put(sloped(top, 1.8, 6), STONE, "gallery", -37.6);
   const slope = ([side, middle]: P2, z: number) => middle - ((middle - side) * z) / W;
   for (const s of [-1, 1]) {
-    for (const [z0, z1] of [[3.4, 2.4], [9.6, 7.4], [16, 12.8]]) {
+    for (const [z0, z1] of [[10.5, 2.8], [16.5, 11.5], [21.5, 16]]) {
       const h = slope(roof, z1) + 0.4;
-      put(column([0, 0.12, 0.5, 0.86, 1].map((k): P3 => [-44 + 3.6 * k, h * k, s * (z0 + (z1 - z0) * k)]), [1.5, 1.05, 0.8, 1, 1.5], 8), STONE, "column");
+      put(column([0, 0.12, 0.5, 0.86, 1].map((k): P3 => [-46 + 5.4 * k, h * k, s * (z0 + (z1 - z0) * k)]), [1.5, 1.05, 0.8, 1.1, 1.8], 8), STONE, "column");
     }
     for (let i = 0; i < 9; i++) {
-      const z = 1 + i * 1.85;
+      const z = 1 + i * 2.2;
       const [y0, y1] = [slope(foot, z) - 0.6, slope(top, z) + 0.2];
-      put(column([0, 0.3, 0.7, 1].map((k): P3 => [-42.2 + 0.9 * k, y0 + (y1 - y0) * k, s * (z - 0.35 * k)]), [0.62, 0.32, 0.32, 0.62], 5), STONE, "bone");
+      put(column([0, 0.3, 0.7, 1].map((k): P3 => [-42.4 + 0.9 * k, y0 + (y1 - y0) * k, s * (z - 0.35 * k)]), [0.62, 0.32, 0.32, 0.62], 5), STONE, "bone");
     }
   }
-  put(join([cuboid(0.9, 7.5, 0.9), cuboid(0.9, 0.9, 4.25).translate(0, 4.9, 0)]), STONE, "passion-cross", -40.3, 40.6);
-  // The bridge between the two middle towers with the bronze Ascension.
-  put(cuboid(1.6, 1.8, 6), STONE, "bridge", -36.6, 62);
-  put(join([new ConeGeometry(0.9, 3.4, 5).translate(0, 1.7, 0), ball(0.5, 3.6)]), "landmark-gold", "ascension", -36.9, 63.6);
+  put(join([cuboid(0.9, 7.5, 0.9), cuboid(0.9, 0.9, 4.25).translate(0, 4.9, 0)]), STONE, "passion-cross", -40.5, 43.6);
+  // On the bridge between the pairs the bronze Ascension.
+  put(join([new ConeGeometry(0.9, 3.4, 5).translate(0, 1.7, 0), ball(0.5, 3.6)]), "landmark-gold", "ascension", -37.4, 62.4);
 }
 
 /** The apse with seven chapels of three windows, six buttresses with tall pinnacles, the high choir under the Mary tower, the west sacristy. */
 function apseAndSacristy(put: Put) {
   const Z = -22;
+  const DARK = 0.25;
   const step = 180 / 7;
   const at = (deg: number, r: number): P2 => [r * Math.sin((deg * Math.PI) / 180), Z - r * Math.cos((deg * Math.PI) / 180)];
   for (let i = 0; i < 7; i++) {
     const deg = (i - 3) * step;
     const corners = [-1 / 2, -1 / 5, 1 / 5, 1 / 2].map((k) => at(deg + k * step, Math.abs(k) < 0.3 ? 22.8 : 19.8));
-    const row = (y: number, k = 1) => corners.map(([x, z]): P3 => [x * k, y, (z - Z) * k + Z]).reverse();
+    const row = (y: number, k = 1) => corners.map(([x, z]): P3 => [x * k, y, (z - Z) * k + Z]);
     const back = at(deg, 15);
-    put(loft([row(0), row(23), row(24.5, 1.03), row(24.5), row(24.5).map((): P3 => [back[0], 36, back[1]])], undefined, undefined, true), OLD, "chapel");
+    put(shaded(loft([row(0), row(23), row(24.5, 1.03), row(24.5), row(24.5).map((): P3 => [back[0], 33, back[1]])], undefined, undefined, true), DARK, 0.3), OLD, "chapel");
     put(loft([row(3, 1.006), row(22, 1.006)], (r, j) => [j, r], () => TRACERY, true), OLD, "window-apse");
   }
-  // The outer two stand where the apse meets the transept.
+  // Buttresses with stepped stone spires up to almost 50 m, a small one before each. The outer two stand where the apse
+  // meets the transept.
   for (let i = 0; i < 8; i++) {
     const deg = (i - 3.5) * step;
+    const turn = (-deg * Math.PI) / 180;
     const [x, z] = at(deg, 21.4);
-    put(cuboid(1.8, 28, 4.4), OLD, "chapel", x, 0, z, (-deg * Math.PI) / 180);
-    put(new CylinderGeometry(0.12, 1.25, 20.5, 6, 1, true), OLD, "chapel", x, 38.2, z);
-    put(ball(0.75), i % 2 ? GLAZE : "landmark-tile", "finial", x, 48.6, z);
+    put(shaded(cuboid(1.8, 28, 4.4), DARK, 0.3), OLD, "buttress", x, 0, z, turn);
+    put(shaded(turned(4, [[26, 1.2], [32, 0.1]]), DARK), OLD, "finial", x, 0, z, turn);
+    const [u, v] = at(deg, 17.5);
+    put(shaded(turned(4, [[24, 2.5], [35, 2.3], [35.4, 2.9], [36.6, 2.2], [44, 0.95], [44.5, 1.2], [45, 0.6], [49.5, 0.1]]), DARK, 0.3), OLD, "finial", u, 0, v, turn);
   }
-  put(new CylinderGeometry(15.5, 15.5, 36, 20), OLD, "apse", 0, 18, Z);
-  put(ribbed([[30, 11], [40, 10.8], [50, 10.4], [55, 10], [59, 9.6], [61, 8.9]], { ribs: 14, back: 0.07, open: { kind: TRACERY, row: 10, from: 30, to: 50 } }), STONE, "apse", 0, 0, Z - 0.5);
+  put(shaded(new CylinderGeometry(15.5, 15.5, 33, 20).translate(0, 16.5, 0), DARK), OLD, "apse", 0, 0, Z);
+  put(ribbed([[30, 11], [40, 10.8], [50, 10.4], [55, 10], [59, 9.6], [61, 8.9]], { ribs: 14, back: 0.07, open: [{ kind: TRACERY, row: 10, from: 30, to: 50 }] }), STONE, "apse", 0, 0, Z - 0.5);
   put(cuboid(30, 45, 12), STONE, "apse", 0, 0, -18);
 
   // Sacristy: twelve paraboloids over a square of 18.55 m, red ridges, bronze crown. Beside it the stair tower of the outline.
   const [x, z] = [-31.9, -44];
   const dome: P2[] = [[0, 9.27], [10, 9.27], [14, 9.6], [20, 9.3], [26, 8.2], [31, 6.7], [35.5, 4.7], [39, 2.6], [41, 1.1]];
-  put(ribbed(dome, { ribs: 12, back: 0.07, square: [10, 14], open: { kind: RHOMB, row: 4.2, from: 14, to: 35.5 } }), NEW, "sacristy", x, 0, z);
+  put(ribbed(dome, { ribs: 12, back: 0.07, square: [10, 14], open: [{ kind: RHOMB, row: 4.2, from: 14, to: 35.5 }] }), NEW, "sacristy", x, 0, z);
   const ridge = () => loft(dome.slice(2).map(([y, r]): P3[] => [[r + 0.1, y, -0.22], [r + 0.35, y, 0], [r + 0.1, y, 0.22]]), undefined, undefined, true);
   put(join(Array.from({ length: 12 }, (_, i) => ridge().rotateY((i * Math.PI) / 6))), "landmark-red", "ridge", x, 0, z);
   put(new CylinderGeometry(1.3, 0.8, 2, 8), "landmark-gold", "sacristy", x, 42, z);
@@ -685,11 +849,12 @@ function apseAndSacristy(put: Put) {
 
 /** The cloister, only where the OSM outline has it: along the Passion side and beside the Nativity facade. Middle, width and length. */
 function cloister(put: Put) {
-  for (const [x, z, w, d] of [[-36.1, 30.5, 7.4, 29], [-37.6, -25.5, 8, 17], [35, -19.5, 7, 6], [36, 15.5, 6.5, 5.5]]) {
+  for (const [x, z, w, d] of [[-36.1, 32.5, 7.4, 25], [-37.6, -27, 8, 14], [34.6, -21.2, 7, 3]]) {
     const s = Math.sign(x);
-    put(cuboid(w, 12, d), STONE, "cloister", x, 0, z);
-    put(prism(w + 0.5, 4, d), STONE, "cloister", x, 12, z);
-    put(pane(d - 1.5, 9.5, 2 * Math.max(1, Math.round(d / BAY_M)), 1, TRACERY), STONE, "cloister", x + s * (w / 2 + 0.1), 1.5, z, (s * Math.PI) / 2);
+    const stone = s > 0 ? OLD : STONE;
+    put(cuboid(w, 12, d), stone, "cloister", x, 0, z);
+    put(prism(w + 0.5, 4, d), stone, "cloister", x, 12, z);
+    put(pane(d - 1.5, 9.5, 2 * Math.max(1, Math.round(d / BAY_M)), 1, TRACERY), stone, "cloister", x + s * (w / 2 + 0.1), 1.5, z, (s * Math.PI) / 2);
   }
 }
 
@@ -711,25 +876,6 @@ function wing(side: number): BufferGeometry {
     return [side * Math.cos(f) * r * 1.25, y * 9.4 * (1 - 0.22 * Math.abs(k - 0.5) * 2 * y), Math.sin(f) * r];
   };
   return loft([0, 0.25, 0.5, 0.75, 1].map((y) => [0, 0.25, 0.5, 0.75, 1].map((k) => at(y, k))), undefined, undefined, true);
-}
-
-/** Portal of the Nativity facade: pointed arches of rough stone, one inside the other, deeper and darker towards the door. Facing z. */
-function cave(w: number, h: number, doorW: number, doorH: number, seed: number): BufferGeometry {
-  const [steps, points] = [6, 20];
-  // -1 is the wall behind, 0 the rim, then inwards.
-  const depth = [-1, 0, 1, 2, 3, 4, 5, 6];
-  const rings = depth.map((k) => {
-    const t = Math.max(0, k) / steps;
-    const [ww, hh] = [w + (doorW - w) * t ** 0.8, h + (doorH - h) * t ** 0.62];
-    return Array.from({ length: points + 1 }, (_, j): P3 => {
-      const x = (2 * j) / points - 1;
-      const y = hh * (1 - Math.abs(x) ** 2.4);
-      const rough = k < 0 || k === steps || !j || j === points ? 0 : dice(seed * 131 + k * 17 + j * 29) - 0.5;
-      return [ww * x * (1 + 0.16 * rough), Math.max(0, y * (1 + 0.07 * rough)), k < 0 ? 0 : 6.4 * (1 - t) ** 1.2 * (1 - 0.4 * (y / h)) + 1.6 * rough + 0.3];
-    });
-  });
-  // Lighter and darker patches instead of the many figures and leaves.
-  return loft(rings, (i, j) => [(0.55 * Math.max(0, depth[i])) / steps + 0.3 * (dice(seed * 7 + i * 41 + j * 13) - 0.35), 0], () => SHADE, true);
 }
 
 /** Pointed arch, w to each side and h high, facing z. */
@@ -861,12 +1007,14 @@ export function elphiModel(ring: number[]): Model {
   };
 }
 
-/** Colours every run of vertices from its token. */
+/** Colours every run of vertices from its token, or from two mixed. */
 export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange[], tokens: Tokens): void {
   const color = geometry.getAttribute("color") as BufferAttribute;
   const c = new Color();
+  const second = new Color();
   for (const r of ranges) {
     c.set(tokens[r.key]);
+    if (r.mix) c.lerp(second.set(tokens[r.mix[0]]), r.mix[1]);
     for (let i = r.start; i < r.start + r.count; i++) color.setXYZ(i, c.r, c.g, c.b);
   }
   color.needsUpdate = true;
@@ -1122,13 +1270,44 @@ function drawGrain(m: MeshLambertMaterial): (tokens: Tokens) => void {
   return (tokens) => sheets.value.forEach((c, i) => c.set(tokens[SHEETS[i]]));
 }
 
-/** How dark an opening is, as a share of the stone around it. */
+/** How dark an opening is, as a share of the stone around it: between the louvres of the bell towers, and everywhere else. */
+const DEEP_SHADE = 0.8;
 const OPENING_SHADE = 0.52;
+const RHOMB_SHADE = 0.35;
+
+const CARVE = `
+varying vec3 vCarve;
+varying float vEast;
+/** Soft box around the middle of a cell, half as wide and high as \`size\`. */
+float slot(vec2 off, vec2 size, vec2 px) {
+  vec2 e = 1.0 - smoothstep(size - px, size + px, off);
+  return e.x * e.y;
+}
+/** Soft ellipse around the middle of a cell. */
+float oval(vec2 off, vec2 size, vec2 px) {
+  float w = length(px / size);
+  return 1.0 - smoothstep(1.0 - w, 1.0 + w, length(off / size));
+}
+/** Uneven stone between 0 and 1, patches of this size (m). Even where they get smaller than a pixel. */
+float patches(vec3 spot, float size) {
+  vec3 at = spot / size, i = floor(at), f = smoothstep(0.0, 1.0, fract(at));
+  vec4 low, high;
+  for (int k = 0; k < 4; k++) {
+    vec3 c = i + vec3(mod(float(k), 2.0), 0.0, floor(float(k) / 2.0));
+    low[k] = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    high[k] = fract(sin(dot(c + vec3(0.0, 1.0, 0.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  }
+  vec4 v = mix(low, high, f.y);
+  float wide = max(max(fwidth(at.x), fwidth(at.y)), fwidth(at.z));
+  return mix(mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.z), 0.5, smoothstep(0.35, 0.9, wide));
+}
+`;
 
 /**
  * Openings of the Sagrada Família (attribute `carve`: column, row, kind), drawn like the grain without a triangle more.
  * Where a row gets smaller than a few pixels the wall takes their mean brightness, so towers keep their tone and nothing
- * flickers.
+ * flickers. The Nativity facade never gets the sun of the scene, so its walls are also lit a little from the east by how
+ * they stand (vEast), or nothing of its relief could be seen.
  */
 function drawCarve(m: MeshLambertMaterial): (tokens: Tokens) => void {
   const paint = drawGrain(m);
@@ -1136,44 +1315,54 @@ function drawCarve(m: MeshLambertMaterial): (tokens: Tokens) => void {
   m.onBeforeCompile = (s, renderer) => {
     grain.call(m, s, renderer);
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 carve;\nvarying vec3 vCarve;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCarve = carve;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCarve;").replace(
+      .replace("#include <common>", "#include <common>\nattribute vec3 carve;\nvarying vec3 vCarve;\nvarying float vEast;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCarve = carve;\nvEast = max(dot(normal, vec3(0.8, 0.35, -0.49)), 0.0);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${CARVE}`).replace(
       "#include <lights_lambert_fragment>",
-      `if (vCarve.z > 4.5) diffuseColor.rgb *= 1.0 - vCarve.x;
-      else if (vCarve.z > 0.5) {
+      `int kind = int(vCarve.z + 0.5);
+      if (kind == ${SHADE}) {
+        float stone = 0.55 * patches(vSpot, 1.5) + 0.45 * patches(vSpot + 31.0, 0.6);
+        diffuseColor.rgb *= (1.0 - vCarve.x) * (1.0 + 2.0 * vCarve.y * (stone - 0.5));
+      } else if (kind > 0) {
         vec2 px = max(fwidth(vCarve.xy), 1e-4);
-        vec2 off = abs(fract(vCarve.xy) - 0.5);
+        vec2 cell = fract(vCarve.xy);
+        vec2 off = abs(cell - 0.5);
         float near = 1.0 - smoothstep(0.3, 0.75, max(px.x, px.y));
-        float hole;
-        float mean;
-        if (vCarve.z < 1.5) {
-          vec2 e = 1.0 - smoothstep(vec2(0.24, 0.36) - px, vec2(0.24, 0.36) + px, off);
-          hole = e.x * e.y;
-          mean = 0.35;
-        } else if (vCarve.z < 2.5) {
-          float d = off.x / 0.26 + off.y / 0.42;
+        float hole, mean, dark = ${OPENING_SHADE};
+        if (kind == ${SLATS}) {
+          // Ladders of openings between the ribs, their rungs in half shade, each a bit higher than the one beside it.
+          vec2 at = vec2(off.x, abs(fract(vCarve.y + 0.4 * floor(vCarve.x)) - 0.5));
+          hole = 0.4 * slot(vec2(at.x, 0.0), vec2(0.34, 1.0), px) + 0.6 * slot(at, vec2(0.34, 0.32), px);
+          mean = 0.53;
+          dark = ${DEEP_SHADE};
+        } else if (kind == ${RHOMB}) {
           float w = px.x / 0.26 + px.y / 0.42;
-          hole = 1.0 - smoothstep(1.0 - w, 1.0 + w, d);
+          hole = 1.0 - smoothstep(1.0 - w, 1.0 + w, off.x / 0.26 + off.y / 0.42);
           mean = 0.22;
-        } else if (vCarve.z < 3.5) {
-          float w = length(px) / 0.4;
-          hole = 1.0 - smoothstep(1.0 - w, 1.0 + w, length(off) / 0.4);
+          dark = ${RHOMB_SHADE};
+        } else if (kind == ${ROUND}) {
+          hole = oval(off, vec2(0.4), px);
+          mean = 0.5;
+        } else if (kind == ${SLOT}) {
+          // A tall slot, below it a short one.
+          hole = max(slot(vec2(off.x, abs(cell.y - 0.66)), vec2(0.21, 0.3), px), slot(vec2(off.x, abs(cell.y - 0.15)), vec2(0.21, 0.12), px));
+          mean = 0.35;
+          dark = 0.72;
+        } else if (kind == ${ROSE}) {
+          vec2 at = cell - 0.5;
+          float r = length(at);
+          float bar = min(r * abs(sin(6.0 * atan(at.y, at.x))) / 6.0, r - 0.07);
+          hole = oval(off, vec2(0.46), px) * smoothstep(0.012, 0.012 + px.x, bar);
           mean = 0.5;
         } else {
-          float y = fract(vCarve.y);
-          vec2 size = vec2(0.13, 0.29);
-          float w = length(px / size);
-          float lancet = 1.0 - smoothstep(1.0 - w, 1.0 + w, length(vec2(off.x - 0.2, y - 0.34) / size));
-          size = vec2(0.24, 0.13);
-          w = length(px / size);
-          hole = max(lancet, 1.0 - smoothstep(1.0 - w, 1.0 + w, length(vec2(off.x, y - 0.82) / size)));
+          hole = max(oval(vec2(off.x - 0.2, cell.y - 0.34), vec2(0.13, 0.29), px), oval(vec2(off.x, cell.y - 0.82), vec2(0.24, 0.13), px));
           mean = 0.33;
         }
         // The wall between two ribs lies in their shade, also on the side away from the sun.
-        if (vCarve.z < 2.5) diffuseColor.rgb *= 1.0 - 0.2 * mix(0.5, 1.0 - 2.0 * off.x, 1.0 - smoothstep(0.3, 0.75, px.x));
-        diffuseColor.rgb *= 1.0 - ${OPENING_SHADE.toFixed(2)} * mix(mean, hole, near);
+        if (kind == ${SLATS} || kind == ${RHOMB}) diffuseColor.rgb *= 1.0 - 0.2 * mix(0.5, 1.0 - 2.0 * off.x, 1.0 - smoothstep(0.3, 0.75, px.x));
+        diffuseColor.rgb *= 1.0 - dark * mix(mean, hole, near);
       }
+      diffuseColor.rgb *= 0.8 + 0.42 * vEast;
       #include <lights_lambert_fragment>`,
     );
   };
