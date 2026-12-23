@@ -1,11 +1,12 @@
 // Browser side of the pinboard (docs/tasks/024-claude-pinnwand-gast.md). Everything users write goes out via textContent.
 import { loadSupabase } from "../lib/supabase";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { QUICK, checkBody, deleteMessage, feed, postMessage } from "../lib/live/guest";
+import { QUICK, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
 import { deleteSighting } from "../lib/live/seen";
 import { guestStore, watchRace } from "../lib/live/page";
 import { fmtClock, fmtDay } from "../lib/format";
 import { fieldErr, guestPrompt } from "./guest-prompt";
+import { rowList, setText, type Row } from "./row-list";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 
@@ -20,9 +21,11 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
   const quick = $("quick");
   const hint = $("board-hint");
 
+  /** The line from Pinboard.astro, it stands there as long as there are no messages. */
+  const none = board.querySelector<HTMLElement>(".empty")!;
   const client = await loadSupabase();
   if (!client) {
-    empty("Die Pinnwand ist gerade nicht erreichbar.");
+    none.textContent = "Die Pinnwand ist gerade nicht erreichbar.";
     return;
   }
   const db = client;
@@ -31,52 +34,50 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
   let state: LiveState = emptyState();
   let busy = false;
 
-  function empty(text: string) {
-    const p = document.createElement("p");
-    p.className = "empty body-5";
-    p.textContent = text;
-    board.replaceChildren(p);
+  function row(): Row<FeedItem> {
+    let item: FeedItem;
+    const d = document.createElement("div");
+    const h = document.createElement("div");
+    h.className = "h";
+    const b = document.createElement("b");
+    const sp = document.createElement("span");
+    sp.className = "caption-5";
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "x";
+    x.innerHTML = ICON_X; // fixed icon, no user input
+    x.onclick = async () => {
+      const r = await (item.kind === "seen" ? deleteSighting(db, item.id) : deleteMessage(db, item.id));
+      fieldErr(msgText, msgErr, r.error ?? "");
+    };
+    h.append(b, sp, x);
+    const t = document.createElement("div");
+    t.className = "t";
+    d.append(h, t);
+    return {
+      el: d,
+      update(m) {
+        item = m;
+        d.className = `msg body-5${m.kind === "seen" ? " seen" : ""}`;
+        setText(b, m.mine ? "Du" : m.name);
+        setText(sp, `${fmtDay(m.at, tz)} ${fmtClock(m.at, tz)}`);
+        const label = m.kind === "seen" ? "Sichtung löschen" : "Nachricht löschen";
+        x.hidden = !m.mine;
+        x.setAttribute("aria-label", label);
+        x.title = label;
+        setText(t, m.text);
+      },
+    };
   }
+  const drawBoard = rowList(board, row, none, $("board-h"));
 
   function render() {
     const items = feed(state, guests.get()?.id ?? null);
-    if (state.status === "loading" && !items.length) return empty("Pinnwand lädt.");
-    hint.hidden = state.status !== "offline" || !items.length;
+    const offline = state.status === "offline";
+    hint.hidden = !offline || !items.length;
     hint.textContent = "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast.";
-    if (!items.length) return empty(state.status === "offline" ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
-    board.replaceChildren(
-      ...items.map((m) => {
-        const d = document.createElement("div");
-        d.className = `msg body-5${m.kind === "seen" ? " seen" : ""}`;
-        const h = document.createElement("div");
-        h.className = "h";
-        const b = document.createElement("b");
-        b.textContent = m.mine ? "Du" : m.name;
-        const sp = document.createElement("span");
-        sp.className = "caption-5";
-        sp.textContent = `${fmtDay(m.at, tz)} ${fmtClock(m.at, tz)}`;
-        h.append(b, sp);
-        if (m.mine) {
-          const x = document.createElement("button");
-          x.type = "button";
-          x.className = "x";
-          x.innerHTML = ICON_X; // fixed icon, no user input
-          const label = m.kind === "seen" ? "Sichtung löschen" : "Nachricht löschen";
-          x.setAttribute("aria-label", label);
-          x.title = label;
-          x.onclick = async () => {
-            const r = await (m.kind === "seen" ? deleteSighting(db, m.id) : deleteMessage(db, m.id));
-            fieldErr(msgText, msgErr, r.error ?? "");
-          };
-          h.append(x);
-        }
-        const t = document.createElement("div");
-        t.className = "t";
-        t.textContent = m.text;
-        d.append(h, t);
-        return d;
-      }),
-    );
+    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
+    drawBoard(items);
   }
 
   const prompt = guestPrompt($<HTMLFormElement>("board-guest"), db, setBusy);

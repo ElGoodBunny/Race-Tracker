@@ -22,9 +22,10 @@ import {
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
 import { guestStore, watchRace } from "../lib/live/page";
-import { emptyState, type LiveState } from "../lib/live/supabase";
+import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { fieldErr } from "./guest-prompt";
+import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
@@ -252,41 +253,40 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     if (!r.error) splitTime.value = "";
   });
 
-  function renderSplits() {
-    const rows = officialSplits(state.checkpoints);
-    if (!rows.length) {
-      const li = document.createElement("li");
-      li.className = "none";
-      li.textContent = "Noch keine offiziellen Zeiten eingetragen.";
-      cpList.replaceChildren(li);
-      return;
-    }
-    cpList.replaceChildren(
-      ...rows.map((c) => {
-        const li = document.createElement("li");
-        const name = document.createElement("span");
-        name.textContent = points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`;
-        const time = document.createElement("span");
-        time.className = "mono";
-        time.textContent = c.net_sec ? fmtDur(c.net_sec) : "·";
-        const x = document.createElement("button");
-        x.type = "button";
-        x.className = "x";
-        x.innerHTML = ICON_X; // fixed icon, no user input
+  function splitRow(): Row<CheckpointRow> {
+    let id = "";
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    const time = document.createElement("span");
+    time.className = "mono";
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "x";
+    x.innerHTML = ICON_X; // fixed icon, no user input
+    x.title = "Löschen";
+    // Not x.disabled while busy: a disabled button loses the focus.
+    x.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      const r = await deleteSplit(db, id);
+      setBusy(false);
+      fieldErr(splitTime, splitErr, r.error ?? "");
+    };
+    li.append(name, time, x);
+    return {
+      el: li,
+      update(c) {
+        id = c.id;
+        setText(name, points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`);
+        setText(time, c.net_sec ? fmtDur(c.net_sec) : "·");
         x.setAttribute("aria-label", `Zeit bei ${name.textContent} löschen`);
-        x.title = "Löschen";
-        x.disabled = busy;
-        x.onclick = async () => {
-          setBusy(true);
-          const r = await deleteSplit(db, c.id);
-          setBusy(false);
-          fieldErr(splitTime, splitErr, r.error ?? "");
-        };
-        li.append(name, time, x);
-        return li;
-      }),
-    );
+      },
+    };
   }
+  const noSplits = document.createElement("li");
+  noSplits.className = "none";
+  noSplits.textContent = "Noch keine offiziellen Zeiten eingetragen.";
+  const drawSplits = rowList(cpList, splitRow, noSplits, $("split-add-h"));
 
   // ---------- race settings, admin only ----------
 
@@ -363,7 +363,7 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     finBtn.disabled = busy || !race?.actual_start || !!race.finished_at;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
-    renderSplits();
+    drawSplits(officialSplits(state.checkpoints));
     if (role?.admin) fillCfg();
   }
 
