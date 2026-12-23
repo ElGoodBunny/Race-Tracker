@@ -98,6 +98,17 @@ describe("live estimate", () => {
     expect(Math.abs(late(6000))).toBeLessThan(0.6);
   });
 
+  it("start pressed 3 to 10 min after the mat: the forecast is right from the first km on, not 20 to 30 minutes early", () => {
+    for (const late of [180, 300, 600]) {
+      // 5:20 /km from the mat on, the button comes `late` seconds after it. Real finish: 13500 s after the mat.
+      const rows = watch(5, 13000, 320).map((r) => ({ ...r, km: Math.min(DIST, ((Date.parse(r.recorded_at) - START) / 1000 + late) / 320) }));
+      for (const sec of [60, 600, 1500, 3600, 9000]) {
+        const est = estimator()(race(), [], rows.filter((r) => Date.parse(r.recorded_at) <= at(sec)), at(sec));
+        expect(Math.abs(est.finishAt - at(13500 - late)) / 60_000, `pressed ${late} s late, after ${sec} s`).toBeLessThan(1);
+      }
+    }
+  });
+
   it("after a hole the measured km counts at once, while the view still fades", () => {
     const est = estimator()(race(), [], watch(3600, 3700, 300), at(3700)); // the watch starts mid-race
     expect(est.live?.measured).toBe(true);

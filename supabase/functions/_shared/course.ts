@@ -54,10 +54,20 @@ const BACKTRACK_KM = 0.2;
 const FAR_M = 30;
 
 /**
+ * For live positions: the runner is at the start line no earlier than this, in race time. Not 0, the start button may
+ * come some minutes after the mat, and then the first position is already hundreds of metres down the course.
+ */
+export const LIVE_LINE_S = -600;
+
+/**
  * Project every sample onto the route. The search window follows the previous match,
  * so out-and-back sections and crossings resolve to the right side of the course.
+ * lineAt: race time at which the runner may have been at the start line at the earliest (LIVE_LINE_S). Without it the
+ * first sample lands on the closest place of the whole course. A start block 250 m behind the line in Barcelona is
+ * closer to km 19 than to the line, and km never goes back. Known limit: a first position that comes more than half an
+ * hour after the start and still from the block, by then km 19 is within MAX_SPEED.
  */
-export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceIsPerLeg = true): ReplaySample[] {
+export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceIsPerLeg = true, lineAt = -Infinity): ReplaySample[] {
   const local = makeLocal(course.route[0]);
   const xy = (p: LatLng) => local.toXY(p[0], p[1]);
   const pts = course.route.map(xy);
@@ -70,8 +80,8 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
     // Nobody runs faster than 8 m/s. A match further ahead is capped at that, and every metre
     // beyond it counts like a metre off the route. So at a turn, where out and back lie on top
     // of each other, the way back only wins once the runner can really be there.
-    const dt = i ? input.time[i] - input.time[i - 1] : 0;
-    const maxKm = i === 0 ? Infinity : lastKm + (dt * MAX_SPEED) / 1000;
+    const dt = input.time[i] - (i ? input.time[i - 1] : lineAt);
+    const maxKm = lastKm + (dt * MAX_SPEED) / 1000;
     let best = { cost: Infinity, km: lastKm, seg };
     const search = (from: number, to: number) => {
       for (let s = from; s <= to; s++) {
@@ -111,7 +121,7 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
 /** Up to 1 km the target pace counts, from 5 km on the measured one, in between it goes over. */
 const PACE_FROM_KM = 1;
 const PACE_FULL_KM = 5;
-/** Points up to here are before the start mat or on it: the start button is pressed early or late by some seconds. */
+/** Points up to here are before the start mat or on it: the start button is pressed early by some seconds or minutes. */
 const MAT_KM = 0.05;
 /** The limits of estimate(). */
 const MIN_PACE = 160;
@@ -119,9 +129,14 @@ const MAX_PACE = 600;
 /**
  * Seconds per km for the way ahead, at race time t and km. The plain average since the start multiplies every second
  * lost in the crowd of the first km: 30 s there would be more than 10 minutes at km 30. Card, spots and the panel of the 3D view take this one.
+ * The way counts from the mat. When the first point is further than MIN_PACE allows, the button came after the mat, so
+ * the way counts from that point: from 0 every runner would look minutes too fast.
  */
 export function forecastPace(points: readonly ReplaySample[], t: number, km: number, targetPace: number): number {
-  const mat = points[points.findIndex((p) => p.km > MAT_KM) - 1] ?? { t: 0, km: 0 };
+  const i = points.findIndex((p) => p.km > MAT_KM);
+  const line = points[i - 1] ?? { t: 0, km: 0 };
+  const first = points[i];
+  const mat = first && first.t - line.t < (first.km - line.km) * MIN_PACE ? first : line;
   const run = km - mat.km;
   const w = Math.max(0, Math.min(1, (run - PACE_FROM_KM) / (PACE_FULL_KM - PACE_FROM_KM)));
   const pace = w ? targetPace + ((t - mat.t) / run - targetPace) * w : targetPace;

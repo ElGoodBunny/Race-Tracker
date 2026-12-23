@@ -3,7 +3,7 @@
 // and never moves the runner back when late points arrive. Which watch or poller wrote the rows does not matter.
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { latLngAt, type CourseData } from "../course";
-import { projectOnCourse, type ReplaySample } from "../replay";
+import { LIVE_LINE_S, projectOnCourse, type ReplaySample } from "../replay";
 import { mixedSource, type CardAnchors, type MixOptions, type Sample } from "./source";
 import { REOPEN_MS, onReturn } from "./supabase";
 
@@ -118,6 +118,7 @@ function sourcePoints(rows: readonly TelemetryRow[], source: string, startMs: nu
       altitude: located.map((p) => p.alt as number),
     },
     false,
+    LIVE_LINE_S,
   ).map((p) => ({ ...p, hr: p.hr ?? null, cad: p.cad ?? null, alt: p.alt ?? null }));
 }
 

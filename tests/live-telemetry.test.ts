@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import replay from "../public/data/hamburg-2026/replay.json";
+import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import hamburgJson from "../src/content/races/hamburg-2026.json";
 import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
@@ -19,6 +20,17 @@ const row = (t: number, over: Partial<TelemetryRow> = {}): TelemetryRow => {
   return { recorded_at: iso(t), source: "livetrack", km: null, lat, lng, hr: 150, cadence: 170, altitude: 12, distance_m: null, ...over };
 };
 const opts = { staleS: 30, course: hamburg, targetSec: 12600 };
+
+const barcelona = barcelonaJson.course as unknown as CourseData;
+/** A position from the phone, without a course km. */
+const phoneAt = (t: number, [lat, lng]: readonly [number, number]) => row(t, { source: "phone", lat, lng, hr: null, cadence: null });
+/** This many metres behind the start line, on the line of the first stretch. */
+function behindStart(back: number): [number, number] {
+  const [[lat, lng], [lat1, lng1]] = barcelona.route;
+  const kx = Math.cos((lat * Math.PI) / 180);
+  const f = back / 111320 / Math.hypot((lng1 - lng) * kx, lat1 - lat);
+  return [lat - (lat1 - lat) * f, lng - (lng1 - lng) * f];
+}
 
 describe("rowsToPoints", () => {
   it("puts rows in race time, drops the ones before the start and sorts them", () => {
@@ -46,6 +58,30 @@ describe("rowsToPoints", () => {
   it("projects right when the rows begin in the middle of the race", () => {
     const rows = [row(3000), row(3010), row(3300)];
     expect(rowsToPoints(rows, START, hamburg).map((p) => p.km)).toEqual([10, 10.033, 11].map((k) => expect.closeTo(k, 1)));
+  });
+
+  it("waiting in the start block behind the line is km 0, not km 19 where the course comes past again", () => {
+    for (const back of [150, 250, 300]) {
+      const rows = [...[5, 10, 400].map((t) => phoneAt(t, behindStart(back))), ...[600, 605].map((t) => phoneAt(t, latLngAt(barcelona, (t - 590) / 320)))];
+      const km = rowsToPoints(rows, START, barcelona).map((p) => p.km);
+      expect(km.slice(0, 3), `${back} m`).toEqual([0, 0, 0]);
+      expect(km.slice(3), `${back} m`).toEqual([10 / 320, 15 / 320].map((k) => expect.closeTo(k, 2)));
+      expect(statsPoints(rows, START, barcelona).map((p) => p.km), `${back} m`).toEqual(km);
+    }
+  });
+
+  it("start pressed minutes after the mat: the first point is where the runner is, not at the line", () => {
+    for (const late of [180, 300, 600]) {
+      const rows = [5, 10, 15].map((t) => phoneAt(t, latLngAt(barcelona, (t + late) / 320)));
+      expect(rowsToPoints(rows, START, barcelona).map((p) => p.km), `${late} s`).toEqual([5, 10, 15].map((t) => expect.closeTo((t + late) / 320, 2)));
+    }
+  });
+
+  it("the phone sends for the first time in the middle of the race", () => {
+    for (const t of [600, 3000, 9000]) {
+      const rows = [t, t + 5].map((x) => phoneAt(x, latLngAt(barcelona, x / 320)));
+      expect(rowsToPoints(rows, START, barcelona).map((p) => p.km), `${t} s`).toEqual([t, t + 5].map((x) => expect.closeTo(x / 320, 2)));
+    }
   });
 
   it("drops rows without position and km", () => {

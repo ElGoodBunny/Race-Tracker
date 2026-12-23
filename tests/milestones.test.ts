@@ -98,6 +98,23 @@ describe("milestones", () => {
     expect(Math.abs(late.t - 3200)).toBeLessThan(15);
   });
 
+  it("waiting behind the line, where the course comes past again at km 19, announces nothing", () => {
+    const [[lat, lng], [lat1, lng1]] = c.route;
+    const f = 250 / 111320 / Math.hypot((lng1 - lng) * Math.cos((lat * Math.PI) / 180), lat1 - lat);
+    const block = watch(400, 5, "phone").map((r) => ({ ...r, km: null, lat: lat - (lat1 - lat) * f, lng: lng - (lng1 - lng) * f }));
+    expect(points(block, 400).at(-1)!.km).toBe(0);
+    expect(newestMilestone(race(), points(block, 400), [], at(400))).toMatchObject({ id: "start" });
+  });
+
+  it("start pressed 5 min after the mat: km 5 at the right moment, the finish not half an hour early", () => {
+    const rows = watch(1400, 5, "phone").map((r) => gps(r, r.km! + 300 / 320));
+    const m = newestMilestone(race(), points(rows, 1400), [], at(1400))!;
+    expect(m).toMatchObject({ id: "km5" });
+    expect(Math.abs(m.t - 1300)).toBeLessThan(15);
+    // Real finish 13500 s after the mat, so 13200 s after the button.
+    expect(Math.abs(m.t + (42.195 - 5) * m.pace - 13200)).toBeLessThan(120);
+  });
+
   it("splits left over from a rehearsal and typos do not count", () => {
     expect(newestMilestone(race(), points(watch(6010), 6010), [split(5, 1500, -90000), split(40, 6000, -86000)], at(6010))).toMatchObject({ id: "km15" });
     expect(newestMilestone(race(), points(watch(9610), 9610), [split(40, 600, 9000)], at(9610))).toMatchObject({ id: "km30" });

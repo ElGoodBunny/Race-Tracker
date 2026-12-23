@@ -3,7 +3,7 @@
 
 import type { ReplaySample } from "../../supabase/functions/_shared/course.ts";
 
-export { projectOnCourse, type ReplaySample, type StreamInput } from "../../supabase/functions/_shared/course.ts";
+export { LIVE_LINE_S, projectOnCourse, type ReplaySample, type StreamInput } from "../../supabase/functions/_shared/course.ts";
 
 /** Sample at time t (seconds since start), linear between neighbours. */
 export function sampleAt(samples: ReplaySample[], t: number): ReplaySample {
