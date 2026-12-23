@@ -12,7 +12,7 @@
 // roofs and the gables, and where exactly everything stands, are an approximation on the axes of the OSM outline.
 //
 // Sagrada Família close up (package 082), a second model with what stands at the end of 2026. Read on 23.12.2026, "B" are
-// the booklets on sagradafamilia.org (B10 of 27.02.2026):
+// the booklets on sagradafamilia.org (B10 of 27.02.2026), "WP" is the article above:
 //   State: Jesus tower complete since 20.02.2026 (WP), of the Glory facade only the base pillars (domusweb.it 15.07.2026),
 //     north sacristy, lanterns on the roofs and the four Glory towers still to come (ara.cat 06/2026), chapel of the
 //     Assumption under construction until 2027 (ara.cat). None of these is drawn, except the pillars
@@ -23,7 +23,7 @@
 //     white glazed ceramic and glass (sagradafamilia.org, blog.sagradafamilia.org)
 //   Mary: stone crown 6 m with twelve iron stars, shaft 18 m in white and blue mosaic, star 7.5 m (sagradafamilia.org)
 //   Evangelists: ox, lion, eagle, angel (B10), icosahedron in ochre and gold, white book, white wings 9 m (sagradafamilia.org)
-//   Naves: 30, 45 and 60 m high, bays of 7.5 m, 90 m long, transept 60 m (B1, B4, B9), six pediments with a basket of
+//   Naves: 30, 45 and 60 m high (B9), bays of 7.5 m (B4), 90 × 60 m outside (WP), six pediments with a basket of
 //     fruit on each side and which fruit stands where (B6, blog.sagradafamilia.org), grapes and wheat on the middle nave (B6)
 //   Nativity facade: three portals framed by stalactites, two columns, trumpeting angels, cypress (B6), white doves
 //     (blog.sagradafamilia.org), red tau cross (bluffton.edu). Passion facade: six columns that lean in, eighteen above

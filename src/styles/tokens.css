@@ -35,7 +35,7 @@
   --ocean:#9FCDE2; --ocean-wave:#B9DDEC; --surf:#FFFFFF;
   /* 3D landmarks (src/lib/view3d/landmarks.ts): stone, sand like `building:colour=tan` in OSM */
   --landmark:#D9C29B;
-  /* Sagrada Família close up: weathered stone of the old parts, pale stone of the new towers, white glazed ceramic */
+  /* Sagrada Família close up: darker stone of the oldest parts, pale stone of the new towers, white glazed ceramic */
   --landmark-old:#BB9E74; --landmark-new:#EFE2C8; --landmark-glaze:#FFFFFF;
   /* Elbphilharmonie: brick and glass, mixed as in the legacy (signal with ink, water with surface) */
   --landmark-brick:#6F2D16; --landmark-glass:#DAE8F0;
