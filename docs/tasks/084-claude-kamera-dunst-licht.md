@@ -1,6 +1,6 @@
 # 084 Kamera, Dunst und Licht an den Wahrzeichen
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/084-kamera-dunst
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
@@ -73,6 +73,56 @@ Belegte Fehler, alle in der Zeile `const depth = …` in `view.ts`:
 ## Rückfragen
 
 ## Ergebnis
+**Erledigt**
+- `Pose` hat ein Feld `depth`, gelesen mit `depthOf` (ohne Angabe `dist`). Das Rig rechnet es für Folgen, Moment, Schwenk, Flug und freie Kamera, `view.ts` wendet es nur noch an. Die lange Zeile `const depth = …`, `heldDepth` und `GLANCE_DEPTH_M` sind weg, `momentDepth` steht in `camera.ts` und gilt für Moment und Schwenk
+- Bäume gehen nach `depthOf(pose)`. `closeUp` in `stats()` kommt aus den sichtbaren Meshes (`near` an `createLandmarks`)
+- Schwenk zu Türmen: Anteil 1,1 und Blickpunkt 90 m, mit 16° wie bei allen anderen, `TOWER_TILT` ist weg. Der Anteil kommt als `share` in `look` mit. Die Prüfung auf Häuser rechnet mit dem Abstand, den die Kamera auf diesem Gerät hat (`Rig.reach`), der Umkreis wächst mit
+- Tests zuerst rot (17 Fälle, dazu 2 bei den Bäumen), jetzt 1.086 grün. Die Fälle zu `momentDepth` sind unverändert nach `tests/moment.test.ts` umgezogen
+
+**Die fünf Fehler, vorher und nachher** (1280 × 640 Zeichenfläche, eigene Uhr mit 60 Bildern je Sekunde)
+1. km 13,7 angefasst, dann dreimal herausgezoomt: Dunst ab 833 m blieb fest, die Kirche war beim dritten Mal weg. Jetzt 1.333, 2.133, 3.413 m, die Kirche bleibt im Bild
+2. km 32,9 angefasst: Dunst sprang von 643 auf 833 m, nach der Sagrada auf 611 m. Jetzt 917 vorher und nachher, auch nach der Sagrada
+3. Bei 400 m angefasst und gedreht: Tiefe sprang von 230 auf 400 m. Jetzt 230 auf allen 101 Bildern, kein Wechsel von Modell oder Kacheln. Das Hin und Her selbst habe ich im alten Stand nur als einmaligen Wechsel nachgestellt
+4. Flug in die Übersicht und zurück ab km 13,7 und 32,9: 54 und 4 von 75 Bildern mit unter 10 Aufrufen, jetzt 0 und 0
+5. `landmarks.setNear(…)` gelöscht: `e2e/follow-budget` wird rot (Detailmodell erwartet, nicht gezeichnet)
+
+Dazu: Beim Verlassen des Moments sprang die Tiefe in einem Bild um 142 %, jetzt höchstens um 7 % (1,5 m Strecke je Bild). In den Schwenks sind es bis 14 % (Arc de Triomf), vorher bis 12 %.
+
+**Dreiecke im Folgemodus**, alle 10 m, 976 Punkte je Zeile, höchster Wert vorher und nachher
+| | vorher | nachher |
+|---|---|---|
+| Desktop normal | 112.304 (km 13,86) | 110.272 (km 13,87) |
+| Desktop ganz herausgezoomt | 117.394 (km 25,29) | 117.394 (km 25,29) |
+| Handy normal | 92.851 (km 13,90) | 93.007 (km 13,90) |
+| Handy ganz herausgezoomt | 84.964 (km 13,84) | 92.764 (km 13,84) |
+
+- Ganze Strecke alle 10 m: kein Punkt über 120.000. Am engsten ist km 40,47 am Desktop ganz herausgezoomt mit 119.958, vorher genauso. Dort steht kein Schwenk
+- Fahrt Bild für Bild durch Moment und vier Schwenks (gedämpfte Kamera): höchstens 114.851 (km 25,29, herausgezoomt)
+- Freie Kamera, an 24 Stellen angefasst, bis zu dreimal heraus: höchstens 343.201 (km 32,86, Desktop), am Handy 193.139. Bis zu fünfmal: 391.678
+- Hamburg: höchstens 70.780
+
+**Torre Glòries im Bild**, alle 10 m von km 32,6 bis 33,1 (51 Punkte): Spitze in der freien Fläche, obere Turmhälfte und Läufer ohne Haus davor
+- Desktop vorher 0, nachher 16 (km 32,81 bis 32,96). Handy vorher 0, nachher 14 (km 32,82 bis 32,95). Hafentürme: 0 auf 24 und 0 auf 22 von 50
+- Lage bei vollem Gewicht (km 32,83 bis 32,91), gerechnet mit `projector`: Handy Spitze 15 bis 27 px unter dem oberen Rand der freien Fläche (der liegt 8 px unter den Karten), Turm 155 bis 166 px hoch, Füße des Läufers 28 px über dem unteren Rand (8 px über dem Panel). Desktop 57 bis 67 px, 184 bis 202 px, 40 px. Vorher lag die Spitze am Handy 103 bis 110 px über dem oberen Rand, am Desktop 50 bis 65 px
+- Bei km 32,75 und 33,0 kommt und geht der Schwenk gerade (Gewicht 0,36 und 0,27), dort liegt die Spitze noch über dem Bild und nur der Fuß des Turms ist zu sehen
+- Niedrige Bauten: Gewichte über die Strecke gleich wie vorher, an beiden Geräten
+
+**Geprüft**
+- `npm run check` 0 Fehler, `npm test` 1.086 grün, `npm run build` grün
+- e2e grün: follow-budget (3), race-page, pinch, center, free-area, scrub, dazu labels, theme, upcoming
+- Bilder angesehen, hell und dunkel, Handy und Desktop: km 13,75, 26,9, 32,75, 32,85, 32,92, 33,0
+
+**Abweichungen vom Entwurf**
+- Türme: 1,1 statt 1 und 90 statt 70 m. Mit 1, 70 m und 16° liegt die Spitze am Handy 20 px hinter den Karten. Mit 12° bleibt sie frei, dafür steht ab 190 m vor dem Turm ein Haus vor dem Läufer. Mit 1,1, 90 m und 16° passt beides, und der eine Winkel gilt für alle
+- Die Tiefe am Wahrzeichen ist bei einem Achtel des Gewichts erreicht, nicht bei einem Viertel, und mischt wie der Abstand auf dem Logarithmus. Mit einem Viertel kam die Fahrt in den Moment, ganz herausgezoomt, auf 122.971 Dreiecke (km 13,48). Die Messung alle 10 m sieht das nicht, weil die Kamera dort schon ausgependelt ist
+- Ferne Bäume gehen zwischen 230 und 300 m Kameraabstand nach und nach statt bei 300 m alle auf einmal (am Handy verschwanden bis zu 1.300 in einem Bild). Die Höchstzahlen bleiben
+- `moment.ts` und `scene.ts` brauchten keine Änderung
+
+**Offen und nicht geprüft**
+- Bildrate auf echten Geräten. Die Prüfung auf Häuser läuft jetzt einmal je Bau, wenn der Läufer kommt, hier unter 20 ms, statt für alle beim Laden
+- Zebrastreifen (`details.ts`) und Wassertische (`water.ts`) gehen weiter nach `pose.dist` und fehlen am Handy in Moment und Turmschwenk ab 400 m. Beide Dateien stehen nicht auf der Liste
+- Ändert sich die Fenstergröße mitten im Schwenk, kann sich das Gewicht in einem Bild ändern
+- `docs/decisions/2026-12-23-wahrzeichen-detail.md` nennt noch `momentDepth` in `view.ts`
 
 ## Tore
 
