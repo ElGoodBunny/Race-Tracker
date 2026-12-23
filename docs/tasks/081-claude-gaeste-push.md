@@ -51,7 +51,7 @@ Einspielen und Deployen im echten Projekt, Mails, Apple ID, die Datenschutzseite
 ## Einrichten
 Erst wenn PR 7 (Datenschutz) gemergt und um den Text aus der Entscheidung ergänzt ist. Keys und Dashboards fasst nur Dima an.
 
-Stand 23.12.2026: Meldungen 1 bis 5 sind erledigt, die Function antwortet mit dem Geheimnis aus dem Vault mit 200, der Zeitplan läuft jede Minute. `PUBLIC_VAPID_KEY` steht bei Cloudflare. Offen: Probe auf dem iPhone (7) und Google.
+Stand 23.12.2026: Meldungen 1 bis 7 sind erledigt. Die Startmeldung ging an drei angemeldete Geräte raus, danach ist der Start zurückgesetzt. Die Meldungen für Kilometer und Ziel sind im echten Betrieb noch nicht ausgelöst worden. Google 1 bis 4 sind eingetragen. Offen: Probe der Anmeldung mit Google.
 
 ### Meldungen
 1. Migration `20261222000000_push.sql` einspielen (Claude, nach Dimas Go)
@@ -77,8 +77,8 @@ Stand 23.12.2026: Meldungen 1 bis 5 sind erledigt, die Function antwortet mit de
 ### Google
 1. In der Google Cloud Console einen OAuth-Client vom Typ Webanwendung anlegen, Weiterleitungs-URI `https://msgwsxheifvxxatepxeo.supabase.co/auth/v1/callback`
 2. Supabase, Authentication: Google einschalten, Client-ID und Secret eintragen, "Allow manual linking" einschalten. Sonst scheitert die Anmeldung für alle, die schon als Gast geschrieben haben
-3. Prüfen, dass die Adressen der Rennseiten unter Redirect URLs stehen
-4. Cloudflare, Build-Variable `PUBLIC_GOOGLE_LOGIN` auf `1`, neu bauen
+3. Google Auth Platform: unter Branding Startseite, Datenschutz-Link und Domain eintragen (kein Logo, das löst eine Prüfung aus), dann unter Zielgruppe die App veröffentlichen. Im Testmodus kommen nur eingetragene Testnutzer rein. Zieht die Seite um, die Adressen dort nachziehen. Prüfen, dass die Adressen der Rennseiten unter Redirect URLs stehen
+4. Cloudflare, Build-Variable `PUBLIC_GOOGLE_LOGIN` auf `1`, auch direkt bei der Vorschau `phase-2`, neu bauen
 
 ## Tore
 
