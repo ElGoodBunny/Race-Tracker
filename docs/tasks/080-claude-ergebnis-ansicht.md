@@ -1,6 +1,6 @@
 # 080 Ergebnisseite: eingefärbte Strecke im Abschnitt Zeiten
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/080-ergebnis-ansicht (von `phase-2`)
 Roadmap: VISION 5, Ergebnisseite. Klasse Oberfläche, Risiko normal
 

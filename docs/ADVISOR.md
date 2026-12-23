@@ -1,4 +1,6 @@
-# Fable 5.2 als Advisor (verfügbar bis 16.11.2026)
+# Fable 5.2 als Advisor
+
+Stand 23.12.2026: Fable ist weiter verfügbar. Die Angaben zum 16.11. unten sind überholt, die Checkpoints bleiben als Liste der Fragen stehen.
 
 ## Einrichtung in Claude Code
 Bis 16.11.: Opus arbeitet, Fable berät. In der Session:
