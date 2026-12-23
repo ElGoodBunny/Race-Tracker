@@ -76,6 +76,27 @@ export function raceEstimate(race: RaceRow | null, checkpoints: CheckpointRow[],
   return estimate(i.state, i.checkpoints, i.distanceKm, now);
 }
 
+export interface LiveRun {
+  /** Wall time race time 0 stands for. */
+  startMs: number;
+  finishedMs: number | null;
+  /** The start button was pressed. Otherwise startMs is the planned start. */
+  pressed: boolean;
+}
+
+/**
+ * From when to when the page runs live, null while the 3D view shows the recording. The same start as in `est`, so a
+ * forgotten or late start button leaves card and view together (docs/decisions/2026-12-23-start-ohne-knopf.md).
+ * Without a pressed start it is live only while the estimate runs, and at an official finish. Not before the planned
+ * start, not once the estimate is stale, not without a race row, and not for a race with a result in the race file.
+ */
+export function liveRun(race: RaceRow | null, est: Estimate, plan: RacePlan): LiveRun | null {
+  if (!race) return null;
+  if (race.actual_start) return { startMs: est.t0, finishedMs: time(race.finished_at), pressed: true };
+  if (est.phase === "pre" || est.phase === "stale" || plan.netSec) return null;
+  return { startMs: est.t0, finishedMs: est.phase === "done" ? est.finishAt : null, pressed: false };
+}
+
 /** Passed like in the legacy list (finish, or the estimate is at or past the spot), otherwise the arrival in ms. */
 export function spotEta(est: Estimate, km: number): { passed: boolean; at: number | null } {
   if (est.phase === "done" || km <= est.km) return { passed: true, at: null };

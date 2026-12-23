@@ -1,7 +1,7 @@
 // Client side of LiveStage.astro: clock, source, view, HUD and controls (docs/tasks/017-claude-einbau-rennseite.md).
 // Used by /dev/live and, loaded on demand, by the race page. Everything about 3D lives in src/lib/view3d.
 import { nearestKm, type CourseData } from "../lib/course";
-import { tapSpotKm } from "../lib/live/spots";
+import { liveRun, raceEstimate, raceInputs, tapSpotKm, type LiveRun } from "../lib/live/spots";
 import { fmtAgo, fmtDur, fmtIn, fmtKm, fmtPace } from "../lib/format";
 import { createClock, type Speed } from "../lib/live/clock";
 import { createSpotTracker, type Spot } from "../lib/live/events";
@@ -17,14 +17,13 @@ import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, typ
 import { loadSupabase } from "../lib/supabase";
 import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
 import { forecastPace } from "../lib/live/live-estimate";
-import { raceInputs } from "../lib/live/spots";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
 import { headLine, lastOfficialSplit, liveDot, splitText, startText } from "../lib/live/hud";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
 
-type Race = { slug: string; city: string; note: string; targetSec: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
+type Race = { slug: string; city: string; note: string; targetSec: number; netSec?: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
 const el = (id: string) => document.getElementById(id)!;
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 /** Like json, but null when the file is missing or broken: optional data must not stop the view. */
@@ -80,9 +79,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const clock = createClock(source.duration);
   /**
    * Race page after the start (docs/tasks/048-claude-live-client.md): the real clock and the rows of public.telemetry
-   * instead of the demo. Null while the demo runs: before the start, without Supabase and on /dev/live.
+   * instead of the demo. Null while the demo runs: before the start, without Supabase and on /dev/live (liveRun).
    */
-  let live: { startMs: number; finishedMs: number | null } | null = null;
+  let live: LiveRun | null = null;
   let telemetry: TelemetryRow[] = [];
   /** Race time of the newest known point, for the real age of the data in the HUD. */
   let newestT: number | null = null;
@@ -132,11 +131,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (first && !fadeIn) tracker.reset(liveSource.sampleAt(t).km);
     refreshMode();
   }
-  /** Start, finish or reset from the race row. Without a start the demo runs as before. */
-  function setLive(startIso: string | null, finishedIso: string | null) {
-    const startMs = startIso ? Date.parse(startIso) : NaN;
-    const next = Number.isFinite(startMs) ? { startMs, finishedMs: finishedIso ? Date.parse(finishedIso) : null } : null;
-    if (next?.startMs === live?.startMs && next?.finishedMs === live?.finishedMs) return;
+  /** Start, finish or reset, from liveRun. With null the demo runs as before. */
+  function setLive(next: LiveRun | null) {
+    if (next?.startMs === live?.startMs && next?.finishedMs === live?.finishedMs && next?.pressed === live?.pressed) return;
     const entering = !!next !== !!live || next?.startMs !== live?.startMs;
     live = next;
     if (entering) {
@@ -180,17 +177,18 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   };
   const total = race.course.km[race.course.km.length - 1];
   el("hud-total").textContent = `/ ${fmtKm(total)} km`;
-  /** Last race row from Supabase or the hook, for bib, block and planned start. */
+  /** Last race row and checkpoints from Supabase or the hook, for bib, block, planned start and liveRun. */
   let raceRow: RaceRow | null = null;
+  let raceCheckpoints: CheckpointRow[] = [];
   /** Text of the last official split, "" without one (065). */
   let splitLine = "";
   /**
    * Bib and block like hero and shirt: from Supabase once set there, else from the race file (058).
-   * Then the start in the race's time zone: the actual one live, the planned one before and in the replay (065).
+   * Then the start in the race's time zone: the actual one once pressed, else the planned one, also in the replay (065).
    */
   function showWho() {
     const who = hudWho(raceBib(race.bib, raceRow?.bib), raceBib(race.block, raceRow?.start_block));
-    const text = headLine(who, startText(live?.startMs, raceRow?.planned_start ?? race.plannedStart, race.timezone ?? "Europe/Berlin"));
+    const text = headLine(who, startText(live?.pressed ? live.startMs : null, raceRow?.planned_start ?? race.plannedStart, race.timezone ?? "Europe/Berlin"));
     putMixed("hud-who", text);
     el("hud-who").hidden = !text;
   }
@@ -496,18 +494,21 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   // deleted ones lose it, a new spot behind the runner counts as passed without confetti (events.ts).
   const supabase = stage.dataset.live === "spots" ? loadSupabase() : null;
   /** Values of the race file where the database has none, as the status card takes them (status.ts). */
-  const plan = { plannedStart: race.plannedStart ?? "", targetSec: race.targetSec, distanceKm: total };
+  const plan = { plannedStart: race.plannedStart ?? "", targetSec: race.targetSec, distanceKm: total, netSec: race.netSec };
+  /** Live or recording, by the clock too: without a pressed start the planned one counts, and no row changes then. */
+  const followClock = () => raceRow && setLive(liveRun(raceRow, raceEstimate(raceRow, raceCheckpoints, plan, Date.now()), plan));
   /** Race row and checkpoints from watchRace: start and finish, the anchors of the view, bib and block. */
   function applyRace(row: RaceRow | null, checkpoints: CheckpointRow[]) {
     const next = row ? { ...raceInputs(row, checkpoints, plan, Date.now()), leadS: LIVE_DELAY_S } : undefined;
     const changed = JSON.stringify(next) !== JSON.stringify(card);
     card = next;
+    raceRow = row;
+    raceCheckpoints = checkpoints;
     // A new start builds the live source with the new card, otherwise the shown km fades over to it.
-    if (row) setLive(row.actual_start, row.finished_at);
+    followClock();
     if (changed && live) liveSource.setCard(card, timeAt(performance.now()));
     bib = raceBib(race.bib, row?.bib);
     if (bibFont) view.setBib(bib);
-    raceRow = row;
     showWho();
     // Last official split, shown by showHud (065).
     const split = lastOfficialSplit(checkpoints);
@@ -521,6 +522,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       el("next-block").hidden = !spots.length;
       applyRace(s.race, s.checkpoints);
     });
+    setInterval(followClock, 1000);
     // Own channel for the rows of the watch, a row every few seconds (048), shared with the status card and the spots.
     watchRows(db, race.slug, (rows) => {
       telemetry = rows;
@@ -643,7 +645,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       telemetry(startIso: string | null, rows: TelemetryRow[], finishedIso: string | null = null) {
         telemetry = rows;
         rowsLoaded = true;
-        setLive(startIso, finishedIso);
+        if (raceRow) raceRow = { ...raceRow, actual_start: startIso, finished_at: finishedIso };
+        setLive(startIso ? { startMs: Date.parse(startIso), finishedMs: finishedIso ? Date.parse(finishedIso) : null, pressed: true } : null);
         applyTelemetry();
       },
       /**
@@ -652,7 +655,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
        */
       race(row: Partial<RaceRow>, checkpoints: CheckpointRow[] = []) {
         const iso = (ms: number | null | undefined) => (ms == null ? null : new Date(ms).toISOString());
-        const base: RaceRow = { slug: race.slug, runner_name: "", planned_start: race.plannedStart ?? null, actual_start: iso(live?.startMs), finished_at: iso(live?.finishedMs), target_sec: null, bib: null, start_block: null, distance_km: total, updated_at: "" };
+        const base: RaceRow = { slug: race.slug, runner_name: "", planned_start: race.plannedStart ?? null, actual_start: iso(live?.pressed ? live.startMs : null), finished_at: iso(live?.finishedMs), target_sec: null, bib: null, start_block: null, distance_km: total, updated_at: "" };
         applyRace({ ...base, ...row }, checkpoints);
       },
       /** Weather rows as if loaded from Supabase, to check the live card without a project (031). */
