@@ -399,6 +399,7 @@ function chainCoast(ways: { id: number; g: GeoPoint[] }[]): { ids: number[]; g: 
  * The sea as water areas. OSM draws the coast as lines (natural=coastline) with the land on the left.
  * The lines are joined, clipped to the download box and closed along the box edge, so the sea stays on the right.
  * A coast ring inside the box is an island. A coast that ends inside the box cannot be closed and is reported.
+ * If no coast crosses the box, the race is on an island and the whole box is sea around it.
  */
 function seaAreas(ways: { id: number; g: GeoPoint[] }[], box: Box, toXY: (p: GeoPoint) => [number, number], warn: (msg: string) => void) {
   const { x0, y0, x1, y1 } = box;
@@ -440,6 +441,7 @@ function seaAreas(ways: { id: number; g: GeoPoint[] }[], box: Box, toXY: (p: Geo
 
   const runs: [number, number][][] = [];
   const islands: [number, number][][] = [];
+  let complete = true;
   for (const c of chainCoast(ways)) {
     let pts = c.g.map(toXY);
     const closed = samePoint(c.g[0], c.g[c.g.length - 1]);
@@ -448,6 +450,7 @@ function seaAreas(ways: { id: number; g: GeoPoint[] }[], box: Box, toXY: (p: Geo
       continue;
     }
     if (!closed) {
+      complete = false;
       if (inBox(pts[0]) || inBox(pts[pts.length - 1])) {
         warn(`coastline way ${c.ids.join(", ")}: ends inside the box, dropped`);
         continue;
@@ -499,6 +502,13 @@ function seaAreas(ways: { id: number; g: GeoPoint[] }[], box: Box, toXY: (p: Geo
     }
     ring.push(ring[0]);
     sea.push({ ring: ring.flat(), holes: [] });
+  }
+
+  // Without a run nothing says on which side the sea is, so flood the box only if all of the coast is there and forms
+  // islands (counter-clockwise, a ring the other way round has the water inside) with the start, the origin, on one.
+  const isLand = (r: [number, number][]) => r.slice(1).reduce((a, p, i) => a + r[i][0] * p[1] - p[0] * r[i][1], 0) > 0;
+  if (!runs.length && complete && islands.every(isLand) && islands.some((r) => insideXY(r.flat(), [0, 0]))) {
+    sea.push({ ring: [...corners, corners[0]].flatMap((c) => c.p), holes: [] });
   }
 
   for (const isl of islands) {
