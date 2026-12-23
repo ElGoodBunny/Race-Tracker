@@ -95,6 +95,17 @@ export function officialSplits(checkpoints: CheckpointRow[]): CheckpointRow[] {
   return checkpoints.filter((c) => c.src === "official").sort((a, b) => a.km - b.km);
 }
 
+/**
+ * What the list under the split form offers to delete: the official splits, for the admin also the sightings of the
+ * guests, newest first. Without fresh telemetry the last sighting moves the runner for everybody. RLS lets the crew
+ * delete no sightings of others, its own are on the pinboard.
+ */
+export function deletableCheckpoints(checkpoints: CheckpointRow[], role: Role | null): CheckpointRow[] {
+  const at = (c: CheckpointRow) => Date.parse(c.seen_at ?? c.created_at);
+  const seen = role?.admin ? checkpoints.filter((c) => c.src === "seen").sort((a, b) => at(b) - at(a)) : [];
+  return [...officialSplits(checkpoints), ...seen];
+}
+
 export async function loadRole(client: SupabaseClient, slug: string): Promise<Role> {
   const [admin, crew] = await Promise.all([client.rpc("is_admin"), client.rpc("is_crew", { slug })]);
   return { admin: !admin.error && admin.data === true, crew: !crew.error && crew.data === true };

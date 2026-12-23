@@ -95,3 +95,34 @@ test("Einstellungen: der Fokus bleibt auf der eingetragenen Zeit und wandert nac
   await expect(list).toContainText("Noch keine offiziellen Zeiten eingetragen.");
   expect(await focused(page)).toBe("split-add-h");
 });
+
+test("Einstellungen: der Admin löscht eine falsche Sichtung, die Crew sieht dort keine", async ({ page, browser }) => {
+  const rows = (iso: (sec: number) => string) => {
+    const row = (n: number, km: number, more: object) => ({ id: `00000000-0000-4000-b000-00000000000${n}`, race_slug: SLUG, km, net_sec: null, seen_at: null, author_name: "Anna", created_by: null, created_at: iso(3000 + n), ...more });
+    return [row(1, 5, { src: "official", net_sec: 1500, author_name: "Crew" }), row(2, 9.3, { src: "seen", seen_at: iso(3002) }), row(3, 38, { src: "seen", seen_at: iso(3003), author_name: "Ben" })];
+  };
+  const project = await fakeProject(page);
+  await project.signIn(ME, { is_anonymous: false, email: "admin@example.org" });
+  project.functions.is_admin = true;
+  project.tables.checkpoints = rows(project.iso);
+  await page.goto(`/${SLUG}#einstellungen`);
+  const list = page.locator("#cp-list");
+  await expect(list.getByRole("listitem")).toHaveCount(3, { timeout: 20_000 });
+  await expect(list.getByRole("listitem").nth(1)).toHaveText(/^km 38,0gesehen von Ben, \d\d:\d\d$/);
+  await list.getByRole("button", { name: "Sichtung von Ben bei km 38,0 löschen" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  expect(project.tables.checkpoints.map((c) => c.km)).toEqual([5, 9.3]);
+  expect(await focused(page)).toBe("Sichtung von Anna bei km 9,3 löschen");
+  await expect(page.locator("#board")).not.toContainText("km 38,0");
+
+  const other = await browser.newPage();
+  const crew = await fakeProject(other);
+  await crew.signIn(ME, { is_anonymous: false, email: "crew@example.org" });
+  crew.functions.is_crew = true;
+  crew.tables.checkpoints = rows(crew.iso);
+  await other.goto(`/${SLUG}#einstellungen`);
+  await expect(other.locator("#cp-list").getByRole("listitem")).toHaveCount(1, { timeout: 20_000 });
+  await expect(other.locator("#cp-list")).not.toContainText("gesehen");
+  await other.close();
+});

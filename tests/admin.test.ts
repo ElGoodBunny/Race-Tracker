@@ -6,6 +6,7 @@ import {
   canFinish,
   checkSettings,
   checkSplit,
+  deletableCheckpoints,
   deleteSplit,
   isoToLocal,
   localToIso,
@@ -120,10 +121,16 @@ describe("split entry", () => {
     expect(checkSplit("10", "52")).toEqual({ error: "Zeit als mm:ss oder h:mm:ss." });
     expect(checkSplit("", "52:30")).toEqual({ error: "Wähl einen Punkt." });
   });
+  const cp = (id: string, km: number, src: "official" | "seen", seen_at: string | null = null): CheckpointRow =>
+    ({ id, race_slug: SLUG, km, src, net_sec: src === "official" ? 60 * km * 5 : null, seen_at, created_by: "u", created_at: "", author_name: "" }) as CheckpointRow;
   it("lists official splits by km, sightings stay out", () => {
-    const cp = (id: string, km: number, src: "official" | "seen"): CheckpointRow =>
-      ({ id, race_slug: SLUG, km, src, net_sec: src === "official" ? 60 * km * 5 : null, seen_at: null, created_by: "u", created_at: "", author_name: "" }) as CheckpointRow;
     expect(officialSplits([cp("b", 10, "official"), cp("s", 7, "seen"), cp("a", 5, "official")]).map((c) => c.id)).toEqual(["a", "b"]);
+  });
+  it("offers the admin the sightings of the guests too, the newest first, the crew only what RLS lets it delete", () => {
+    const all = [cp("b", 10, "official"), cp("old", 30, "seen", "2027-03-14T08:00:00+00:00"), cp("new", 7, "seen", "2027-03-14T08:00:00.5+00:00"), cp("a", 5, "official")];
+    expect(deletableCheckpoints(all, { admin: true, crew: false }).map((c) => c.id)).toEqual(["a", "b", "new", "old"]);
+    expect(deletableCheckpoints(all, { admin: false, crew: true }).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(deletableCheckpoints(all, null).map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
 

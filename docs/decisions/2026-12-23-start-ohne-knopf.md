@@ -47,5 +47,5 @@ Schließt der Server den Kanal der Telemetrie, öffnet nach 10 s ein neuer, wie 
 - Ohne gedrückten Start zählt die Laufzeit nach "Ich bin im Ziel" ab dem geplanten Start, nicht ab der Matte. Die offizielle Zielzeit ersetzt sie.
 - Kommt der erste Punkt überhaupt erst über eine halbe Stunde nach dem Start und noch aus dem Block, kann er weiter bei km 19 landen. Drückt Dima an der Matte, beginnt alles neu.
 - Kommt nach einem späten Druck auch der erste Punkt spät (später, als der Druck zu spät war), fällt das nicht auf, und die Prognose bleibt zu früh.
-- Ohne frische Uhrdaten folgt die Seite der letzten Sichtung, für alle. Ein Gast kann den Läufer so an jeden km davor oder dahinter setzen, nur nicht ins Ziel.
+- Ohne frische Uhrdaten folgt die Seite der letzten Sichtung, für alle. Ein Gast kann den Läufer so an jeden km davor oder dahinter setzen, nur nicht ins Ziel. Als Admin löschst du eine falsche Sichtung in den Einstellungen unter den Zwischenzeiten. Die Crew darf das nicht, für sie steht sie dort auch nicht.
 - In den ersten 30 s nach dem Start steht 3D schon bei etwa 0,1 km, weil die Ansicht 30 s hinter der Uhr läuft. Danach sind beide gleich.

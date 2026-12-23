@@ -205,6 +205,11 @@ describe("official splits", () => {
     await as("authenticated", CREW, "delete from public.checkpoints where km = 8.1");
     expect(await seen()).toBe(1);
   });
+
+  it("lets the admin delete sightings of guests, a wrong one moves the runner for everybody", async () => {
+    await db.exec(`insert into public.checkpoints (race_slug, km, src, created_by) values ('hamburg-2026', 9.9, 'seen', '${GUEST}')`);
+    expect(await rowsAs("authenticated", ADMIN, "delete from public.checkpoints where km = 9.9 returning src")).toEqual([{ src: "seen" }]);
+  });
 });
 
 describe("race distance", () => {

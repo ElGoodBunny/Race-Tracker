@@ -1,16 +1,16 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
 import type { Session } from "@supabase/supabase-js";
-import { fmtDur } from "../lib/format";
+import { fmtClock, fmtDur, fmtKm } from "../lib/format";
 import {
   canFinish,
   checkEmail,
   checkSettings,
   checkSplit,
+  deletableCheckpoints,
   deleteSplit,
   isoToLocal,
   loadRole,
   loginRedirect,
-  officialSplits,
   saveSettings,
   sendMagicLink,
   setRaceTimes,
@@ -231,7 +231,7 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     }, ARM_MS);
   });
 
-  // ---------- official splits ----------
+  // ---------- official splits, for the admin also the sightings ----------
 
   splitForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -273,6 +273,12 @@ export async function startSettings(root: HTMLElement): Promise<void> {
       el: li,
       update(c) {
         id = c.id;
+        if (c.src === "seen") {
+          setText(name, `km ${fmtKm(c.km)}`);
+          setText(time, `gesehen von ${c.author_name}, ${fmtClock(Date.parse(c.seen_at ?? c.created_at), tz)}`);
+          x.setAttribute("aria-label", `Sichtung von ${c.author_name} bei km ${fmtKm(c.km)} löschen`);
+          return;
+        }
         setText(name, points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`);
         setText(time, c.net_sec ? fmtDur(c.net_sec) : "·");
         x.setAttribute("aria-label", `Zeit bei ${name.textContent} löschen`);
@@ -337,7 +343,7 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
-    drawSplits(officialSplits(state.checkpoints));
+    drawSplits(deletableCheckpoints(state.checkpoints, role));
     if (role?.admin) fillCfg();
   }
 

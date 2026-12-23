@@ -133,7 +133,8 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   input[aria-invalid="true"] { border-color: var(--bad); }
   .cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .cp-list :global(li) { display: flex; align-items: center; gap: var(--s100); padding-block: var(--s50); border-top: 1px solid var(--line); }
-  .cp-list :global(li .mono) { color: var(--muted); }
+  .cp-list :global(li span:first-child) { flex: none; }
+  .cp-list :global(li .mono) { color: var(--muted); overflow-wrap: anywhere; }
   .cp-list :global(li .x) { margin-left: auto; }
   .cp-list :global(li.none) { color: var(--muted); border-top: 0; }
   @media (max-width: 640px) {
