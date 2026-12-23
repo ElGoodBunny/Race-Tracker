@@ -2,6 +2,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { fmtDur } from "../lib/format";
 import {
+  canFinish,
   checkEmail,
   checkSettings,
   checkSplit,
@@ -28,7 +29,7 @@ import { turnstileWidget } from "./turnstile";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 const HASH = "#einstellungen";
-const OLD_CHECK_MS = 60_000;
+const CLOCK_MS = 60_000;
 /** The reset asks twice, like the legacy button. */
 const ARM_MS = 4000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
@@ -322,16 +323,18 @@ export async function startSettings(root: HTMLElement): Promise<void> {
 
   // ---------- state ----------
 
-  /** By the clock too: the section can stay open for hours. */
-  const showOld = () => (runOld.hidden = !startExpired(state.race, Date.now()));
+  /** What depends on the clock too: the section can stay open for hours. */
+  function showByClock() {
+    runOld.hidden = !startExpired(state.race, Date.now());
+    finBtn.disabled = busy || !canFinish(state.race, Date.now());
+  }
 
   function render() {
     const race = state.race;
-    showOld();
+    showByClock();
     // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
-    goBtn.disabled = busy || !race || !!race.actual_start;
-    finBtn.disabled = busy || !race?.actual_start || !!race.finished_at;
+    goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
     drawSplits(officialSplits(state.checkpoints));
@@ -343,5 +346,5 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     render();
   });
   render();
-  window.setInterval(showOld, OLD_CHECK_MS);
+  window.setInterval(showByClock, CLOCK_MS);
 }

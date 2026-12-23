@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  canFinish,
   checkSettings,
   checkSplit,
   deleteSplit,
@@ -169,21 +170,51 @@ describe("writes", () => {
 
 describe("startExpired", () => {
   const START = Date.parse("2027-03-14T07:30:00Z");
-  const race = (actual_start: string | null, finished_at: string | null = null) => ({ actual_start, finished_at });
+  const race = (actual_start: string | null, finished_at: string | null = null) => ({ planned_start: null, actual_start, finished_at });
   const pressed = race("2027-03-14T07:30:00+00:00");
   it("is the moment from which the server drops every point: 7 h after a pressed start without a finish", () => {
     expect(startExpired(pressed, START + 7 * 3600_000)).toBe(false);
     expect(startExpired(pressed, START + 7 * 3600_000 + 1)).toBe(true);
     expect(startExpired(pressed, START + 5 * 86400_000)).toBe(true);
     // The same border as in the function.
-    const w = raceWindow({ planned_start: null, ...pressed })!;
+    const w = raceWindow(pressed)!;
     expect([startExpired(pressed, w.to), startExpired(pressed, w.to + 1)]).toEqual([false, true]);
+  });
+  it("also for a finish from before the planned start, left over from a rehearsal: that closes the window too", () => {
+    const planned_start = "2027-03-14T07:30:00Z";
+    const at = START + 1800_000;
+    for (const actual_start of ["2027-03-13T11:30:00Z", null]) {
+      const old = { planned_start, actual_start, finished_at: "2027-03-13T11:35:00Z" };
+      expect(startExpired(old, at)).toBe(true);
+      expect(raceWindow(old)!.to).toBeLessThan(START);
+    }
+    expect(startExpired({ planned_start, actual_start: planned_start, finished_at: "2027-03-14T11:15:00Z" }, at)).toBe(false);
   });
   it("is quiet before the start, after a finish and without a row", () => {
     const late = START + 5 * 86400_000;
     expect(startExpired(race(null), late)).toBe(false);
     expect(startExpired(race("2027-03-14T07:30:00Z", "2027-03-14T11:05:00Z"), late)).toBe(false);
     expect(startExpired(null, late)).toBe(false);
+  });
+});
+
+describe("canFinish", () => {
+  const START = Date.parse("2027-03-14T07:30:00Z");
+  const race = (r: { actual_start?: string; finished_at?: string } = {}) => ({ planned_start: "2027-03-14T07:30:00Z", actual_start: null, finished_at: null, ...r });
+  it("with a pressed start always, until there is a finish", () => {
+    expect(canFinish(race({ actual_start: "2027-03-13T10:00:00Z" }), START - 3600_000)).toBe(true);
+    expect(canFinish(race({ actual_start: "2027-03-14T07:31:00Z", finished_at: "2027-03-14T11:15:00Z" }), START + 5 * 3600_000)).toBe(false);
+    expect(canFinish(null, START)).toBe(false);
+  });
+  it("without one from the planned start on, as long as the server takes positions, so the finish can close that window", () => {
+    expect(canFinish(race(), START - 1)).toBe(false);
+    expect(canFinish(race(), START)).toBe(true);
+    const at = START + 13500_000;
+    expect(canFinish(race(), at)).toBe(true);
+    expect(raceWindow(race({ finished_at: new Date(at).toISOString() }))!.to).toBe(at);
+    // Weeks later a stray tap would end the race of Hamburg with a time of 1400 hours.
+    const { to } = raceWindow(race())!;
+    expect([canFinish(race(), to), canFinish(race(), to + 1)]).toEqual([true, false]);
   });
 });
 

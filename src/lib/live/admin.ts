@@ -113,9 +113,27 @@ export async function setRaceTimes(client: SupabaseClient, slug: string, startAt
   return error ? { error: errorText(error) } : {};
 }
 
-/** A pressed start without a finish, so old that the server drops every point of watch and phone (raceWindow). */
-export function startExpired(race: Pick<RaceRow, "actual_start" | "finished_at"> | null, now: number): boolean {
-  return !!race?.actual_start && !race.finished_at && now - Date.parse(race.actual_start) > MAX_RACE_MS;
+type RaceTimes = Pick<RaceRow, "planned_start" | "actual_start" | "finished_at">;
+
+/**
+ * Old times that make the server drop every point of watch and phone (raceWindow): a pressed start without a finish from
+ * hours ago, or a finish from before the planned start, left over from a rehearsal.
+ */
+export function startExpired(race: RaceTimes | null, now: number): boolean {
+  if (!race) return false;
+  if (race.finished_at) return !!race.planned_start && Date.parse(race.finished_at) < Date.parse(race.planned_start);
+  return !!race.actual_start && now - Date.parse(race.actual_start) > MAX_RACE_MS;
+}
+
+/**
+ * "Ich bin im Ziel" needs a pressed start, or the planned one has passed: the finish closes the time in which positions
+ * are public (raceWindow). Once the server has closed it by itself, only the official time makes sense.
+ */
+export function canFinish(race: RaceTimes | null, now: number): boolean {
+  if (!race || race.finished_at) return false;
+  if (race.actual_start) return true;
+  const planned = race.planned_start ? Date.parse(race.planned_start) : NaN;
+  return now >= planned && now <= planned + MAX_RACE_MS;
 }
 
 export async function setSplit(client: SupabaseClient, slug: string, km: number, netSec: number): Promise<Result> {

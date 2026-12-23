@@ -19,6 +19,8 @@ interface Props {
 const { slug, timezone, plannedStart, targetSec, distanceKm, turnKm, bib, block } = Astro.props;
 const defaults = { plannedStart, targetSec, bib: bib ?? "", block: block ?? "" };
 const points = splitPoints(distanceKm, turnKm);
+// Without a key the page offers no messages, see Follow.astro.
+const push = !!import.meta.env.PUBLIC_VAPID_KEY;
 const city = timezone.split("/").pop()?.replace(/_/g, " ");
 ---
 
@@ -52,13 +54,14 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
         <h3 class="title-2">Rennen</h3>
         <div class="old" id="run-old" role="status" hidden>
           <p class="title-3">Gerade kommen keine Live-Daten auf die Seite</p>
-          <p class="body-6">Der Start ist über {MAX_RACE_MS / 3600_000} Stunden her und ein Ziel ist nicht eingetragen. Der Server verwirft deshalb alle neuen Punkte. Setz Start und Ziel zurück, bevor es wieder losgeht.</p>
+          <p class="body-6">Der Start ist über {MAX_RACE_MS / 3600_000} Stunden her und ein Ziel ist nicht eingetragen, oder das Ziel liegt vor dem geplanten Start. Der Server verwirft deshalb alle neuen Punkte. Setz Start und Ziel zurück, bevor es wieder losgeht.</p>
         </div>
         <div class="row">
           <button class="btn primary button-md" type="button" id="go-btn" disabled>Ich bin jetzt über die Startmatte</button>
           <button class="btn button-md" type="button" id="fin-btn" disabled>Ich bin im Ziel</button>
           <button class="btn button-md" type="button" id="reset-btn" disabled>Start und Ziel zurücksetzen</button>
         </div>
+        {push && <p class="hint body-6">Meldungen aufs Handy gehen erst raus, wenn der Start gedrückt ist.</p>}
         <p class="hint body-6" id="run-hint" role="status"></p>
       </div>
 
