@@ -6,9 +6,12 @@ interface Outside {
   points: number;
   outside: number;
   worst: number;
+  /** Right edge of the runner's label, in canvas pixels. */
+  label: number;
   free: { left: number; top: number; right: number; bottom: number };
 }
 
+/** km 29.9 is the easternmost part of the course, there the label of the runner used to lie under the camera bar. */
 async function measureOverview(page: Page): Promise<Outside> {
   await page.goto("/dev/live?race=barcelona-2027");
   await page.waitForFunction(() => (window as any).__live?.view);
@@ -17,6 +20,9 @@ async function measureOverview(page: Page): Promise<Outside> {
   await page.evaluate(() => {
     const L = (window as any).__live;
     L.pause();
+    let t = 0;
+    while (L.source.sampleAt(t).km < 29.9) t += 5;
+    L.seek(t);
     L.view.setMode("overview");
   });
   // Flight into the overview is 1.2 s.
@@ -39,7 +45,7 @@ async function measureOverview(page: Page): Promise<Outside> {
             const free = {
               left: 0,
               top: hud.bottom - c.top,
-              right: phone ? c.width : Math.min(panel.left, rect("bar").left) - c.left,
+              right: Math.min(phone ? c.right : panel.left, rect("bar").left) - c.left,
               bottom: phone ? panel.top - c.top : c.height,
             };
             let outside = 0;
@@ -52,7 +58,8 @@ async function measureOverview(page: Page): Promise<Outside> {
               if (d > 1) outside++;
               worst = Math.max(worst, d);
             }
-            resolve({ points: xy.length, outside, worst, free });
+            const label = document.querySelector(".label-runner")!.getBoundingClientRect().right - c.left;
+            resolve({ points: xy.length, outside, worst, label, free });
           },
           dispose() {},
         });
@@ -67,5 +74,6 @@ for (const [name, size] of [["Desktop", { width: 1280, height: 900 }], ["Handy",
     console.log(name, JSON.stringify(r));
     expect(r.points).toBeGreaterThan(100);
     expect(r.outside).toBe(0);
+    expect(r.label).toBeLessThanOrEqual(r.free.right);
   });
 }

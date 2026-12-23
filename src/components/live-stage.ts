@@ -8,6 +8,7 @@ import { createSpotTracker, type Spot } from "../lib/live/events";
 import { upcomingSpots } from "../lib/live/upcoming";
 import { mixedSource, replaySource, rescaleSource, type CardAnchors, type ReplayFile, type Sample, timeAtKm } from "../lib/live/source";
 import { createStats, finishForecast, passedLandmark } from "../lib/live/stats";
+import { withoutStalls } from "../lib/replay";
 import { detailsFor, type PackedDetails } from "../lib/details";
 import { unpackScene, type PackedScene } from "../lib/osm";
 import type { Mode } from "../lib/view3d/camera";
@@ -73,7 +74,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   const STALE_S = 30;
   const outages: [number, number][] = [];
   const known = () => points.filter((p) => !outages.some(([a, b]) => p.t >= a && p.t < b));
-  const build = () => mixedSource(known(), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
+  // The statistics keep every point, so the splits stay the ones of the result.
+  const build = () => mixedSource(withoutStalls(known()), { staleS: STALE_S, course: race.course, targetSec: race.targetSec });
   let source = build();
   let stats = createStats(known());
   const clock = createClock(source.duration);
@@ -437,9 +439,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   /**
    * What HUD, camera bar and panel cover of the view, so the camera aims at the rest (docs/tasks/013-claude-freie-flaeche.md).
    * Desktop: HUD on top, bar and panel on the right. Phone: HUD on top, the collapsed sheet at the bottom.
+   * On the phone the bar covers a corner on the right: the overview keeps clear of it, the runner stays in the middle.
    * An open sheet keeps the last value, it is only pulled up for a moment.
    */
-  let edges = { top: 0, right: 0, bottom: 0, left: 0 };
+  let edges = { top: 0, right: 0, bottom: 0, left: 0, overviewRight: 0 };
   function coveredEdges() {
     const panel = el("panel");
     if (panel.hidden || panel.classList.contains("open")) return edges;
@@ -449,9 +452,10 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const phone = p.width >= c.width - 1;
     const gap = 8;
     const top = Math.max(0, Math.round(hud.bottom - c.top + gap));
-    const right = phone ? 0 : Math.max(0, Math.round(c.right - Math.min(p.left, el("bar").getBoundingClientRect().left) + gap));
+    const bar = el("bar").getBoundingClientRect().left;
+    const covered = Math.max(0, Math.round(c.right - (phone ? bar : Math.min(p.left, bar)) + gap));
     const bottom = phone ? Math.max(0, Math.round(c.bottom - p.top + gap)) : 0;
-    edges = { top, right, bottom, left: 0 };
+    edges = { top, right: phone ? 0 : covered, bottom, left: 0, overviewRight: phone ? covered : 0 };
     return edges;
   }
   let opening = 0;
@@ -556,7 +560,6 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   play.addEventListener("click", () => setPlaying(!clock.playing));
   /** Jump to race time t (seconds), spots behind count as passed without an event. */
   const seekTo = (t: number) => {
-    clearTimeout(opening);
     clock.seek(t, performance.now());
     tracker.reset(source.sampleAt(t).km);
     // From the end back into the race "Noch einmal" becomes "Weiter" again.

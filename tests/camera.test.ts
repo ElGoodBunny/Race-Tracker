@@ -4,7 +4,7 @@ import raceJson from "../src/content/races/hamburg-2026.json";
 import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import {
-  FREE_TILT, freeTilt, FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
+  FREE_TILT, freeTilt, FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_MARGIN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
   FOV_DEG, ease, figureScale, fitOverview, metresForPixels, mixPose, pinOffset, pinScale, projector, viewFrame, turnToward, type Anchor, type Pose,
 } from "../src/lib/view3d/camera";
 import { pinProfile } from "../src/lib/figures";
@@ -91,6 +91,21 @@ describe("fitOverview", () => {
       }
     });
   }
+
+  it("keeps the course out of the covered part on the right, in the middle of the rest", () => {
+    // Phone: 62 of 390 px under the camera bar, wide frame so that the width decides.
+    const right = 62 / 390;
+    for (const tilt of [OVERVIEW_TILT, FLAT_TILT]) {
+      const t = makeTrack(bcnJson.course as unknown as CourseData, makeLocal((bcnJson.course as unknown as CourseData).route[0]));
+      const project = projector(fitOverview(t.xy, 1, OVERVIEW_MARGIN, FOV_DEG, tilt, right), 1);
+      const xs = t.xy.map(([x, y]) => project(x, y).x);
+      const edge = 1 - 2 * right;
+      expect(Math.max(...xs)).toBeLessThanOrEqual(edge - 0.9 * 0.08 * (1 - right));
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(-1 + 0.9 * 0.08 * (1 - right));
+      // One side sits on the margin: the free part is used.
+      expect(Math.max(Math.max(...xs) + right, -right - Math.min(...xs)) / (1 - right)).toBeCloseTo(0.92, 2);
+    }
+  });
 });
 
 describe("figure size", () => {

@@ -38,6 +38,21 @@ describe("createActors, confetti (package 015)", () => {
   });
 });
 
+describe("createActors, confetti and the graphics card", () => {
+  it("frees the buffers of the instances after a theme change and on dispose", () => {
+    const actors = createActors(track);
+    const freed: string[] = [];
+    const watch = (when: string) => actors.object!.traverse((c) => c instanceof InstancedMesh && c.addEventListener("dispose", () => freed.push(when)));
+    actors.setColors!(tokens, false);
+    watch("light");
+    actors.setColors!(tokens, true);
+    expect(freed).toEqual(["light", "light", "light"]);
+    watch("dark");
+    actors.dispose();
+    expect(freed.slice(3)).toEqual(["dark", "dark", "dark"]);
+  });
+});
+
 const at = (id: string, km: number, passed = false): SpotState => ({ id, name: id, km, passed, passedNow: passed });
 
 describe("createActors, confetti after a jump in time", () => {

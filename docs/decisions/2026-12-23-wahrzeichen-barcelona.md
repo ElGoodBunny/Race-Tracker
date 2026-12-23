@@ -27,7 +27,17 @@ Dima: Bäume standen an einigen Stellen mitten auf der Straße, das Männchen bl
 - **Bäume und Straßen** (`fitRoads` in `src/lib/view3d/geometry.ts`): In Barcelona standen 6.015 von 32.201 Bäumen auf einer gezeichneten Fahrbahn, 602 auf dem Band der Strecke. Die Bäume sind vermessene Punkte, die Breite der meisten Straßen ist nur aus der Straßenklasse geschätzt. Steht ein Baum bis 2,5 m innerhalb des Rands, wird die Straße so schmal gezeichnet, wie ihre Bäume es zeigen. Bäume tiefer in der Fahrbahn oder auf dem Streckenband entfallen
 - **Oberflächen** (`drawGrain` in `src/lib/view3d/landmarks.ts`): Backstein, Stein, Kacheln und Glasraster kommen als Muster aus dem Shader, ohne ein Dreieck mehr. Gilt auch für Sagrada Família und Elbphilharmonie
 - **Feinere Formen**: Torre Glòries mit feinerem Raster, Casa Batlló mit Erdgeschoss, Mosaikscheiben und Drachenrücken, Casa Milà mit Balkongittern, Kolumbus mit Reliefs, Figuren und Kugel, Arc de Triomf mit Wappen und Bändern, Monumental mit Bogenfenstern und Zinnen, Peix mit geflochtenen Bändern, Casa de les Punxes mit Bändern und Spitzen
-- **Stocken**: Im Code ist kein Hänger messbar. Schrittweise über die Schwenks gemessen braucht ein Bild im Median 1,8 ms Rechenzeit, der längste Ausreißer 4 ms (ohne Grafikkarte, kleines Fenster). Die Aufzeichnung aus Hamburg enthält einen echten Stopp von 10 s bei km 17, auf Barcelona umgerechnet km 34. Dort bleibt die Figur stehen. Ob es auf dem iPhone an der Grafikleistung liegt, ist offen
+- **Stocken**: Im Code ist kein Hänger messbar. Schrittweise über die Schwenks gemessen braucht ein Bild im Median 1,8 ms Rechenzeit, der längste Ausreißer 4 ms (ohne Grafikkarte, kleines Fenster). Die Figur blieb aber wirklich stehen: bei km 34, in der Aufzeichnung die Wende in Hamburg bei km 17. Dima lief dort weiter, nur die Zuordnung zur Strecke hing 10 s fest, weil Hin- und Rückweg einen Meter auseinanderliegen. Siehe unten. Ob es auf dem iPhone zusätzlich an der Grafikleistung liegt, ist offen
+
+## Zweite Nachbesserung nach der Prüfung (23.12.)
+- **Kein Stillstand an der Wende**: `withoutStalls` in `src/lib/replay.ts` lässt für die Anzeige Punkte weg, die langsamer als 1 m/s vorankommen, 2 von 1.500. Vorher auf Barcelona 7,5 s Stillstand und eine Pace von 12:30 bis 3:52, jetzt 7:06 bis 4:57. Die langsamen Stellen bei km 17,3 und 19,3 in Hamburg bleiben. `replay.json` und die Splits sind unverändert
+- **Pfeile auf dem Band gerade** (`squareBends`): 8 m vor und nach jedem Knick liegt ein gerader Querschnitt. Vorher waren die Pfeile auf 71 % der Strecke in Barcelona um mehr als 3 m schräg, jetzt auf 4 %, nur noch direkt in den Kurven
+- **Bäume**: Auch auf den Säumen am Meer und in den Tischen der Wasserstellen steht keiner mehr. Die Kronen dürfen weiter hineinragen, wie beim Band
+- **Zebrastreifen** sind höchstens so breit wie die gezeichnete Straße. 105 von 533 in Barcelona und 11 von 55 in Hamburg waren breiter
+- **Übersicht am Handy**: Die Strecke liegt links neben der Kameraleiste, das Schild des Läufers auch. Beim Folgen bleibt der Läufer in der Mitte
+- **km-Marke**: Sie ist weg, solange sie auf dem Läufer läge
+- **Ansicht fror ein**: Wer die Karte schnell aus dem Bild und zurück scrollte, konnte sie anhalten. Jetzt zählt der neueste Stand
+- **Spulen direkt nach dem Öffnen** hält den Flug zum Läufer nicht mehr auf
 
 ## Annahmen
 - Die Oberflächen sagen "Backstein" oder "Kacheln", sie zeigen nicht die echten Fugen

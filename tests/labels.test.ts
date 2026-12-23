@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDGE_PX, LABEL_GAP_PX, keepInside, kmMarks, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
+import { EDGE_PX, LABEL_GAP_PX, keepInside, kmMarks, onRunner, pinAt, placeLabels, type LabelBox } from "../src/lib/view3d/labels";
 
 // A label of 100 × 20 px whose anchor (bottom centre, LABEL_GAP_PX below the box) is at x, y.
 const box = (id: string, x: number, y: number, priority: number, w = 100, h = 20): LabelBox => ({ id, x, y, w, h, priority });
@@ -89,6 +89,35 @@ describe("keepInside (package 041)", () => {
 
   it("centres a label wider than the view", () => {
     expect(keepInside(30, 500, 400)).toBe(200);
+  });
+
+  it("keeps clear of what covers the right edge, also with the anchor under it", () => {
+    expect(keepInside(300, 100, 400, 60)).toBe(340 - 50 - EDGE_PX);
+    expect(keepInside(380, 100, 400, 60)).toBe(340 - 50 - EDGE_PX);
+    expect(keepInside(200, 100, 400, 60)).toBe(200);
+    expect(keepInside(200, 500, 400, 60)).toBe(170);
+  });
+});
+
+describe("onRunner: km marks while the runner passes", () => {
+  // He stands at 200, 400, his head 90 px higher, 25 px to each side. The mark is 46 x 20 px.
+  const mark = (x: number, y: number) => onRunner({ x, y, w: 46, h: 20 }, [200, 400], [200, 310], 25);
+
+  it("covers him from just ahead until it is behind his feet", () => {
+    expect(mark(200, 400)).toBe(true);
+    expect(mark(205, 330)).toBe(true);
+    expect(mark(200, 425)).toBe(true);
+  });
+
+  it("is free further ahead, behind him and beside him", () => {
+    expect(mark(200, 290)).toBe(false);
+    expect(mark(200, 400 + LABEL_GAP_PX + 20)).toBe(false);
+    expect(mark(250, 400)).toBe(false);
+  });
+
+  it("from above, where only the head shows", () => {
+    expect(onRunner({ x: 200, y: 400, w: 46, h: 20 }, [200, 400], [200, 398], 25)).toBe(true);
+    expect(onRunner({ x: 200, y: 370, w: 46, h: 20 }, [200, 400], [200, 398], 25)).toBe(false);
   });
 });
 

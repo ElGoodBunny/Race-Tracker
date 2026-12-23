@@ -9,10 +9,11 @@ import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import type { CourseData } from "../course";
 import type { Sample } from "../live/source";
 import type { Details } from "../details";
+import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -22,7 +23,7 @@ import { SIGHTS, SIGHT_TOKENS } from "./sights";
 import { lookAt, marksOf } from "./moment";
 import { DETAIL_TOKENS, createDetails } from "./details";
 import { SEA_TOKENS, createSea, seaLooks } from "./sea";
-import { createTrees } from "./trees";
+import { besideBand, createTrees } from "./trees";
 import { createWater } from "./water";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
@@ -246,11 +247,13 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   controls.addEventListener("change", onControlsChange);
 
   let insetKey = "";
+  let coveredRight = 0;
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const insets = o.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    const key = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left}`;
+    const { overviewRight = 0 } = insets;
+    const key = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left} ${overviewRight}`;
     if (!w || !h || (w === width && h === height && key === insetKey)) return;
     if (w !== width || h !== height) renderer.setSize(w, h, false);
     width = w;
@@ -263,8 +266,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     rig.setFov(free.fovDeg);
-    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg);
-    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT);
+    coveredRight = insets.right + overviewRight;
+    const share = overviewRight / Math.max(1, w - insets.left - insets.right);
+    const overview = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, OVERVIEW_TILT, share);
+    const above = fitOverview(track.xy, free.aspect, OVERVIEW_MARGIN, free.fovDeg, FLAT_TILT, share);
     rig.setOverview(overview, above);
     controls.maxDistance = Math.max(overview.dist, above.dist) * FREE_OUT;
     dirty = true;
@@ -342,6 +347,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       free: rig.free,
       width,
       height,
+      coveredRight,
       figureScale: figureScale(pose.dist, height, pose.tilt),
       pinScale: pinScale(pose.dist, height),
       animate,
@@ -369,15 +375,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   }
 
   let ready = false;
-  // Streets as narrow as their trees say, without the trees that would stand on a lane or on the course.
-  const fit = fitRoads(o.scene.trees, o.details?.streets ?? [], track.xy.flat(), RIBBON_M);
+  // Streets as narrow as their trees say, without the trees that would stand on a lane, on the course or on what lies beside it.
+  const fit = fitRoads(o.scene.trees, o.details?.streets ?? [], track.xy.flat(), RIBBON_M, { clear: besideBand(track, o.course), crossings: o.details?.crossings });
   const standing = new Set<string>();
   for (let i = 0; i < fit.trees.length; i += 2) standing.add(`${fit.trees[i]},${fit.trees[i + 1]}`);
   const palms: number[] = [];
   for (let i = 0, p = o.details?.palms ?? []; i < p.length; i += 2) if (standing.has(`${p[i]},${p[i + 1]}`)) palms.push(p[i], p[i + 1]);
   const seaLayer = createSea(o.scene, o.details?.sand ?? []);
   if (seaLayer) add(seaLayer);
-  if (o.details) add(createDetails({ ...o.details, streets: fit.streets }));
+  if (o.details) add(createDetails({ ...o.details, streets: fit.streets, crossings: fit.crossings }));
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
@@ -391,8 +397,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
 
   // Not visible or tab in the background: no frames at all.
   let onScreen = true;
-  const seen = new IntersectionObserver(([e]) => (onScreen = e.isIntersecting));
-  seen.observe(canvas);
+  const seen = watchOnScreen(canvas, (on) => (onScreen = on));
   renderer.setAnimationLoop((now) => {
     if (onScreen) frame(now);
   });

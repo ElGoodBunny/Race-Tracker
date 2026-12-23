@@ -31,3 +31,21 @@ export function sampleAt(samples: ReplaySample[], t: number): ReplaySample {
     alt: mix(a.alt, b.alt),
   };
 }
+
+/** Getting ahead slower than this (m/s) means the point is stuck, not that the runner walks: his slowest real stretch in Hamburg is 1.4. */
+const STALL_MS = 1;
+
+/**
+ * The points without those that are stuck on the course. Out and back lie within a metre of each other at a turn, there
+ * the projection can hold the km for a few seconds although the runner goes on (Hamburg km 17), and the figure would stop
+ * and then hurry. Every point less than STALL_MS ahead of the last kept one is left out, the last one stays.
+ * Only for a recording without real stops: a stop would be left out the same way.
+ */
+export function withoutStalls(points: readonly ReplaySample[]): ReplaySample[] {
+  const kept: ReplaySample[] = [];
+  points.forEach((p, i) => {
+    const last = kept.at(-1);
+    if (!last || i === points.length - 1 || (p.km - last.km) * 1000 >= STALL_MS * (p.t - last.t)) kept.push(p);
+  });
+  return kept;
+}
