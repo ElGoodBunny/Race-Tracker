@@ -11,6 +11,7 @@ Die Seite ist öffentlich erreichbar und nimmt Namen und Nachrichten von Gästen
 ## Worauf die Texte beruhen
 - Hosting: `wrangler.jsonc`. Datenbank: Supabase, Region `eu-central-1` (Frankfurt), abgefragt am 22.12.
 - Gastkonto, öffentlich lesbare Tabellen, Löschen: `supabase/migrations/`, `src/lib/live/guest.ts`
+- Zeitpunkte der letzten Einträge für das Schreiblimit: `guest_writes` in `supabase/migrations/20261223020000_guest_writes.sql`, höchstens 10 je Tabelle, weg mit dem Konto. Der Satz auf der Seite stimmt erst, wenn die Migration eingespielt ist
 - Turnstile erst beim Schreiben oder Anmelden: `docs/decisions/2026-11-25-turnstile.md`, `e2e/privacy.e2e.ts`
 - Browserspeicher: Sitzung von supabase-js, `live-opened` in `src/components/live-stage.ts`
 - Werte von Uhr und Handy: Pakete 073 und 072, dort gefiltert auf Rennfenster und Strecke. Das Fenster beginnt mit dem gedrückten Start, ohne ihn 10 min vor dem geplanten, und endet mit dem Ziel, spätestens 7 h nach dem Start (`raceWindow` in `supabase/functions/_shared/phone.ts`)
