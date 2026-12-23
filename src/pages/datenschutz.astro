@@ -1,0 +1,145 @@
+---
+// Privacy notice. Every statement describes what the code does today, the sources are listed in
+// docs/decisions/2026-12-22-rechtliches.md. A new provider, table or browser storage key needs a change here.
+import Fill from "../components/Fill.astro";
+import Legal from "../layouts/Legal.astro";
+import { isDraft, legalDetails } from "../lib/legal";
+
+const d = legalDetails();
+// The same switches as in Follow.astro: these parts stand here exactly when the race pages offer them.
+const push = !!import.meta.env.PUBLIC_VAPID_KEY;
+const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
+---
+
+<Legal title="Datenschutz" description="Welche Daten der Race Tracker verarbeitet, wofür und wie lange." draft={isDraft(d)}>
+  <p slot="intro" class="heading-6 muted">Zuschauen geht ohne Konto und ohne Namen. Erst wenn du etwas einträgst, speichert die Seite deinen Namen und deinen Eintrag, und beides ist öffentlich.</p>
+
+  <section>
+    <h2 class="heading-6">Verantwortlich</h2>
+    <div>
+      <address>
+        <Fill value={d.name} missing="Vorname und Nachname" /><br />
+        <Fill value={d.street} missing="Straße und Hausnummer" /><br />
+        <Fill value={d.city} missing="Postleitzahl und Ort" /><br />
+        E-Mail: {d.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : <Fill value={null} missing="E-Mail-Adresse" />}
+      </address>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Wenn du die Seite öffnest</h2>
+    <div>
+      <p>Die Seite liegt bei Cloudflare. Dein Browser übermittelt dabei technisch nötige Daten: IP-Adresse, Zeitpunkt, aufgerufene Adresse und Angaben zu Browser und Gerät. Ohne sie lässt sich die Seite nicht ausliefern und nicht gegen Angriffe schützen.</p>
+      <p>Auf einer Rennseite verbindet sich dein Browser außerdem mit der Datenbank bei Supabase. Von dort kommen Spots, Nachrichten, Zeiten, Wetter und die Live-Daten vom Rennen. Auch Supabase erhält dabei deine IP-Adresse und die technischen Angaben.</p>
+      <p>Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO. Mein Interesse ist, die Seite sicher und zuverlässig zu zeigen.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Wenn du etwas einträgst</h2>
+    <div>
+      <p>Beim ersten Eintrag gibst du einen Namen an, ein Spitzname reicht. Die Seite legt dann ein Gastkonto ohne E-Mail-Adresse und ohne Passwort an. Gespeichert werden:</p>
+      <ul>
+        <li>dein Name und eine zufällige Kennung</li>
+        <li>deine Spots mit Name und Kilometer</li>
+        <li>deine Nachrichten auf der Pinnwand</li>
+        <li>deine Sichtungen mit Kilometer und Uhrzeit</li>
+        <li>der Zeitpunkt jedes Eintrags</li>
+      </ul>
+      <p>Zu deiner Sitzung speichert Supabase außerdem IP-Adresse und Browserkennung. Diese beiden sind nicht öffentlich.</p>
+      <p>Alle, die die Seite öffnen, können die Angaben aus der Liste sehen. Ein Spot verrät, wo du am Renntag stehst. Schreib deshalb nichts hinein, was nicht jeder wissen soll. Deinen eigenen Standort fragt die Seite nie ab.</p>
+      <p>Eintragen ist freiwillig. Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO. Mein Interesse ist, dass sich alle an der Strecke finden und mich anfeuern können.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Schutz vor Bots</h2>
+    <div>
+      <p>Bevor ein Gastkonto entsteht oder ein Anmeldelink rausgeht, prüft Cloudflare Turnstile, ob ein Mensch davor sitzt. Das Skript lädt erst, wenn du etwas eintragen{push ? ", Meldungen einschalten" : ""} oder dich per E-Mail anmelden willst. Turnstile wertet unter anderem IP-Adresse, Browserkennung und Merkmale der verschlüsselten Verbindung aus. Dafür liest es Angaben aus deinem Browser. Das ist nötig, damit Bots das Eintragen und Anmelden nicht missbrauchen (§&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2 TDDDG).</p>
+      <p>Für die Prüfung arbeitet Cloudflare in meinem Auftrag. Um die Erkennung von Bots zu verbessern, nutzt Cloudflare die Daten auch in eigener Verantwortung. Mehr dazu steht in den <a href="https://www.cloudflare.com/de-de/turnstile-privacy-policy/">Hinweisen zu Turnstile</a>.</p>
+      <p>Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO. Mein Interesse ist, die Pinnwand frei von massenhaften Einträgen zu halten.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Speicher in deinem Browser</h2>
+    <div>
+      <p>Die Seite setzt selbst keine Cookies, misst keine Besuche und zeigt keine Werbung. Sie legt {push ? "drei" : "zwei"} Dinge in deinem Browser ab:</p>
+      <ul>
+        <li>Nach dem ersten Eintrag{push && ", dem Einschalten von Meldungen"} oder einer Anmeldung liegt deine Sitzung im lokalen Speicher. So bleibst du angemeldet und kannst deine Einträge wieder löschen.</li>
+        {push && <li>Schaltest du Meldungen ein, liegt dort ein kleines Programm, das sie anzeigt. Es bleibt, bis du die Daten dieser Seite in deinem Browser löschst.</li>}
+        <li>Solange der Tab offen ist, steht dort ein Vermerk, dass du die 3D-Ansicht schon gesehen hast. Dann startet sie beim nächsten Mal ohne Pause.</li>
+      </ul>
+      <p>Die Sitzung ist nötig, damit du angemeldet bleibst und deine Einträge löschen kannst (§&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2 TDDDG). Der Vermerk enthält nichts über dich und verschwindet mit dem Tab. Du kannst den Speicher jederzeit in deinem Browser leeren. Danach kannst du ältere Einträge nicht mehr selbst löschen, schreib mir dann einfach.</p>
+    </div>
+  </section>
+
+  {push && (
+    <section>
+      <h2 class="heading-6">Meldungen aufs Handy</h2>
+      <div>
+        <p>Schaltest du die Meldungen ein, legt die Seite ein Gastkonto ohne Namen und ohne E-Mail-Adresse an, falls du noch keines hast. Gespeichert werden die Adresse deines Browsers beim Push-Dienst, zwei Schlüssel zum Verschlüsseln und welche Meldung wann an dich ging. Nichts davon ist öffentlich.</p>
+        <p>Zugestellt werden die Meldungen vom Dienst deines Browsers, je nach Gerät von Apple, Google, Mozilla oder Microsoft. Der Inhalt ist verschlüsselt. Der Dienst erfährt aber, dass und wann du eine Meldung bekommst.</p>
+        <p>Rechtsgrundlage ist deine Einwilligung (Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;a DSGVO, §&nbsp;25 Abs.&nbsp;1 TDDDG). Du kannst sie jederzeit widerrufen, indem du die Meldungen auf der Rennseite ausschaltest. Dann werden Adresse, Schlüssel und Verlauf gelöscht.</p>
+      </div>
+    </section>
+  )}
+
+  {google && (
+    <section>
+      <h2 class="heading-6">Anmeldung mit Google</h2>
+      <div>
+        <p>Die Anmeldung ist freiwillig, alles andere geht auch ohne. Erst wenn du auf den Knopf tippst, wechselst du zu Google. Google teilt Supabase dann deinen Namen, deine E-Mail-Adresse, deine Kennung bei Google und die Adresse deines Profilbilds mit. Sie sind nicht öffentlich, auf der Pinnwand steht weiter nur der Name, den du selbst eingibst. Google erfährt, dass du dich hier anmeldest.</p>
+        <p>Rechtsgrundlage ist deine Einwilligung (Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;a DSGVO). Zum Widerruf reicht eine E-Mail an mich, dann lösche ich das Konto.</p>
+      </div>
+    </section>
+  )}
+
+  <section>
+    <h2 class="heading-6">Anmeldung für die Crew</h2>
+    <div>
+      <p>Wer mir beim Rennen hilft, meldet sich mit der E-Mail-Adresse an und bekommt einen Link geschickt. Supabase speichert dafür die Adresse und den Zeitpunkt der Anmeldung. Die Adresse ist nicht öffentlich. Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO. Mein Interesse ist, dass nur Berechtigte Zeiten eintragen. Das Konto lösche ich, sobald du nicht mehr zur Crew gehörst.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Meine eigenen Daten</h2>
+    <div>
+      <p>Während des Rennens zeigt die Seite meine Position, meinen Puls, meine Schrittfrequenz und die Höhe. Die Werte kommen von meiner Uhr. Ich veröffentliche sie freiwillig, Werte von Zuschauern sind nicht dabei.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Wer die Daten bekommt</h2>
+    <div>
+      <ul>
+        <li><strong>Cloudflare, Inc.</strong>, 101 Townsend Street, San Francisco, CA 94107, USA, liefert die Seite aus und prüft auf Bots. Cloudflare ist nach dem Data Privacy Framework zwischen der EU und den USA zertifiziert. <a href="https://www.cloudflare.com/de-de/privacypolicy/">Datenschutz bei Cloudflare</a></li>
+        <li><strong>Supabase Pte. Ltd.</strong>, Singapur, betreibt Datenbank und Anmeldung. Die Datenbank steht in Frankfurt am Main. Der Support und zentrale Systeme können auch aus Singapur und den USA auf Daten zugreifen. Dafür gelten die Standardvertragsklauseln der EU, sie sind Teil des <a href="https://supabase.com/legal/customer-resources/data-processing-addendum">Vertrags mit Supabase</a>. <a href="https://supabase.com/privacy">Datenschutz bei Supabase</a></li>
+        {push && <li><strong>Apple, Google, Mozilla oder Microsoft</strong> stellen die Meldungen zu, wenn du sie einschaltest. Welcher Dienst das ist, bestimmt dein Browser.</li>}
+        {google && <li><strong>Google Ireland Limited</strong>, Gordon House, Barrow Street, Dublin 4, Irland, prüft deine Anmeldung, wenn du dich mit Google anmeldest. <a href="https://policies.google.com/privacy?hl=de">Datenschutz bei Google</a></li>}
+      </ul>
+      {(push || google) && <p>Die Push-Dienste und Google verarbeiten die Daten in eigener Verantwortung, auch in den USA.</p>}
+      <p>Mit Cloudflare und Supabase gilt ein Vertrag zur Auftragsverarbeitung. Das Wetter fragt der Server bei Open-Meteo ab, dein Browser hat damit nichts zu tun. Schriften und Karten liegen auf der Seite selbst.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Wie lange Daten bleiben</h2>
+    <div>
+      <p>Spots, Nachrichten und Sichtungen kannst du auf der Seite selbst löschen, dein Name bleibt dabei gespeichert. Was übrig ist, lösche ich zusammen mit den Konten der Gäste spätestens <Fill value={d.retention} missing="Frist, zum Beispiel 4 Wochen" /> nach dem Rennen. {push && "Die Angaben für Meldungen hängen am Konto und verschwinden mit ihm. "}Technische Protokolle löschen Cloudflare und Supabase nach ihren eigenen Fristen.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="heading-6">Deine Rechte</h2>
+    <div>
+      <p>Du kannst Auskunft über deine Daten verlangen, sie berichtigen, löschen oder einschränken lassen und sie in einem gängigen Format bekommen. Eine E-Mail reicht. Nenn mir dabei den Namen, unter dem du geschrieben hast, damit ich deine Einträge finde.</p>
+      <p><strong>Du kannst der Verarbeitung jederzeit widersprechen, wenn sich aus deiner besonderen Situation Gründe dafür ergeben.</strong> Das gilt für alles, was hier auf Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO beruht.</p>
+      {(push || google) && <p>Eine Einwilligung kannst du jederzeit widerrufen. Was bis dahin passiert ist, bleibt rechtmäßig.</p>}
+      <p>Außerdem kannst du dich bei einer Datenschutzbehörde beschweren. Für mich zuständig ist: <Fill value={d.authority} missing="Datenschutzbehörde deines Bundeslands" />.</p>
+      <p>Automatisierte Entscheidungen über dich trifft die Seite nicht.</p>
+    </div>
+  </section>
+
+  <p class="body-6 muted">Stand: Dezember 2026</p>
+</Legal>
