@@ -85,7 +85,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     if (!spots.length) {
       const li = document.createElement("li");
       li.className = "empty-row";
-      li.append(text("p", "empty body-6", state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Lade die Seite gleich noch einmal." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt."));
+      li.append(text("p", "empty body-6", state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt."));
       list.replaceChildren(li);
     } else {
       list.replaceChildren(

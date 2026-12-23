@@ -43,7 +43,7 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     if (state.status === "loading" && !items.length) return empty("Pinnwand lädt.");
     hint.hidden = state.status !== "offline" || !items.length;
     hint.textContent = "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast.";
-    if (!items.length) return empty(state.status === "offline" ? "Die Nachrichten sind gerade nicht erreichbar. Lade die Seite gleich noch einmal." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
+    if (!items.length) return empty(state.status === "offline" ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
     board.replaceChildren(
       ...items.map((m) => {
         const d = document.createElement("div");
