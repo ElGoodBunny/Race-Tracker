@@ -16,7 +16,12 @@ export interface Pose {
   heading: number;
   /** Height of the point the camera looks at, in m above the ground (package 047). Default 0. */
   lift?: number;
+  /** The distance that fog, depth range, tiles and trees go by (package 084), read it with depthOf. Default: dist. Shorter where
+   * the camera is far back and nearly level, or the view would reach 3 km over the roofs and break the triangle budget. */
+  depth?: number;
 }
+
+export const depthOf = (p: Pose) => p.depth ?? p.dist;
 
 const DEG = Math.PI / 180;
 export const FOV_DEG = 35;
@@ -205,12 +210,16 @@ export function pinOffset(figureScale: number, pinScale: number): number {
   return RUNNER_SIDE_UNITS * figureScale + PIN_RADIUS_UNITS * pinScale;
 }
 
-/** Between two poses: target and angles linear (heading the short way round), distance along its logarithm. */
+const mixLog = (a: number, b: number, k: number) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k);
+
+/** Between two poses: target and angles linear (heading the short way round), distance and depth along their logarithm, so the
+ * fog stays behind what the camera looks at all the way. */
 export function mixPose(a: Pose, b: Pose, k: number): Pose {
   return {
     x: a.x + (b.x - a.x) * k,
     y: a.y + (b.y - a.y) * k,
-    dist: Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k),
+    dist: mixLog(a.dist, b.dist, k),
+    depth: mixLog(depthOf(a), depthOf(b), k),
     tilt: a.tilt + (b.tilt - a.tilt) * k,
     heading: a.heading + angleDelta(a.heading, b.heading) * k,
     ...(a.lift || b.lift ? { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * k } : {}),
@@ -223,7 +232,7 @@ export interface Anchor {
   y: number;
   heading: number;
   /** A landmark to show (package 047): where it stands and how much to look at it (moment.ts, 0 to 1). */
-  look?: { x: number; y: number; weight: number; /** A glance from above the roofs (glance.ts) instead of the level view: this flat, looking this high. */ tilt?: number; lift?: number };
+  look?: { x: number; y: number; weight: number; /** A glance from above the roofs (glance.ts) instead of the level view: this flat, looking this high, from this share of the distance. */ tilt?: number; lift?: number; share?: number };
   /** On a stretch at the sea: direction to the water and how much to look there (sea.ts). */
   sea?: { bearing: number; weight: number };
 }
@@ -244,8 +253,21 @@ export function seaHeading(heading: number, bearing: number, weight: number): nu
 export const MOMENT_TILT = 2 * DEG;
 export const MOMENT_LIFT_M = 70;
 export const MOMENT_REACH_M = 100;
-/** At a glance the camera stays nearer: this share of the distance at a landmark, and at least the follow distance. */
-const GLANCE_NEARER = 0.55;
+/** Depth of the view at a landmark (package 047): the fog starts MOMENT_BEHIND_M behind it, at the earliest where the follow
+ * camera no longer sees it (package 082). Close to the landmark the city ends sooner, or it breaks the triangle budget
+ * together with the detailed model. */
+const MOMENT_DEPTH_M = 145;
+const MOMENT_BEHIND_M = 80;
+const MOMENT_MIN_DEPTH_M = 95;
+/** The depth gets there at a quarter of the weight, before the camera is flat enough to see far over the roofs. */
+const DEPTH_FIRST = 8;
+/** `far` metres from the camera to the landmark, `dist` to the point it looks at. */
+export function momentDepth(far: number, dist = FOLLOW_DIST_M): number {
+  // 900/140: where the fog starts, see depthRange in scene.ts.
+  return Math.min(MOMENT_DEPTH_M, Math.max(MOMENT_MIN_DEPTH_M, dist / 3, ((far + MOMENT_BEHIND_M) * 140) / 900));
+}
+/** How far back that is, see MOMENT_REACH_M. */
+export const momentReach = (fovDeg: number) => MOMENT_REACH_M / Math.tan((fovDeg * DEG) / 2);
 
 export interface Rig {
   readonly mode: Mode;
@@ -253,6 +275,8 @@ export interface Rig {
   readonly free: boolean;
   /** A flight between two poses is running. */
   readonly moving: boolean;
+  /** Distance of the camera at full weight of a landmark, in the free area as it is now. */
+  readonly reach: number;
   /**
    * Switch mode or, when the camera is free, take it back (the "Zentrieren" button).
    * Flies 1.2 s from `from` (default: the last pose), with cut = true it jumps.
@@ -271,8 +295,8 @@ export interface Rig {
   /** 2D (looking down) or 3D. Flies there, unless the camera is free: then it only applies when the camera is taken back. */
   setFlat(flat: boolean): void;
   readonly flat: boolean;
-  /** Advance by dt seconds of wall time and return the pose of this frame. */
-  step(dt: number, anchor: Anchor): Pose;
+  /** Advance by dt seconds of wall time and return the pose of this frame. `user`: where the user has put the free camera. */
+  step(dt: number, anchor: Anchor, user?: Pose): Pose;
 }
 
 /** `cut`: no flights and no damped turning, for prefers-reduced-motion. Starts in the overview. */
@@ -286,8 +310,10 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
   let flat = false;
   let flatOverview: Pose = { ...overview, tilt: FLAT_TILT };
   let camHeading: number | null = null;
-  let momentDist = MOMENT_REACH_M / Math.tan((FOV_DEG * DEG) / 2);
+  let reach = momentReach(FOV_DEG);
   let last: Pose | null = null;
+  /** The pose in which the user took the camera. */
+  let taken: Pose | null = null;
   let flight: { from: Pose; elapsed: number } | null = null;
 
   /** Weight of the landmark now: only while following in 3D with motion. */
@@ -300,18 +326,25 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
     const base = a.sea ? seaHeading(a.heading, a.sea.bearing, seaWeight(a)) : a.heading;
     return w <= 0 ? base : base + angleDelta(base, Math.atan2(a.look!.y - a.y, a.look!.x - a.x)) * w;
   };
+  /** A pose of the free camera with its depth: the one it was taken with, so nothing jumps under the hand. Farther away it grows
+   * along, or what the camera looks at would sink into the fog. */
+  const held = (p: Pose): Pose => (taken ? { ...p, depth: Math.min(p.dist, depthOf(taken) * Math.max(1, p.dist / taken.dist)) } : p);
   const goal = (a: Anchor): Pose => {
     if (mode === "overview") return flat ? flatOverview : overview;
     const tilt = flat ? FLAT_TILT : followTilt + (Math.min(followTilt, SEA_TILT) - followTilt) * seaWeight(a);
-    const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt, heading: camHeading ?? a.heading };
+    // Zoomed out the depth stays as at the usual distance: flat at the sea, the view back over the city would otherwise
+    // break the triangle budget. In the city the camera looks down too steeply to see that far.
+    const depth = Math.min(followDist, FOLLOW_DIST_M);
+    const pose: Pose = { x: a.x, y: a.y, dist: followDist, tilt, heading: camHeading ?? a.heading, depth };
     const w = weightOf(a);
     if (w <= 0) return pose;
-    return {
-      ...pose,
-      dist: followDist + (Math.max(followDist, a.look!.tilt === undefined ? momentDist : momentDist * GLANCE_NEARER) - followDist) * w,
-      tilt: tilt + ((a.look!.tilt ?? MOMENT_TILT) - tilt) * w,
-      lift: (a.look!.lift ?? MOMENT_LIFT_M) * w,
-    };
+    const look = a.look!;
+    pose.dist += (Math.max(followDist, reach * (look.share ?? 1)) - followDist) * w;
+    pose.tilt += ((look.tilt ?? MOMENT_TILT) - tilt) * w;
+    pose.lift = (look.lift ?? MOMENT_LIFT_M) * w;
+    const [cx, cy] = cameraPosition(pose);
+    pose.depth = mixLog(depth, momentDepth(Math.hypot(look.x - cx, look.y - cy), pose.dist), Math.min(1, DEPTH_FIRST * w));
+    return pose;
   };
   const clampFollow = (d: number) => Math.max(FOLLOW_MIN_M, Math.min(FOLLOW_MAX_M, d));
 
@@ -325,18 +358,23 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
     get moving() {
       return flight !== null;
     },
+    get reach() {
+      return reach;
+    },
     setMode(next, from) {
-      const start = from ?? last;
+      const start = from ? held(from) : last;
       mode = next;
       free = false;
+      taken = null;
       // The flight carries the turn, so the follow camera starts straight behind the runner.
       camHeading = null;
       flight = start && !cut ? { from: start, elapsed: 0 } : null;
     },
     release(pose) {
+      if (!free) taken = last ?? pose ?? null;
       free = true;
       flight = null;
-      if (pose) last = pose;
+      if (pose) last = held(pose);
     },
     get flat() {
       return flat;
@@ -350,7 +388,7 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
       if (tilt !== undefined) followTilt = tilt;
     },
     setFov(fovDeg) {
-      momentDist = MOMENT_REACH_M / Math.tan((fovDeg * DEG) / 2);
+      reach = momentReach(fovDeg);
     },
     zoom(factor) {
       if (mode === "follow" && !free) followTarget = clampFollow(followTarget * factor);
@@ -360,7 +398,8 @@ export function createRig(overview: Pose, opts: { cut?: boolean; mode?: Mode } =
       flat = next;
       if (!free && last && !cut) flight = { from: last, elapsed: 0 };
     },
-    step(dt, anchor) {
+    step(dt, anchor, user) {
+      if (free && user) last = held(user);
       if (free && last) return last;
       // First frame, reduced motion, or a long gap (tab was hidden): no catching up, be there.
       const snap = cut || camHeading === null || dt > 0.25;
