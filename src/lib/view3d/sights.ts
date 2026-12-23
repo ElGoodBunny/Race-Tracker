@@ -20,10 +20,10 @@
 // The surfaces (brick, stone, tiles, panes) are a pattern from the shader in landmarks.ts, not the real joints.
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape, SphereGeometry } from "three";
-import { flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, RingGeometry, Shape, SphereGeometry, TetrahedronGeometry, Vector2 } from "three";
+import { STEADY, TOWER_DOME, TOWER_WALL, flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
 
-export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile"] as const;
+export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile", "landmark-green"] as const;
 
 const STONE = "landmark";
 const RED = "landmark-red";
@@ -31,6 +31,7 @@ const GLASS = "landmark-glass";
 const IRON = "landmark-iron";
 const BLUE = "landmark-blue";
 const TILE = "landmark-tile";
+const GREEN = "landmark-green";
 const GOLD = "landmark-gold";
 const WHITE = "building";
 
@@ -467,83 +468,172 @@ function forum(ring: number[]): Model {
 }
 
 function glories(ring: number[]): Model {
-  const { a, at, len, wide } = frame(ring);
+  const { a, at } = frame(ring);
   const k = new Kit(a);
-  const H = 144.4;
-  const [rows, cols] = [46, 40];
-  // Straight to about 60 % of the height, then the curve of the dome.
-  const radius = (t: number) => (t < 0.55 ? 0.97 + 0.03 * Math.sin((t / 0.55) * Math.PI) : 0.97 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2)));
-  // Rows get lower towards the top, so the dome is round.
-  const height = (i: number) => (i < 36 ? (i / 36) * 0.82 : 0.82 + 0.18 * Math.sin((((i - 36) / (rows - 36)) * Math.PI) / 2));
-  const at3 = (i: number, j: number) => {
-    const t = height(i);
-    const f = (j / cols) * Math.PI * 2;
-    return [(Math.cos(f) * radius(t) * len) / 2, t * H, (-Math.sin(f) * radius(t) * wide) / 2];
+  const [H, straight, foot] = [144.4, 76, 115];
+  // Straight up to 76 m, then one quarter of an ellipse to the top. At 115 m it is 32 × 29 m wide, there the dome starts.
+  const radius = (h: number) => Math.sqrt(Math.max(0, 1 - (Math.max(0, h - straight) / (H - straight)) ** 2));
+  const skin = (from: number, to: number, rows: number) => {
+    const [t0, t1] = [from, to].map((h) => Math.asin((h - straight) / (H - straight)));
+    const line = Array.from({ length: rows + 1 }, (_, i) => straight + (H - straight) * Math.sin(t0 + (i / rows) * (t1 - t0)));
+    return new LatheGeometry((from > straight ? line : [0, ...line]).map((h) => new Vector2(Math.max(radius(h), 1e-3), h)), 56).scale(39.4 / 2, 1, 35.4 / 2);
   };
-  const skin: Record<string, number[]> = {};
-  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-    const t = height(i);
-    const mix = Math.imul(i * 73856093 ^ (j * 19349663), 2246822507);
-    const dice = (((mix ^ (mix >>> 13)) >>> 8) & 255) / 256;
-    // Red strips near the ground, blue ones above, the dome is glass.
-    const key = t > 0.86 ? GLASS : dice < 0.8 * (1 - t * 3) ? (dice < 0.12 ? "flag-1" : RED) : dice > 0.82 ? GLASS : dice > 0.15 ? BLUE : "flag-3";
-    const [p, q, r, s] = [at3(i, j), at3(i, j + 1), at3(i + 1, j + 1), at3(i + 1, j)];
-    (skin[key] ??= []).push(...p, ...q, ...r);
-    if (i + 1 < rows) skin[key].push(...p, ...r, ...s);
-  }
-  for (const [key, pos] of Object.entries(skin)) {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-    g.computeVertexNormals();
-    k.put(g, key, at(0, 0), 0, key === GLASS ? "glass" : "strip");
-  }
-  return k.model();
+  const c = at(0, 0);
+  k.put(skin(straight, foot, 10), BLUE, c, 0, "wall");
+  k.put(skin(foot, H - 0.4, 12), GLASS, c, 0, "dome");
+  k.put(tube(1.4, 1.8, 0.4, 12), WHITE, c, H - 0.4, "cap");
+  // The tower stands in a crater with water at the bottom. The ground of the map is flat, so the water lies level with it.
+  k.put(new RingGeometry(0.97, 1.2, 56).rotateX(-Math.PI / 2).scale(39.4 / 2, 1, 35.4 / 2), "water", c, 0.1, "water");
+  const model = k.model();
+  for (const r of model.ranges) if (r.part === "wall" || r.part === "dome") r.grain = [c[0], -c[1], 1, r.part === "wall" ? TOWER_WALL : TOWER_DOME];
+  return model;
+}
+
+/** A flat piece with this outline in x and y, its back on z = 0. */
+function slab(line: XY[], depth: number): BufferGeometry {
+  const s = new Shape();
+  trace(s, [...line.flat(), ...line[0]]);
+  return new ExtrudeGeometry(s, { depth, bevelEnabled: false });
 }
 
 function arc(ring: number[]): Model {
   const { a, at } = frame(ring);
   const k = new Kit(a);
-  const [W, D, H] = [27.7, 12.4, 29.8];
   const c = at(0, 0);
+  const turn = Math.atan2(a[1], a[0]);
   const open = 6.1;
   const spring = 20 - open;
-  // One arch: outline with the opening cut in from below.
-  const arch = (r: number, w: number, top: number, depth: number) => {
-    const s = new Shape();
-    s.moveTo(-w / 2, 0);
-    s.lineTo(-r, 0);
-    s.lineTo(-r, spring);
-    s.absarc(0, spring, r, Math.PI, 0, true);
-    s.lineTo(r, 0);
-    s.lineTo(w / 2, 0);
-    s.lineTo(w / 2, top);
-    s.lineTo(-w / 2, top);
-    return new ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -depth / 2);
-  };
-  k.put(arch(open, W - 2, 26, D - 1.6), RED, c, 0, "body");
-  // Stone: ring of the arch, frieze, cornice, the shield of the city on the keystone.
-  const hoop = new Shape();
-  hoop.absarc(0, spring, open + 1.3, 0, Math.PI, false);
-  hoop.absarc(0, spring, open, Math.PI, 0, true);
-  k.put(new ExtrudeGeometry(hoop, { depth: D - 1, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -(D - 1) / 2), STONE, c, 0, "hoop");
-  k.put(box(1.8, 2.6, D - 0.6), STONE, c, 19.4, "keystone");
-  k.put(box(W - 1.4, 2.6, D - 1.1), STONE, c, 22.6, "frieze");
-  k.put(box(W - 0.4, 0.7, D), STONE, c, 25.6, "cornice");
-  k.put(box(W - 3, 1.6, D - 3), RED, c, 26.3, "attic");
-  // The crest over the middle of each face.
-  k.put(box(5, 2.4, D - 0.2), STONE, c, 26.3, "crest");
-  k.put(box(2.6, 1.2, D - 0.6), STONE, c, 28.6, "crest");
+  const [wall, side] = [4.8, 12.4];
+  /** Built looking along z, x to the right, then turned to one of the four faces: 0 the sea, 2 the mountain, 1 and 3 the ends. */
+  const on = (face: number, g: BufferGeometry, key: string, h: number, part: string) => k.put(g, key, c, h, part, turn + (face * Math.PI) / 2);
+  const spin = (line: [number, number][], sides: number, from = 0, angle = Math.PI * 2) => new LatheGeometry(line.map(([r, h]) => new Vector2(Math.max(r, 0.01), h)), sides, from, angle);
 
-  // Four piers on each face, each with a crown.
-  for (const u of [-W / 2 + 1, -open - 1.9, open + 1.9, W / 2 - 1]) for (const v of [-1, 1]) {
-    const p = at(u, v * (D / 2 - 0.9));
-    k.put(box(1.8, 26.3, 1.8), RED, p, 0, "pier");
-    for (const h of [8, 13, 19]) k.put(box(2.1, 0.6, 2.1), STONE, p, h, "pier");
-    k.put(tube(0.8, 0.8, 2, 8), RED, p, 26.3, "turret");
-    k.put(tube(1.1, 0.7, H - 28.9, 8), STONE, p, 28.3, "crown");
-    k.put(dome(0.9, 0.6), STONE, p, 29.2, "crown");
+  // Walls with the opening cut in from below.
+  const s = new Shape();
+  s.moveTo(-side, 0);
+  s.lineTo(-open, 0);
+  s.lineTo(-open, spring);
+  s.absarc(0, spring, open, Math.PI, 0, true);
+  s.lineTo(open, 0);
+  s.lineTo(side, 0);
+  s.lineTo(side, 25.9);
+  s.lineTo(-side, 25.9);
+  on(0, new ExtrudeGeometry(s, { depth: 2 * wall, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -wall), RED, 0, "body");
+
+  // Plinth of the two piers on the OSM outline: stone of Montjuïc, bands of yellow and red brick, a tiled frieze on top.
+  const foot: XY[] = [[6.05, 4.85], [7.4, 6.4], [12.7, 6.4], [14.1, 4.9], [14.1, 3.4], [12.8, 2.6], [12.8, -2.6], [14.1, -3.4], [14.1, -4.9], [12.7, -6.4], [7.4, -6.4], [6.05, -4.85]];
+  const courses: [number, string][] = [[1.3, STONE], [0.6, GOLD], [0.6, RED], [0.6, GOLD], [0.6, RED]];
+  for (const m of [1, -1]) {
+    const pier = foot.map(([u, v]) => at(m * u, m * v)).flat();
+    pier.push(pier[0], pier[1]);
+    let h = 0;
+    for (const [high, key] of courses) {
+      for (const { mid, out, len } of walls(pier)) k.put(new PlaneGeometry(len, high).translate(0, high / 2, 0), key, mid, h, "plinth", facing(out));
+      h += high;
+    }
+    k.raise(pier, undefined, h, h + 0.9, GREEN, "tiles");
   }
-  return k.model();
+
+  // The cross that parts a shield into four fields.
+  const quarters = (f: number, w: number, h: number, y: number, z: number) => {
+    on(f, new PlaneGeometry(0.14, h).translate(0, 0, z), STONE, y, "quarter");
+    on(f, new PlaneGeometry(w, 0.14).translate(0, 0, z), STONE, y, "quarter");
+  };
+  for (const f of [0, 2]) {
+    // Voussoirs as a wreath of stone, on it the shields of 48 provinces, Barcelona's on the keystone.
+    const hoop = new Shape();
+    hoop.absarc(0, spring, open + 1.7, 0, Math.PI, false);
+    hoop.absarc(0, spring, open, Math.PI, 0, true);
+    on(f, new ExtrudeGeometry(hoop, { depth: 0.35, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, wall - 0.05), STONE, 0, "hoop");
+    const shield = (w: number, h: number) => slab([[-w / 2, h / 2], [-w / 2, -h * 0.15], [0, -h / 2], [w / 2, -h * 0.15], [w / 2, h / 2]], 0.18);
+    for (let i = 0; i < 25; i++) {
+      const t = ((i + 0.5) / 25 - 0.5) * Math.PI;
+      const g = i === 12 ? shield(1.7, 2.2).translate(0, 0.25, 0.1) : shield(0.62, 0.95);
+      on(f, g.translate(0, open + 0.85, wall + 0.3).rotateZ(-t), WHITE, spring, i === 12 ? "keystone" : "shield");
+    }
+    quarters(f, 1.7, 2, spring + open + 0.95, wall + 0.6);
+    for (const m of [-1, 1]) {
+      // Stone capital of the arch with the bat of James I.
+      on(f, box(1.7, 1.3, 0.5).translate(m * (open + 0.85), 0, wall + 0.2), STONE, spring - 1.3, "impost");
+      const bat = slab([[0, -0.4], [0.35, 0], [0.75, -0.1], [0.8, 0.45], [0.3, 0.3], [0, 0.5], [-0.3, 0.3], [-0.8, 0.45], [-0.75, -0.1], [-0.35, 0]], 0.1);
+      on(f, bat.translate(m * (open + 0.85), 0, wall + 0.45), WHITE, spring - 0.7, "bat");
+    }
+    // Spandrels with brick reliefs and glazed tiles the colour of earth.
+    for (const m of [-1, 1]) {
+      const rim = Array.from({ length: 7 }, (_, i) => 0.28 + (i / 6) * 1.02).map((t) => [m * (open + 2) * Math.sin(t), (open + 2) * Math.cos(t)] as XY);
+      const corner: XY[] = [[m * 7.8, rim[6][1]], [m * 7.8, 7.7], [rim[0][0], 7.7]];
+      on(f, slab([...rim, ...corner], 0.12).translate(0, 0, wall), RED, spring, "spandrel");
+    }
+    // The royal arms between two lions, where the cornice is interrupted.
+    on(f, box(6.4, 0.5, 1).translate(0, 0, wall - 0.1), STONE, 26.6, "gable");
+    on(f, slab([[-1.1, 1.4], [-1.1, -0.7], [0, -1.6], [1.1, -0.7], [1.1, 1.4]], 0.4).translate(0, 0, wall + 0.5), WHITE, 27.1, "crest");
+    quarters(f, 2.2, 2.7, 27.1, wall + 0.92);
+    on(f, spin([[0.85, 0], [1.05, 0.5], [0.6, 0.8], [0, 0.9]], 8).scale(1, 1, 0.45).translate(0, 0, wall + 0.5), GOLD, 28.5, "arms");
+    for (const m of [-1, 1]) {
+      const p = (g: BufferGeometry, part: string) => on(f, g.translate(m * 2, 0, wall), STONE, 27.1, part);
+      p(new OctahedronGeometry(0.62, 1).scale(1, 0.9, 0.8).translate(m * 0.75, 0.45, 0), "haunch");
+      p(new CylinderGeometry(0.4, 0.55, 1.5, 6, 1, true).rotateZ(m * 0.6).translate(m * 0.35, 0.85, 0), "lion");
+      p(new OctahedronGeometry(0.52, 1).translate(-m * 0.02, 1.55, 0.05), "mane");
+      p(box(0.3, 1.1, 0.7).translate(-m * 0.1, 0, 0), "leg");
+    }
+  }
+
+  // Friezes on all four faces, 3.47 × 15.86 m on the long ones, over a row of corbels.
+  for (const f of [0, 1, 2, 3]) {
+    const long = f % 2 === 0;
+    const [wide, out] = long ? [15.86, wall] : [7.4, side];
+    on(f, box(wide, 3.47, 0.4).translate(0, 0, out + 0.1), STONE, 22.4, "frieze");
+    on(f, box(wide, 0.3, 0.7).translate(0, 0, out + 0.15), STONE, 22.4, "ledge");
+    const n = long ? 15 : 6;
+    for (let i = 0; i < n; i++) {
+      // The figure in the middle of the long ones, Barcelona or the one who gives the prizes, stands highest.
+      const big = long && i === 7 ? 1.28 : 0.92 + 0.08 * ((i * 5) % 4);
+      const g = spin([[0.5, 0], [0.26, 1.1], [0.36, 1.75], [0.12, 2.05], [0.2, 2.3]], 3, -Math.PI / 2, Math.PI);
+      on(f, g.scale(big, big, 1).rotateZ(0.1 * (((i * 3) % 5) - 2) * (long && i === 7 ? 0 : 1)).translate(((i + 0.5) / n - 0.5) * (wide - 0.8), 0, out + 0.3), STONE, 22.7, "relief");
+    }
+    on(f, box(wide, 0.5, 0.5).translate(0, 0, out + 0.1), RED, 21.9, "corbel");
+    // Yellow tiled stars in the cornice.
+    const stars = long ? 20 : 7;
+    for (let i = 0; i < stars; i++) {
+      const x = ((i + 0.5) / stars - 0.5) * (long ? 24 : 9);
+      if (long && Math.abs(x) < 2) continue;
+      for (const r of [0, 1]) on(f, new PlaneGeometry(0.4, 0.4).rotateZ((r * Math.PI) / 4).translate(x, 0.35, out + 0.72 + r * 0.02), GOLD, 25.9, "star");
+    }
+  }
+  k.put(box(2 * side + 1.4, 0.7, 2 * wall + 1.4), RED, c, 25.9, "cornice");
+
+  // Two pairs of giant half columns on each long face, eight cupolas with the crown of a count above them.
+  for (const f of [0, 2]) for (const u of [-12.6, -9.1, 9.1, 12.6]) {
+    const p = (g: BufferGeometry, key: string, h: number, part: string, v: number) => on(f, g.translate(u, 0, v), key, h, part);
+    // Half round out of the wall, the outer ones round the corner.
+    const corner = Math.abs(u) > 10;
+    const half = (line: [number, number][]) => (corner ? spin(line, 9, Math.sign(u) * 0.25 * Math.PI - 0.8 * Math.PI, 1.6 * Math.PI) : spin(line, 7, -0.6 * Math.PI, 1.2 * Math.PI));
+    p(half([[1.15, 4.6], [1.15, 19.8]]), RED, 0, "column", wall + 0.2);
+    p(half([[1.15, 19.6], [1.4, 20], [1.25, 20.3], [1.6, 20.9], [1.6, 21.5], [0, 21.5]]), RED, 0, "capital", wall + 0.2);
+    p(half([[0.95, 21.5], [0.95, 26.6]]), RED, 0, "shaft", wall - 0.1);
+    const v = wall - 0.6;
+    p(spin([[1, 0], [1, 0.6]], 10), RED, 26.6, "drum", v);
+    for (let i = 0; i < 10; i++) p(spin([[1.05, 0], [0.93, 0.6], [0.6, 1.05], [0.1, 1.3]], 1, (i * Math.PI) / 5, Math.PI / 5), i % 2 ? GOLD : GREEN, 27.2, i ? "gore" : "cupola", v);
+    p(spin([[0.45, 0], [0.8, 1.05], [0.65, 1.05], [0.3, 0.2]], 8), GOLD, 28.4, "crown", v);
+    for (let i = 0; i < 8; i++) p(new TetrahedronGeometry(0.26).translate(0.74 * Math.cos((i * Math.PI) / 4), 0, 0.74 * Math.sin((i * Math.PI) / 4)), GOLD, 29.55, "pearl", v);
+  }
+
+  // Twelve winged Fames on the capitals beside the friezes, three at each corner, with cast iron trumpets.
+  const fame = (f: number, u: number, out: number, m: number) => {
+    const p = (g: BufferGeometry, key: string, part: string) => on(f, g.translate(u, 21.5, out), key, 0, part);
+    p(new OctahedronGeometry(0.32).translate(0, 0.25, 0), STONE, "ball");
+    p(spin([[0.52, 0.45], [0.26, 1.8], [0.4, 2.5], [0.1, 2.85]], 5), STONE, "fame");
+    p(new SphereGeometry(0.27, 5, 3).translate(0, 3.05, 0), STONE, "head");
+    for (const w of [-1, 1]) p(slab([[0.1, 2.6], [w * 0.95, 3.7], [w * 0.85, 1.4]], 0.08), STONE, "wing");
+    p(new CylinderGeometry(0.22, 0.04, 1.4, 4, 1, true).rotateX(0.6).rotateZ(-m * 0.7).translate(m * 0.6, 3.4, 0.45), IRON, "trumpet");
+  };
+  for (const f of [0, 2]) for (const u of [-12.6, -9.1, 9.1, 12.6]) fame(f, u, wall + 1, Math.sign(u));
+  for (const f of [1, 3]) for (const u of [-wall, wall]) fame(f, u, side + 1, Math.sign(u));
+  const model = k.model();
+  // Finer than on the large buildings, and the row of corbels and the reliefs of the spandrels stand out.
+  const surface: Record<string, [number, number, number]> = { [RED]: [0.8, 0.3, 0.15], [STONE]: [1.2, 0.7, 0.07], [WHITE]: [1, 1, 0.03], corbel: [0.45, 0.5, 0.4], spandrel: [0.6, 0.6, 0.3] };
+  for (const r of model.ranges) r.grain = [...(surface[r.part] ?? surface[r.key] ?? [0.45, 0.45, 0.2]), STEADY];
+  return model;
 }
 
 export const SIGHTS: Record<string, (ring: number[], holes?: number[][]) => Model> = {

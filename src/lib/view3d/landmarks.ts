@@ -117,6 +117,8 @@ export interface ColorRange {
   part: string;
   start: number;
   count: number;
+  /** Surface of this run, instead of the one of its token in GRAIN. */
+  grain?: [number, number, number, number];
 }
 
 /** A model: one geometry, not indexed, with a colour attribute, and the runs of vertices per token. */
@@ -407,22 +409,115 @@ const MOSAIC: [number, number, number, number] = [0.7, 0.7, 0.24, 0];
 function grainAttribute(ranges: readonly ColorRange[], count: number): BufferAttribute {
   const a = new Float32Array(count * 4);
   for (const r of ranges) {
-    const g = GRAIN[r.key] ?? MOSAIC;
+    const g = r.grain ?? GRAIN[r.key] ?? MOSAIC;
     for (let i = r.start; i < r.start + r.count; i++) a.set(g, i * 4);
   }
   return new BufferAttribute(a, 4);
 }
 
-function drawGrain(m: MeshLambertMaterial): void {
+/** Last value of a grain: blocks without panes, on walls whose direction does not shake from pixel to pixel (Arc de Triomf). */
+export const STEADY = -1;
+/** Surfaces of the Torre Glòries, last value of a grain: the first two are then the middle of the tower (scene x and z). */
+export const TOWER_WALL = 2;
+export const TOWER_DOME = 3;
+/** Colours of its metal sheets from the ground up, the last two for single sheets and the windows (sights.ts). */
+const SHEETS = ["landmark-red", "flag-1", "landmark-red", "landmark-blue", "flag-3", "landmark-blue", "landmark-glass", "landmark-gold", "landmark-iron"];
+
+/**
+ * Wall and dome of the Torre Glòries, round the middle of the tower, so nothing breaks at the edges of the triangles.
+ * Every pattern fades to its mean colour before it gets smaller than a pixel. `facing`: 1 where the wall looks at the
+ * camera, 0 at its outline.
+ */
+const TOWER = `
+uniform vec3 sheets[${SHEETS.length}];
+float roll(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+/** Slow noise between 0 and 1 around the tower, n knots per turn. */
+float drift(vec2 at, float n) {
+  vec2 i = floor(at), f = smoothstep(0.0, 1.0, fract(at));
+  vec2 a = vec2(mod(i.x, n), i.y), b = vec2(mod(i.x + 1.0, n), i.y);
+  return mix(mix(roll(a), roll(b), f.x), mix(roll(a + vec2(0.0, 1.0)), roll(b + vec2(0.0, 1.0)), f.x), f.y);
+}
+/** Share of a pixel under a line of width w around the whole numbers, px wide pixels. */
+float line(float at, float w, float px) {
+  float d = abs(fract(at + 0.5) - 0.5);
+  return min(1.0, w / px) * (1.0 - smoothstep(0.5 * w, 0.5 * w + px, d));
+}
+/** Colour at place p of the row, 0 at the foot to 6 under the dome. Red goes over into blue at once, or softly for the mean. */
+vec3 sheet(float p, float soft) {
+  int i = int(min(p, 5.99));
+  float f = min(p, 6.0) - float(i);
+  if (i == 2) f = mix(step(0.5, f), f, soft);
+  vec3 a = sheets[i], b = i == 5 ? mix(sheets[6], sheets[5], 0.4) : sheets[i + 1];
+  // The two bright flag colours only by half, or they glow in the dark theme.
+  if (i == 1 || i == 4) a = mix(a, b, 0.45);
+  if (i == 0 || i == 3) b = mix(b, a, 0.45);
+  return mix(a, b, f);
+}
+vec3 tower(vec3 spot, vec4 g, float facing, float gloss) {
+  vec2 d = spot.xz - g.xy;
+  // Turns round the tower, and its size in a pixel without the jump behind the tower.
+  float turn = atan(d.y, d.x) / 6.2831853;
+  float step1 = max(min(fwidth(turn), fwidth(atan(-d.y, -d.x) / 6.2831853)), 1e-6);
+  float step2 = max(fwidth(spot.y), 1e-5);
+  vec3 glass = sheets[6];
+  float edge = pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.5);
+  if (g.w > 2.5) {
+    // 26 meridians, a parallel every 1.85 m, a pane between them.
+    vec2 at = vec2(turn * 26.0, (spot.y - 115.0) / 1.85);
+    vec2 px = vec2(step1 * 26.0, step2 / 1.85);
+    float seen = 1.0 - smoothstep(0.35, 0.9, max(px.x, px.y));
+    float pane = roll(vec2(mod(floor(at.x), 26.0), floor(at.y)));
+    vec3 c = mix(glass, sheets[5], 0.55 - 0.014 * at.y + 0.25 * (pane - 0.5) * seen);
+    float bar = max(line(at.x, 0.07, px.x), line(at.y, 0.1, px.y));
+    return mix(mix(c, glass, 0.5 * edge), 1.3 * glass, 0.8 * bar) + 0.3 * gloss;
+  }
+  // Sheets and windows on a grid of 92.5 cm, 127 of them round the foot.
+  vec2 at = vec2(turn * 127.0, spot.y / 0.925);
+  vec2 px = vec2(step1 * 127.0, step2 / 0.925);
+  float seen = 1.0 - smoothstep(0.3, 0.8, max(px.x, px.y));
+  vec2 cell = vec2(mod(floor(at.x), 127.0), floor(at.y));
+  // Place in the row of colours: by height, in drifts, and by chance from sheet to sheet.
+  float rise = clamp(spot.y / 20.0 + 2.2 * (drift(vec2(turn * 14.0, spot.y / 26.0), 14.0) - 0.5), 0.0, 6.0);
+  float chance = 2.0 * roll(cell) - 1.0;
+  vec3 one = sheet(clamp(rise + 0.5 * chance + 1.6 * chance * chance * chance, 0.0, 6.0), 0.0);
+  one = mix(one, sheets[7], step(0.97, roll(cell + 29.0))) * (0.88 + 0.06 * floor(5.0 * roll(cell + 17.0)));
+  vec3 all = sheet(rise, 1.0);
+  one = mix(one, all, 0.3);
+  // More windows to the north than to the south, 4,400 in all.
+  float share = 0.28 - 0.1 * d.y / length(d);
+  vec2 in1 = abs(fract(at) - 0.5);
+  float open = step(roll(cell + 41.0), share) * (1.0 - smoothstep(0.36, 0.36 + px.x, in1.x)) * (1.0 - smoothstep(0.36, 0.36 + px.y, in1.y));
+  vec3 c = mix(mix(all, 0.8 * sheets[8], 0.4 * share), mix(one, 0.8 * sheets[8], 0.8 * open), seen);
+  // Glass louvres in front, 1.2 m × 30 cm, some clearer than others, a fine shadow below each.
+  vec2 lat = vec2(turn * 98.0, spot.y / 0.3);
+  float near = 1.0 - smoothstep(0.3, 0.8, max(step1 * 98.0, step2 / 0.3));
+  float veil = 0.14 + 0.2 * (roll(vec2(mod(floor(lat.x), 98.0), floor(lat.y)) + 5.0) - 0.5) * near;
+  c = mix(c, glass, veil + 0.45 * edge);
+  return c * (1.0 - 0.16 * near * (1.0 - smoothstep(0.0, 0.35, fract(lat.y))) + 0.028 * near) + 0.3 * gloss;
+}
+`;
+
+/** Draws the surfaces. Returns what gives the sheets of the tower their colours from the tokens. */
+function drawGrain(m: MeshLambertMaterial): (tokens: Tokens) => void {
+  const sheets = { value: SHEETS.map(() => new Color()) };
   m.onBeforeCompile = (s) => {
+    s.uniforms.sheets = sheets;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 grain;\nvarying vec4 vGrain;\nvarying vec3 vSpot;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;\nvGrain = grain;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;").replace(
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;${TOWER}`).replace(
       "#include <color_fragment>",
       `#include <color_fragment>
-      if (vGrain.z > 0.0) {
+      if (vGrain.w > 1.5) {
+        vec3 out1 = normalize(vNormal), eye = normalize(vViewPosition);
+        float gloss = 0.0;
+        #if NUM_DIR_LIGHTS > 0
+        gloss = pow(max(dot(out1, normalize(directionalLights[0].direction + eye)), 0.0), 40.0);
+        #endif
+        diffuseColor.rgb = tower(vSpot, vGrain, dot(out1, eye), gloss);
+      } else if (vGrain.z > 0.0) {
         vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+        if (vGrain.w < 0.0) face = normalize(floor(32.0 * face + 0.5));
         vec2 at = abs(face.y) > 0.7 ? vSpot.xz : vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x) + 1e-5)), vSpot.y);
         at /= vGrain.xy;
         // Every second course starts half a block further, like in a wall.
@@ -434,10 +529,11 @@ function drawGrain(m: MeshLambertMaterial): void {
         float shade = 1.0 + vGrain.z * (2.0 * dice - 1.0) * seen;
         vec2 edge = min(fract(at), 1.0 - fract(at));
         float frame = 1.0 - min(smoothstep(0.03, 0.03 + px.x, edge.x), smoothstep(0.02, 0.02 + px.y, edge.y));
-        diffuseColor.rgb *= shade * (1.0 - 0.4 * vGrain.w * frame * seen);
+        diffuseColor.rgb *= shade * (1.0 - 0.4 * max(vGrain.w, 0.0) * frame * seen);
       }`,
     );
   };
+  return (tokens) => sheets.value.forEach((c, i) => c.set(tokens[SHEETS[i]]));
 }
 
 type Make = (ring: number[], holes?: number[][]) => Model;
@@ -446,7 +542,7 @@ const MODELS: Record<string, Make> = { "sagrada-familia": sagradaModel, elbphilh
 /** All landmarks of the scene with a model, painted from the tokens. */
 export function createLandmarks(list: readonly { key: string; ring: number[]; holes?: number[][] }[], makers = MODELS): Layer & { tops: number[] } {
   const material = new MeshLambertMaterial({ vertexColors: true });
-  drawGrain(material);
+  const paintSheets = drawGrain(material);
   const group = new Group();
   const models: Model[] = [];
   /** Height of each entry of the list (m), 0 without a model. */
@@ -468,6 +564,7 @@ export function createLandmarks(list: readonly { key: string; ring: number[]; ho
     tops,
     setColors(tokens) {
       for (const m of models) paintModel(m.geometry, m.ranges, tokens);
+      paintSheets(tokens);
     },
     dispose() {
       for (const m of models) m.geometry.dispose();
