@@ -72,8 +72,9 @@ export const LIVE_LINE_S = -600;
  * so out-and-back sections and crossings resolve to the right side of the course.
  * lineAt: race time at which the runner may have been at the start line at the earliest (LIVE_LINE_S). Without it the
  * first sample lands on the closest place of the whole course. A start block 250 m behind the line in Barcelona is
- * closer to km 19 than to the line, and km never goes back. Known limit: a first position that comes more than half an
- * hour after the start and still from the block, by then km 19 is within MAX_SPEED.
+ * closer to km 19 than to the line, and km never goes back. Known limits: a first position that comes more than half an
+ * hour after the start and still from the block, by then km 19 is within MAX_SPEED. And one in the middle of the race where
+ * two legs lie side by side, there the nearer one wins.
  */
 export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceIsPerLeg = true, lineAt = -Infinity): ReplaySample[] {
   const local = makeLocal(course.route[0]);
