@@ -3,8 +3,9 @@
 // 15 min values of race day from Open-Meteo and upserts them into public.weather with the service role.
 // Data: Open-Meteo.com, CC BY 4.0. Viewers read the table, their browser never talks to Open-Meteo.
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
 import { fromOpenMeteo, inFetchWindow, toRows } from "../_shared/weather.ts";
+import { sameToken } from "../_shared/token.ts";
 
 // Open-Meteo picks the best model for the place (ICON-D2 in Germany, AROME or ECMWF in Spain). Stored per row.
 const MODEL = "best_match";
@@ -13,7 +14,7 @@ const FIELDS = "temperature_2m,apparent_temperature,precipitation,wind_speed_10m
 Deno.serve(async (req) => {
   // Only the scheduler knows the secret. Without it anyone with the public URL could make us call Open-Meteo.
   const secret = Deno.env.get("WEATHER_CRON_SECRET");
-  if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
+  if (!secret || !(await sameToken(req.headers.get("x-cron-secret") ?? "", secret))) return new Response("forbidden", { status: 403 });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: races, error } = await db
