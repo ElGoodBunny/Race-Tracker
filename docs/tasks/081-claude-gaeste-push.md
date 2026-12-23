@@ -51,23 +51,25 @@ Einspielen und Deployen im echten Projekt, Mails, Apple ID, die Datenschutzseite
 ## Einrichten
 Erst wenn PR 7 (Datenschutz) gemergt und um den Text aus der Entscheidung ergänzt ist. Keys und Dashboards fasst nur Dima an.
 
+Stand 23.12.2026: Meldungen 1 bis 5 sind erledigt, die Function antwortet mit dem Geheimnis aus dem Vault mit 200, der Zeitplan läuft jede Minute. `PUBLIC_VAPID_KEY` steht bei Cloudflare. Offen: Probe auf dem iPhone (7) und Google.
+
 ### Meldungen
 1. Migration `20261222000000_push.sql` einspielen (Claude, nach Dimas Go)
 2. Schlüsselpaar erzeugen, im eigenen Terminal: `npx web-push@4.0.0 generate-vapid-keys`. Der private Schlüssel kommt nirgendwo hin außer in Schritt 3
 3. Supabase, Edge Functions, Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (Adresse der Seite mit `https://`), `MILESTONE_CRON_SECRET` (aus `openssl rand -hex 32`)
 4. Function deployen (Claude, nach Dimas Go), ohne JWT-Prüfung: `supabase functions deploy milestones --no-verify-jwt`
-5. Dasselbe Geheimnis im Vault als `milestone_cron_secret` ablegen, dann im SQL-Editor. Aufgerufen wird die Function nur, während ein Rennen läuft:
+5. Dasselbe Geheimnis im Vault als `MILESTONE_CRON_SECRET` ablegen, dann im SQL-Editor. Aufgerufen wird die Function nur, während ein Rennen läuft:
    ```
    select cron.schedule('milestones', '* * * * *', $$
      select net.http_get(
        url := 'https://msgwsxheifvxxatepxeo.supabase.co/functions/v1/milestones',
-       headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'milestone_cron_secret')),
+       headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'MILESTONE_CRON_SECRET')),
        timeout_milliseconds := 30000
      )
      where exists (select 1 from public.races where actual_start between now() - interval '7 hours 30 minutes' and now())
    $$);
    ```
-6. Cloudflare, Build-Variable `PUBLIC_VAPID_KEY` mit dem öffentlichen Schlüssel, neu bauen
+6. Cloudflare, Build-Variable `PUBLIC_VAPID_KEY` mit dem öffentlichen Schlüssel, neu bauen. "Retry build" nach dem Eintragen hat am 23.12. die Variable nicht übernommen, ein neuer Commit löst einen frischen Bau aus
 7. Probe auf dem iPhone: Seite auf den Home-Bildschirm, Meldungen einschalten, in den Einstellungen Start drücken. Die Meldung zum Start kommt binnen einer Minute. Danach Start zurücksetzen
 
 **Vorsicht:** Jeder gedrückte Start schickt eine echte Meldung an alle, die eingeschaltet haben. Proben also, bevor der Link herumgeht.

@@ -28,7 +28,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das ändert das echte Projekt. Die neue Seite rechnet mit der ersten Migration, und die Regel gegen Spam wirkt erst mit den letzten beiden
 - Optionen mit Empfehlung: A, Claude spielt nach deinem Go alles ein und prüft es. B, du machst es im Dashboard. Empfehlung: A. Vorher einmal `select count(*) from public.messages where created_at > now();` ansehen, dasselbe für `spots` und `checkpoints`: Einträge mit falschem Datum bleiben sonst stehen
 - Hängt an Paket: 081, Merge nach `main`
-- Antwort:
+- Antwort: Ja, 23.12.2026 im Chat. Eingespielt sind push, guest_created_at und guest_writes, deployt sind `connectiq` und `milestones`. Offen ist `20261223000000_purge_guest_data.sql`, gebraucht erst zum Löschen nach dem Rennen
 
 ### 23.12.2026 Wer löscht am Renntag eine falsche Sichtung?
 - Was: Fehlen Daten der Uhr, versetzt eine falsche Sichtung den Läufer für alle. Löschen kann sie bisher nur ein Admin, und der läuft
