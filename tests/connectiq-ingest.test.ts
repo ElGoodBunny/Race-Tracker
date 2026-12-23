@@ -95,11 +95,11 @@ describe("toWatchRows and batchStats", () => {
     ]);
   });
 
-  it("logs only counts and the age of the newest point", () => {
-    const pts = parse({ points: [point(100, 1, 1), point(110, 1, 1, { hr: null, q: 1 })] });
+  it("logs only counts, the age of the newest point and the middle cadence", () => {
+    const pts = parse({ points: [point(100, 1, 1), point(110, 1, 1, { hr: null, q: 1, cad: null }), point(105, 1, 1, { cad: 0 }), point(108, 1, 1, { cad: 176 })] });
     const s = batchStats(pts, 115_000);
-    expect(s).toEqual({ n: 2, ageS: 5, hr: 1, fix: 1 });
+    expect(s).toEqual({ n: 4, ageS: 5, hr: 3, fix: 3, cad: 172 });
     expect(JSON.stringify(s)).not.toMatch(/\d+\.\d{3,}/);
-    expect(batchStats([], 0).ageS).toBeNull();
+    expect(batchStats([], 0)).toMatchObject({ ageS: null, cad: null });
   });
 });

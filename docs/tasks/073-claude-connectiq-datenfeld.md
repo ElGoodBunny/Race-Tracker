@@ -90,6 +90,7 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 - Datenfeld per OpenMTP nach `GARMIN/Apps` kopiert, im Profil "Laufen". Gesendet während einer Autofahrt, iPhone mit Garmin Connect im Hintergrund.
 - Protokoll über 9 Minuten: 37 Anfragen, alle angekommen, Zähler der Uhr zuletzt 36/37 (die laufende zählt erst danach). Abstand höchstens 15,4 s, neuester Punkt 1 bis 5 s alt, alle Punkte mit Puls und `fix`. Gespeichert wurde wie gewollt nichts. Ohne Berechtigung `Background` sendet also auch die echte Uhr.
 - Zweiter Versuch am selben Tag, knapp 15 Minuten zu Fuß, iPhone laut Absprache gesperrt: 60 Versuche, 58 angekommen, beide Fehlversuche 15 s später nachgeholt. Abstand im Median 15 s, höchstens 30 s, neuester Punkt meist höchstens 1 s alt. 176 Punkte, alle mit Puls, 169 mit `fix`, die sieben ohne kurz vor Schluss. Längste Strecke ohne Fehlversuch gut 8 Minuten.
+- Die Kadenz fehlte im Log, der Vergleich mit Garmin Connect ging so nicht. `batchStats` liefert jetzt den Median als `cad`. Noch nicht deployt.
 - Offen bleibt der Trainingslauf nach den Kriterien oben: Akku, Kadenz gegen Garmin Connect, 10 Minuten am Stück ohne Fehlversuch.
 
 ## Review

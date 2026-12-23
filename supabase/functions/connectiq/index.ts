@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
   const c = body as { tries?: unknown; ok?: unknown };
   const counter = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : "-");
   const log = (stored: number) =>
-    console.log(`connectiq ${slug}: ${s.n} in, age ${s.ageS ?? "-"} s, hr ${s.hr}, fix ${s.fix}, ${stored} stored, watch ${counter(c.ok)}/${counter(c.tries)}`);
+    console.log(`connectiq ${slug}: ${s.n} in, age ${s.ageS ?? "-"} s, hr ${s.hr}, fix ${s.fix}, cad ${s.cad ?? "-"}, ${stored} stored, watch ${counter(c.ok)}/${counter(c.tries)}`);
   const kept = keepPublic(points, race, ROUTES[slug] ?? null, Date.now()) as WatchPoint[];
   if (!kept.length) {
     log(0);

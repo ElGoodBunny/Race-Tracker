@@ -79,14 +79,17 @@ export function toWatchRows(points: readonly WatchPoint[], slug: string): WatchR
 
 /**
  * Numbers for the log, no positions: how many came, how old the newest point was on arrival, how many had heart rate
- * and a good fix. A training run off any course stores nothing, these numbers still show whether the path works.
+ * and a good fix, and the median cadence to compare its unit with Garmin Connect. A training run off any course
+ * stores nothing, these numbers still show whether the path works.
  */
-export function batchStats(points: readonly WatchPoint[], nowMs: number): { n: number; ageS: number | null; hr: number; fix: number } {
+export function batchStats(points: readonly WatchPoint[], nowMs: number): { n: number; ageS: number | null; hr: number; fix: number; cad: number | null } {
   const newest = points.reduce((m, p) => Math.max(m, p.atMs), -Infinity);
+  const cads = points.flatMap((p) => (p.cadence == null ? [] : [p.cadence])).sort((a, b) => a - b);
   return {
     n: points.length,
     ageS: points.length ? Math.round((nowMs - newest) / 1000) : null,
     hr: points.filter((p) => p.hr != null).length,
     fix: points.filter((p) => p.accuracy != null).length,
+    cad: cads.length ? cads[Math.floor(cads.length / 2)] : null,
   };
 }
