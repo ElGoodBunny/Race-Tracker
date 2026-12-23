@@ -129,11 +129,15 @@ describe("keepPublic", () => {
     expect(keeps(at(42, 8 * 3600), race, later)).toBe(false);
   });
 
-  it("without a pressed start only within 10 min of the planned start", () => {
+  it("without a pressed start from 10 min before the planned start to MAX_RACE_MS after it", () => {
     const planned = { ...race, actual_start: null };
     const p = Date.parse(PLANNED);
-    const near = (dt: number) => keeps({ ...at(0, 0), atMs: p + dt * 1000 }, planned, p + 3600_000);
-    expect([near(-601), near(-600), near(0), near(600), near(601)]).toEqual([false, true, true, true, false]);
+    const near = (min: number, r: RaceTimes = planned) => keeps({ ...at(0, 0), atMs: p + min * 60_000 }, r, p + 48 * 3600_000);
+    expect([near(-11), near(-10), near(0), near(11), near(120), near(7 * 60)]).toEqual([false, true, true, true, true, true]);
+    expect([near(7 * 60 + 1), near(24 * 60), near(-24 * 60)]).toEqual([false, false, false]);
+    // A finish closes it earlier, also without a start.
+    const done = { ...planned, finished_at: new Date(p + 200 * 60_000).toISOString() };
+    expect([near(200, done), near(201, done)]).toEqual([true, false]);
   });
 
   it("without any start or without a course nothing stays", () => {

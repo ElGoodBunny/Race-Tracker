@@ -19,14 +19,14 @@ Immer mit Antwort `{"result":"ok"}`, sonst schickt die App die verworfenen Punkt
 
 - vor dem gedrückten Start und nach dem Ziel (`actual_start`, `finished_at`)
 - mehr als 7 h nach dem gedrückten Start, auch ohne Ziel
-- ohne gedrückten Start alles, was mehr als 10 min von `planned_start` entfernt ist
+- ohne gedrückten Start alles, was mehr als 10 min vor oder mehr als 7 h nach `planned_start` liegt (seit dem 23.12.2026, vorher 10 min in beide Richtungen, siehe `2026-12-23-start-ohne-knopf.md`)
 - ohne Start und ohne geplanten Start alles, ebenso bei einem Rennen ohne Streckenkopie in der Function
 - weiter als 300 m von der Strecke
 - mehr als 60 s in der Zukunft
 - Genauigkeit über 100 m, ohne Angabe oder negativ (so meldet iOS eine ungültige Position)
 - mehr als ein Punkt in 3 s (auch gegen schon gespeicherte Punkte)
 
-**Folge:** Drückst du den Start erst später als 10 min nach der geplanten Zeit, sind die Handy-Punkte bis dahin verloren. Den Start brauchst du für die Live-Ansicht ohnehin.
+**Folge:** Vergisst du den Start oder drückst ihn spät, gehen keine Punkte verloren. Die Seite rechnet bis dahin ab dem geplanten Start.
 
 Vergisst du "Im Ziel", schließt das Fenster 7 h nach dem Start. Overland nach dem Lauf trotzdem stoppen, das schont den Akku.
 
@@ -50,7 +50,7 @@ Vergisst du "Im Ziel", schließt das Fenster 7 h nach dem Start. Overland nach d
    - Min Time Between Points: 5 s
    - Locations per Batch: 20
    - Background Location Indicator: Always
-6. Probe: mit gesetztem Start ein paar Minuten an der Strecke gehen, dann in den Einstellungen der Rennseite den Telemetrie-Status ansehen. Ohne Start und fern vom Start kommt absichtlich nichts an.
+6. Probe: mit gesetztem Start ein paar Minuten an der Strecke gehen, dann in den Einstellungen der Rennseite den Telemetrie-Status ansehen. Ohne Start und außerhalb der Zeit um das geplante Rennen kommt absichtlich nichts an.
 
 ## Wenn Overland nicht im App Store ist
 OwnTracks im HTTP-Modus schickt ein Objekt pro Anfrage (`lat`, `lon`, `tst` in Unix-Sekunden). Dann nur `fromOverland` in `supabase/functions/_shared/phone.ts` gegen einen Parser für OwnTracks tauschen. Filter, Ausdünnen und Rangfolge bleiben.
