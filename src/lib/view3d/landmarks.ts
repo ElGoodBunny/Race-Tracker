@@ -449,8 +449,8 @@ vec3 sheet(float p, float soft) {
   if (i == 2) f = mix(step(0.5, f), f, soft);
   vec3 a = sheets[i], b = i == 5 ? mix(sheets[6], sheets[5], 0.4) : sheets[i + 1];
   // The two bright flag colours only by half, or they glow in the dark theme.
-  if (i == 1 || i == 4) a = mix(a, b, 0.45);
-  if (i == 0 || i == 3) b = mix(b, a, 0.45);
+  if (i == 1 || i == 4) a = mix(a, b, 0.4);
+  if (i == 0 || i == 3) b = mix(b, a, 0.4);
   return mix(a, b, f);
 }
 vec3 tower(vec3 spot, vec4 g, float facing, float gloss) {
@@ -474,7 +474,7 @@ vec3 tower(vec3 spot, vec4 g, float facing, float gloss) {
   // Sheets and windows on a grid of 92.5 cm, 127 of them round the foot.
   vec2 at = vec2(turn * 127.0, spot.y / 0.925);
   vec2 px = vec2(step1 * 127.0, step2 / 0.925);
-  float seen = 1.0 - smoothstep(0.3, 0.8, max(px.x, px.y));
+  float seen = 1.0 - smoothstep(0.2, 0.7, max(px.x, px.y));
   vec2 cell = vec2(mod(floor(at.x), 127.0), floor(at.y));
   // Place in the row of colours: by height, in drifts, and by chance from sheet to sheet.
   float rise = clamp(spot.y / 20.0 + 2.2 * (drift(vec2(turn * 14.0, spot.y / 26.0), 14.0) - 0.5), 0.0, 6.0);
@@ -482,18 +482,18 @@ vec3 tower(vec3 spot, vec4 g, float facing, float gloss) {
   vec3 one = sheet(clamp(rise + 0.5 * chance + 1.6 * chance * chance * chance, 0.0, 6.0), 0.0);
   one = mix(one, sheets[7], step(0.97, roll(cell + 29.0))) * (0.88 + 0.06 * floor(5.0 * roll(cell + 17.0)));
   vec3 all = sheet(rise, 1.0);
-  one = mix(one, all, 0.3);
+  one = mix(one, all, 0.4);
   // More windows to the north than to the south, 4,400 in all.
   float share = 0.28 - 0.1 * d.y / length(d);
-  vec2 in1 = abs(fract(at) - 0.5);
-  float open = step(roll(cell + 41.0), share) * (1.0 - smoothstep(0.36, 0.36 + px.x, in1.x)) * (1.0 - smoothstep(0.36, 0.36 + px.y, in1.y));
-  vec3 c = mix(mix(all, 0.8 * sheets[8], 0.4 * share), mix(one, 0.8 * sheets[8], 0.8 * open), seen);
+  vec2 mid = abs(fract(at) - 0.5);
+  float open = step(roll(cell + 41.0), share) * (1.0 - smoothstep(0.36, 0.36 + px.x, mid.x)) * (1.0 - smoothstep(0.36, 0.36 + px.y, mid.y));
   // Glass louvres in front, 1.2 m × 30 cm, some clearer than others, a fine shadow below each.
   vec2 lat = vec2(turn * 98.0, spot.y / 0.3);
   float near = 1.0 - smoothstep(0.3, 0.8, max(step1 * 98.0, step2 / 0.3));
-  float veil = 0.14 + 0.2 * (roll(vec2(mod(floor(lat.x), 98.0), floor(lat.y)) + 5.0) - 0.5) * near;
+  vec3 c = mix(mix(all, sheets[8], 0.3 * share), mix(one, sheets[8], (0.6 + 0.2 * near) * open), seen);
+  float veil = 0.18 + 0.2 * (roll(vec2(mod(floor(lat.x), 98.0), floor(lat.y)) + 5.0) - 0.5) * near;
   c = mix(c, glass, veil + 0.45 * edge);
-  return c * (1.0 - 0.16 * near * (1.0 - smoothstep(0.0, 0.35, fract(lat.y))) + 0.028 * near) + 0.3 * gloss;
+  return c * (1.1 - 0.16 * near * (1.0 - smoothstep(0.0, 0.35, fract(lat.y))) + 0.028 * near) + 0.3 * gloss;
 }
 `;
 
@@ -509,12 +509,12 @@ function drawGrain(m: MeshLambertMaterial): (tokens: Tokens) => void {
       "#include <color_fragment>",
       `#include <color_fragment>
       if (vGrain.w > 1.5) {
-        vec3 out1 = normalize(vNormal), eye = normalize(vViewPosition);
+        vec3 side = normalize(vNormal), eye = normalize(vViewPosition);
         float gloss = 0.0;
         #if NUM_DIR_LIGHTS > 0
-        gloss = pow(max(dot(out1, normalize(directionalLights[0].direction + eye)), 0.0), 40.0);
+        gloss = pow(max(dot(side, normalize(directionalLights[0].direction + eye)), 0.0), 40.0);
         #endif
-        diffuseColor.rgb = tower(vSpot, vGrain, dot(out1, eye), gloss);
+        diffuseColor.rgb = tower(vSpot, vGrain, dot(side, eye), gloss);
       } else if (vGrain.z > 0.0) {
         vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
         if (vGrain.w < 0.0) face = normalize(floor(32.0 * face + 0.5));

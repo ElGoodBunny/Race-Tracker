@@ -15,8 +15,27 @@
 //   Torre Mapfre: 154 m (WP), 43 storeys (OSM), mirrored window bands
 //   El Peix: 35 m (OSM), 54 to 56 m long, golden steel, faces the sea (aviewoncities.com, waymarking.com)
 //   Edifici Fòrum: triangle, 180 m sides, 25 m, seems to float (WP, aviewoncities.com)
-//   Torre Glòries: 144.4 m, 39 m across, glass dome, coloured metal strips (WP)
-//   Arc de Triomf: 29.8 × 27.7 × 12.4 m, red brick with stone (WP), opening 20 m high (OSM building part)
+//   Torre Glòries (package 083), "MDPI" is Garrido Torres et al., Buildings 2025, 15(9), 1454 (mdpi.com/2075-5309/15/9/1454):
+//     144.4 m (WP). Oval of 39.4 × 35.4 m, leaning in from 76 m, at 115 m an oval of 32 × 28 m with the dome on it (MDPI)
+//     Dome of glass and steel, 26 meridians and 17 fields between two of them (MDPI), the lower rings 1.85 m apart
+//       (mainproject-arquitectos.blogspot.com), a small cap built on its own (MDPI)
+//     Wall on a grid of 92.5 cm (same blog), about 4,400 square windows without order, more to the north (auladehistoria.org)
+//     Metal sheets in 25 colours, earthy and red at the foot, bluish at the top (arquitecturaviva.com), white, grey, yellow (MDPI)
+//     In front 59,619 glass louvres of 120 × 30 cm, some clearer than others (es.wikipedia.org)
+//     Stands in a crater with water at the bottom (arquitecturaviva.com). How wide the water is: an assumption
+//   Arc de Triomf (package 083), "COAC" is arquitecturacatalana.cat/en/works/arc-de-triomf:
+//     29.8 × 27.7 × 12.4 m (WP), opening 20 m high (OSM building part), feet of the piers on the OSM outline
+//     Red brick, plinth with stone of Montjuïc, bands of yellow and red brick and a yellow and green tiled frieze (COAC)
+//     Two pairs of giant half columns on each side of the arch, with brick capitals (COAC)
+//     Stone wreath with the arms of 49 provinces, Barcelona's on the keystone (COAC), 24 others on each face (willysplan.com)
+//     Bats, the emblem of James I, where the arch begins, brick reliefs and earth coloured tiles in the spandrels (COAC)
+//     Four stone friezes over a row of corbels (COAC), the main one 3.47 × 15.86 m (es.wikipedia.org)
+//     Twelve winged Fames on spheres, with iron trumpets, on the capitals beside the friezes (COAC), at the corners (willysplan.com)
+//     Yellow stars in the cornice, the royal arms between two lions in the middle of the long faces (COAC)
+//     Eight brick cupolas in yellow and green tiles with earth coloured crowns of a count (COAC), at the four corners
+//       (modernismobarcelona.com)
+//     Assumptions: heights inside the 29.8 m, three Fames to a corner, stripes on the cupolas, number and pose of the figures
+//       in the friezes, the fields of the shields. Only the outline of the figures is meant, not the real scenes.
 // The surfaces (brick, stone, tiles, panes) are a pattern from the shader in landmarks.ts, not the real joints.
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
@@ -481,7 +500,7 @@ function glories(ring: number[]): Model {
   const c = at(0, 0);
   k.put(skin(straight, foot, 10), BLUE, c, 0, "wall");
   k.put(skin(foot, H - 0.4, 12), GLASS, c, 0, "dome");
-  k.put(tube(1.4, 1.8, 0.4, 12), WHITE, c, H - 0.4, "cap");
+  k.put(tube(1.6, 2.2, 0.4, 16), WHITE, c, H - 0.4, "cap");
   // The tower stands in a crater with water at the bottom. The ground of the map is flat, so the water lies level with it.
   k.put(new RingGeometry(0.97, 1.2, 56).rotateX(-Math.PI / 2).scale(39.4 / 2, 1, 35.4 / 2), "water", c, 0.1, "water");
   const model = k.model();
@@ -615,7 +634,7 @@ function arc(ring: number[]): Model {
     p(spin([[1, 0], [1, 0.6]], 10), RED, 26.6, "drum", v);
     for (let i = 0; i < 10; i++) p(spin([[1.05, 0], [0.93, 0.6], [0.6, 1.05], [0.1, 1.3]], 1, (i * Math.PI) / 5, Math.PI / 5), i % 2 ? GOLD : GREEN, 27.2, i ? "gore" : "cupola", v);
     p(spin([[0.45, 0], [0.8, 1.05], [0.65, 1.05], [0.3, 0.2]], 8), GOLD, 28.4, "crown", v);
-    for (let i = 0; i < 8; i++) p(new TetrahedronGeometry(0.26).translate(0.74 * Math.cos((i * Math.PI) / 4), 0, 0.74 * Math.sin((i * Math.PI) / 4)), GOLD, 29.55, "pearl", v);
+    for (let i = 0; i < 8; i++) p(new TetrahedronGeometry(0.26).translate(0.74 * Math.cos((i * Math.PI) / 4), 0, 0.74 * Math.sin((i * Math.PI) / 4)), GOLD, 29.65, "pearl", v);
   }
 
   // Twelve winged Fames on the capitals beside the friezes, three at each corner, with cast iron trumpets.
