@@ -127,10 +127,11 @@ export function startExpired(race: RaceTimes | null, now: number): boolean {
 
 /**
  * "Ich bin im Ziel" needs a pressed start, or the planned one has passed: the finish closes the time in which positions
- * are public (raceWindow). Once the server has closed it by itself, only the official time makes sense.
+ * are public (raceWindow). Once the server has closed it by itself, only the official time makes sense: with an expired
+ * start from a rehearsal the finish would end the race with a time of many hours.
  */
 export function canFinish(race: RaceTimes | null, now: number): boolean {
-  if (!race || race.finished_at) return false;
+  if (!race || race.finished_at || startExpired(race, now)) return false;
   if (race.actual_start) return true;
   const planned = race.planned_start ? Date.parse(race.planned_start) : NaN;
   return now >= planned && now <= planned + MAX_RACE_MS;

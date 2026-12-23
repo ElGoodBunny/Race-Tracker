@@ -201,10 +201,17 @@ describe("startExpired", () => {
 describe("canFinish", () => {
   const START = Date.parse("2027-03-14T07:30:00Z");
   const race = (r: { actual_start?: string; finished_at?: string } = {}) => ({ planned_start: "2027-03-14T07:30:00Z", actual_start: null, finished_at: null, ...r });
-  it("with a pressed start always, until there is a finish", () => {
-    expect(canFinish(race({ actual_start: "2027-03-13T10:00:00Z" }), START - 3600_000)).toBe(true);
+  it("with a pressed start, until there is a finish", () => {
+    expect(canFinish(race({ actual_start: "2027-03-14T07:25:00Z" }), START)).toBe(true);
     expect(canFinish(race({ actual_start: "2027-03-14T07:31:00Z", finished_at: "2027-03-14T11:15:00Z" }), START + 5 * 3600_000)).toBe(false);
     expect(canFinish(null, START)).toBe(false);
+  });
+  it("not with an expired start, a rehearsal from the day before would end the race with a time of 20 hours", () => {
+    const old = race({ actual_start: "2027-03-13T11:30:00Z" });
+    expect(startExpired(old, START)).toBe(true);
+    expect(canFinish(old, START)).toBe(false);
+    const { to } = raceWindow(race({ actual_start: "2027-03-14T07:31:00Z" }))!;
+    expect([to, to + 1].map((now) => canFinish(race({ actual_start: "2027-03-14T07:31:00Z" }), now))).toEqual([true, false]);
   });
   it("without one from the planned start on, as long as the server takes positions, so the finish can close that window", () => {
     expect(canFinish(race(), START - 1)).toBe(false);
