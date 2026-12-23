@@ -154,7 +154,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [ ] Der SAST-Job brach wegen drei Fehlalarmen ab, repariert (PR 3). Offen: Dima pusht `phase-2` zu GitLab, dann ein grüner Lauf dort
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen
-- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Offen: Probe auf dem iPhone, Google einrichten. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
+- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Startmeldung auf dem iPhone geprobt. Offen: Meldungen unterwegs bei der Generalprobe, Probe der Anmeldung mit Google. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
 
 ## Später
 - [x] Ergebnisseite nach dem Rennen: Strecke eingefärbt nach Puls oder Pace, Abschnitte mit Zeiten (VISION 5, Pakete 079 und 080, `docs/decisions/2026-12-18-ergebnisseite.md`). Zu sehen auf der Hamburg-Seite
