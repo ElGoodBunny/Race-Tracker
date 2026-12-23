@@ -22,7 +22,14 @@ Ohne `.env` läuft die Seite statisch (Strecke, Karte). Für Live-Daten `.env.ex
 7. Kostenlose Projekte pausieren nach 7 Tagen ohne Zugriff. Vor einem Rennen prüfen
 
 ## Neues Rennen
-JSON nach dem Muster von `src/content/races/hamburg-2026.json` anlegen und eine Zeile in `public.races` mit demselben `slug` und `distance_km` gleich `distanceKm` aus der JSON. Ab Phase 3 per `npm run new-race` aus einer GPX-Datei.
+1. GPX nach `.cache/courses/` legen, sie bleibt außerhalb des Repos
+2. Konfig `scripts/races/<slug>.json` nach dem Muster von `scripts/races/barcelona-2027.json` schreiben. Landmarks aus OpenStreetMap, Wasserstellen nur aus einer Quelle des Veranstalters
+3. `node scripts/add-race.ts scripts/races/<slug>.json --fetch` erzeugt Strecke, Szene, Streckenkopie für das Handy und Vorschaubild und prüft die Budgets. `--fetch` fragt die öffentlichen Overpass-Server, das braucht es einmal pro Rennen
+4. Liegt die Strecke am Meer, ist der Schritt `meer` beim ersten Mal rot und nennt die Zeile `seaKm`. Zeile in die Konfig eintragen
+5. Noch einmal ohne `--fetch` laufen lassen, die Szene kommt dann aus `.cache/osm/`
+6. `npm run check`, `npm test`, `npm run build`, `npm run e2e`
+
+Der Bericht am Ende enthält das SQL, mit dem Dima die Zeile in `public.races` anlegt, und was danach noch von Hand zu tun ist. Der Lauf darf beliebig oft wiederholt werden. Er läuft nie zweimal gleichzeitig, weil `scripts/og-images.ts` fest Port 4339 nimmt und nach `dist/` baut.
 
 ## Doku
 - `CLAUDE.md` Regeln für Claude Code

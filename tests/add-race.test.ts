@@ -284,8 +284,9 @@ describe("reportText", () => {
   });
 
   it("asks for a deploy only when the route copy changed", () => {
-    expect(report()).toContain("2026-12-02-handy-quelle.md");
-    expect(report()).toMatch(/`phone`.*deploy/);
+    expect(report()).toMatch(/`phone`.*deploy.*2026-12-02-handy-quelle\.md/);
+    // milestones reads the same copy and has a second one that nobody generates.
+    expect(report()).toMatch(/`milestones`.*deploy.*milestones\/races\.ts/);
     expect(report({ routesChanged: false })).not.toContain("deploy");
   });
 

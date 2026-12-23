@@ -4,7 +4,7 @@
 // Only the triangulation comes from three.js.
 
 import { ShapeUtils, Vector2 } from "three";
-import { toThree } from "./world";
+import { toThree } from "./world.ts";
 
 export const TILE_M = 400;
 

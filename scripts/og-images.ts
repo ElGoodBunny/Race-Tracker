@@ -1,4 +1,4 @@
-// Link preview images (og:image), one per race: node scripts/og-images.ts
+// Link preview images (og:image), one per race: node scripts/og-images.ts [slug]
 // Builds the site, serves it with astro preview and screenshots /dev/og/<slug> (src/pages/dev/og/[race].astro)
 // with the installed Chrome into public/og/<slug>.png. Run again whenever runner, title, date, distance, result
 // or course of a race change, then build again so dist/ has the new image (docs/tasks/055-claude-og-bild.md).
@@ -9,9 +9,15 @@ import { chromium } from "@playwright/test";
 const PORT = 4339;
 const BASE = `http://127.0.0.1:${PORT}`;
 
-const slugs = readdirSync("src/content/races")
+const only = process.argv[2];
+const all = readdirSync("src/content/races")
   .filter((f) => f.endsWith(".json"))
   .map((f) => (JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")) as { slug: string }).slug);
+if (only !== undefined && !all.includes(only)) {
+  console.error(`Kein Rennen "${only}" in src/content/races. Vorhanden: ${all.join(", ")}`);
+  process.exit(1);
+}
+const slugs = only === undefined ? all : [only];
 
 execSync("npx astro build", { stdio: "inherit" });
 const server = spawn("npx", ["astro", "preview", "--ignore-lock", "--host", "127.0.0.1", "--port", String(PORT)], { stdio: "ignore", detached: true });

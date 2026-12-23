@@ -1,6 +1,10 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-const PAGES = ["/", "/hamburg-2026", "/barcelona-2027", "/impressum", "/datenschutz"];
+const slugs = readdirSync("src/content/races")
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => (JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")) as { slug: string }).slug);
+const PAGES = ["/", ...slugs.map((slug) => `/${slug}`), "/impressum", "/datenschutz"];
 
 try {
   process.loadEnvFile();

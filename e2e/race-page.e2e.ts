@@ -1,8 +1,13 @@
 // The 3D view on the race page (docs/tasks/017-claude-einbau-rennseite.md): loads only when in view,
 // fades in over the 2D map without moving anything, and brings the replay controls.
+import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-for (const slug of ["barcelona-2027", "hamburg-2026"]) {
+const slugs = readdirSync("src/content/races")
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => (JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")) as { slug: string }).slug);
+
+for (const slug of slugs) {
   test(`${slug}: 3D erst beim Sichtbarwerden, ohne Layout-Verschiebung`, async ({ page }) => {
     const loaded: string[] = [];
     page.on("request", (r) => loaded.push(r.url()));
