@@ -1,0 +1,7 @@
+# Response headers from Cloudflare for every file in dist/. astro dev and astro preview do not send them.
+# Nobody may embed the page in a frame, so no foreign page can trick a guest into tapping a button here. No plugins, no foreign
+# <base>. No script-src: Astro writes inline scripts, that would need their hashes.
+/*
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
