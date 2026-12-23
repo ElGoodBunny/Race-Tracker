@@ -1,7 +1,8 @@
 // Data layer of the race page (docs/tasks/018-claude-datenschicht.md), against a fake Supabase client.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MESSAGE_LIMIT, applyChange, emptyState, subscribeRace, type Change, type LiveState } from "../src/lib/live/supabase";
+import { MESSAGE_LIMIT, applyChange, emptyState, onReturn, subscribeRace, type Change, type LiveState } from "../src/lib/live/supabase";
+import { fakePage } from "./fixtures/page";
 
 const SLUG = "barcelona-2027";
 type Row = Record<string, unknown>;
@@ -400,5 +401,77 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     fake.status("TIMED_OUT");
     await wait(60_000);
     expect(fake.channels).toBe(1);
+  });
+});
+
+describe("Tab wieder sichtbar oder Gerät wieder online", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("onReturn meldet beides zusammen einmal, verdeckt gar nicht, nach dem Ende nichts mehr", async () => {
+    const page = fakePage();
+    let n = 0;
+    const off = onReturn(() => n++);
+    page.hide();
+    page.online();
+    expect(n).toBe(0);
+    page.show();
+    page.online();
+    expect(n).toBe(1);
+    await wait(60_000);
+    page.online();
+    expect(n).toBe(2);
+    off();
+    await wait(60_000);
+    page.show();
+    page.online();
+    expect(n).toBe(2);
+  });
+
+  it("subscribeRace lädt einmal nach, ohne Kanal und nach dem Abbestellen nicht", async () => {
+    const page = fakePage();
+    const t = { races: [race()], spots: [spot("a", 20)], messages: [], checkpoints: [] };
+    const { fake, last, stop } = start(t);
+    page.show();
+    await wait(0);
+    expect(fake.loads).toBe(0);
+    fake.status("SUBSCRIBED");
+    await wait(60_000);
+    expect(fake.loads).toBe(1);
+    // Missed while the phone slept, the channel has not noticed yet.
+    t.races[0] = race({ actual_start: "2027-03-14T07:34:00Z" });
+    page.show();
+    page.online();
+    await wait(0);
+    expect(fake.loads).toBe(2);
+    expect(last()).toMatchObject({ status: "live", race: { actual_start: "2027-03-14T07:34:00Z" } });
+    fake.status("CHANNEL_ERROR");
+    await wait(60_000);
+    page.online();
+    await wait(0);
+    expect(fake.loads).toBe(2);
+    stop();
+    await wait(60_000);
+    page.show();
+    await wait(0);
+    expect(fake.loads).toBe(2);
+  });
+
+  it("läuft schon ein Laden, kommt kein zweites dazu", async () => {
+    const page = fakePage();
+    const { fake } = start({ races: [race()], spots: [], messages: [], checkpoints: [] });
+    const release = fake.hold();
+    fake.status("SUBSCRIBED");
+    await wait(60_000);
+    page.show();
+    await wait(0);
+    expect(fake.loads).toBe(1);
+    release();
+    await wait(0);
+    expect(fake.loads).toBe(1);
   });
 });

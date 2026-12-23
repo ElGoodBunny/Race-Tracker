@@ -128,12 +128,35 @@ async function load(client: SupabaseClient, slug: string): Promise<Omit<LiveStat
 /** Waits before loading again after a failed load. The last one repeats. */
 const RELOAD_RETRY_MS = [3000, 10_000, 30_000];
 /** Wait before a new channel after the server closed the old one: the longest wait of supabase-js between its own attempts. */
-const REOPEN_MS = 10_000;
+export const REOPEN_MS = 10_000;
+/** Tab and network often come back together, and people switch between two tabs quickly: that counts once. */
+const RETURN_GAP_MS = 5000;
+
+/**
+ * Calls back when the tab is visible again or the device online again. On a phone the page sleeps in the background, and
+ * the channel can look fine for half a minute after its connection died. Returns the function that stops it.
+ */
+export function onReturn(cb: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  let last = -Infinity;
+  const back = () => {
+    if (document.hidden || Date.now() - last < RETURN_GAP_MS) return;
+    last = Date.now();
+    cb();
+  };
+  document.addEventListener("visibilitychange", back);
+  window.addEventListener("online", back);
+  return () => {
+    document.removeEventListener("visibilitychange", back);
+    window.removeEventListener("online", back);
+  };
+}
 
 /**
  * Loads the race and follows its changes. onState gets a new state object on every change.
  * Loading starts once the channel is subscribed and again after every reconnect, so nothing missed while offline
- * stays missing. A failed load repeats by itself while the channel stands. Changes that arrive while loading are
+ * stays missing. A failed load repeats by itself while the channel stands. With a standing channel it also loads once
+ * when tab or network come back (onReturn), without one the next SUBSCRIBED does. Changes that arrive while loading are
  * applied on top of the loaded rows, or of the last known ones if loading failed.
  * After CHANNEL_ERROR and TIMED_OUT supabase-js joins the same channel again and reports SUBSCRIBED. A channel the
  * server closed (CLOSED) it drops for good, so a new one opens here.
@@ -198,9 +221,13 @@ export function subscribeRace(client: SupabaseClient, slug: string, onState: (s:
   }
   open();
   onState(state);
+  const offReturn = onReturn(() => {
+    if (joined && !loading) void reload();
+  });
 
   return () => {
     stopped = true;
+    offReturn();
     clearTimeout(timer);
     client.removeChannel(channel);
   };
