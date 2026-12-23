@@ -400,8 +400,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
       // One measurement per frame: clock, source, events, then the view and the HUD get the same sample.
       tick(now) {
         const sample = (liveOn() ? liveSource : source).sampleAt(timeAt(now));
-        announce(tracker.update(sample.km, spots));
-        view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id) })));
+        const passed = tracker.update(sample.km, spots);
+        announce(passed);
+        view.update(sample, spots.map((s) => ({ ...s, passed: tracker.passed(s.id), passedNow: passed.includes(s) })));
         showHud(sample);
         if (!liveOn() && clock.playing && sample.t >= source.duration) setPlaying(false, now);
       },

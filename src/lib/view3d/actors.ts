@@ -245,8 +245,9 @@ export function createActors(track: Track, makeBib: (text: string, bg: string, i
       const { x, y } = pinPosition(track, s.km, figureScale, scale);
       p.group.position.set(...toThree(x, y));
       p.group.scale.setScalar(scale);
-      // Confetti exactly when events.ts reports the spot as passed. A spot that arrives already passed stays quiet.
-      if (s.passed && !p.passed && animate && confetti.length) {
+      // Confetti exactly when events.ts reports the spot as passed. A spot that arrives already passed stays quiet, and
+      // so do the ones a jump in time skipped.
+      if (s.passedNow && !p.passed && animate && confetti.length) {
         // A free burst, or else the oldest one.
         const b = confetti.find((x) => x.c.active() === 0) ?? confetti.reduce((a, x) => (x.at < a.at ? x : a));
         b.km = s.km;

@@ -14,6 +14,8 @@ export type Tokens = Record<string, string>;
 /** A spot as the view gets it. `passed` comes from events.ts, the view never compares km itself. */
 export interface SpotState extends Spot {
   passed: boolean;
+  /** The runner passes it in this very frame, an event of events.ts. After a jump in time spots are passed without one. */
+  passedNow?: boolean;
 }
 
 /** Everything a layer may need to draw one frame. Built by view.ts after the camera is in place. */
