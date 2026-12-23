@@ -1,6 +1,6 @@
 # 079 Ergebnisseite: Abschnitte und Stufen
 Besitzer: claude
-Status: offen
+Status: in Arbeit
 Branch: claude/079-ergebnis-logik (von `phase-2`)
 Roadmap: VISION 5, Ergebnisseite. Klasse Logik, Risiko normal
 
