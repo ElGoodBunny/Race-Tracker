@@ -23,6 +23,25 @@ Die Seite ist öffentlich erreichbar und nimmt Namen und Nachrichten von Gästen
 - Gegen den Code geprüft und ergänzt: Google übermittelt auch die Kennung des Kontos. Ausschalten löscht die Zeile in `push_subscriptions` samt `push_sent`, das kleine Programm bleibt im Browser. Turnstile läuft auch vor dem Einschalten
 - Konten über Google fallen unter dieselbe Löschfrist wie Gastkonten
 
+## Löschen nach dem Rennen (23.12.)
+`supabase/migrations/20261223000000_purge_guest_data.sql` legt `public.purge_guest_data(slug)` an. Sie löst das Versprechen aus "Wie lange Daten bleiben" ein. Stand heute ist sie nur Code: nicht eingespielt, nirgends aufgerufen, kein Zeitplan.
+
+Aufruf nach dem Rennen und vor Ablauf von `LEGAL_RETENTION`, nur im SQL Editor. Über die API kommt niemand heran, auch Admin und service_role nicht:
+```sql
+select * from public.purge_guest_data('hamburg-2026');
+```
+Zurück kommt, wie viele Nachrichten, Spots, Sichtungen, Abos und Konten weg sind. Ein zweiter Lauf schadet nicht.
+
+- **Gelöscht:** alle Nachrichten, Spots, Sichtungen und Abos dieses Rennens, auch die von Dima und der Crew und die von schon gelöschten Konten. Dazu die Konten der Gäste samt Namen
+- **Bleibt immer:** Admins, Crew (auch die eines anderen Rennens), das Rennen, offizielle Zwischenzeiten, Uhrdaten, Wetter, LiveTrack-Link und alles aus anderen Rennen
+- **Konten ohne Eintrag** gehören zu keinem Rennen, ihr Name ist aber öffentlich. Sind sie vor dem Zieleinlauf entstanden, gehen sie mit. Wer sich nur schon einen Namen fürs nächste Rennen gegeben hat, gibt ihn dann neu ein
+- **Zwei Rennen kurz hintereinander:** Für jedes Rennen einmal aufrufen, das frühere zuerst. Wer in beiden etwas eingetragen hat, behält das Konto bis zum zweiten Aufruf. Andersherum bliebe das Konto von jemandem stehen, der erst nach dem ersten Zieleinlauf dazukam und nur dort geschrieben hat
+
+Vorsicht:
+- Das lässt sich nicht umkehren. Erst eine Sicherung der Datenbank ziehen. Darin stehen dieselben Daten, sie muss also bis zum Ende der Frist auch weg
+- `admins` und `race_crew` sind der einzige Schutz für Dima und die Crew. Vorher nachsehen, ob beide stimmen, auch die Crew fürs nächste Rennen. Wer nicht mehr in `race_crew` steht, zählt als Gast. Seine offiziellen Zeiten bleiben mit Namen stehen
+- Ohne `finished_at` verweigert die Funktion. Ein falsches `finished_at` verschiebt die Grenze für die Konten
+
 ## Gegengelesen
 Fable 5.2 hat Texte und Code am 22.12. abgeglichen. Danach ergänzt: IP-Adresse und Browserkennung der Sitzung (`auth.sessions`), Turnstile und § 25 TDDDG, Löschen der Crewkonten, genauere Angabe zu Supabase. Die Telefonnummer ist freiwillig.
 
@@ -31,6 +50,7 @@ Fable 5.2 hat Texte und Code am 22.12. abgeglichen. Danach ergänzt: IP-Adresse 
 - Ob Turnstile ohne Einwilligung laden darf, ist umstritten
 - Ohne Telefonnummer fehlt neben der E-Mail ein zweiter schneller Kontaktweg, den § 5 DDG für geschäftliche Seiten verlangt
 - Rechtlich hat das niemand mit Zulassung geprüft
-- Das Löschen nach dem Rennen läuft nicht von selbst. Dima muss es tun, oder es braucht ein eigenes Paket. Beim Löschen eines Gastkontos bleiben Einträge mit Namen stehen (`on delete set null`), beides muss weg
+- Das Löschen nach dem Rennen läuft nicht von selbst. Die Funktion oben muss Dima erst einspielen und dann nach jedem Rennen aufrufen
+- Wer erst nach dem Zieleinlauf dazukommt und zum Beispiel gratuliert, verliert beim Aufruf seine Nachricht, aber nicht das Konto. Der Name bleibt in `profiles` bis zum Löschen nach dem nächsten Rennen stehen. Das ist länger, als `/datenschutz` verspricht. Abhilfe wäre, auch Konten mit Einträgen in diesem Rennen zu löschen, egal wann sie entstanden sind
 - Die Function `phone` (Overland) ist nicht deployt. Wird sie genutzt, muss im Abschnitt "Meine eigenen Daten" auch das Handy stehen
 - Läufer außer Dima: Puls ist dann ein Gesundheitsdatum anderer und braucht eine ausdrückliche Einwilligung
