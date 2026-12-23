@@ -136,6 +136,10 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .cp-list :global(li span:first-child) { flex: none; }
   .cp-list :global(li .mono) { color: var(--muted); overflow-wrap: anywhere; }
   .cp-list :global(li .x) { margin-left: auto; }
+  /* "Wirklich löschen?" lies over the end of the text, the button keeps its box: no row moves, the second tap meets it. */
+  .cp-list :global(li .x[data-armed]) { position: relative; outline: 0; }
+  .cp-list :global(li .ask) { position: absolute; right: 0; display: grid; place-items: center; height: 44px; padding-inline: var(--s100); border-radius: 9999px; background: var(--field); color: var(--ink); white-space: nowrap; }
+  .cp-list :global(li .x:focus-visible .ask) { outline: 2px solid var(--route); outline-offset: 2px; }
   .cp-list :global(li.none) { color: var(--muted); border-top: 0; }
   @media (max-width: 640px) {
     .grid { grid-template-columns: minmax(0, 1fr); }

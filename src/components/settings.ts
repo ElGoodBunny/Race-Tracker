@@ -30,7 +30,7 @@ import { turnstileWidget } from "./turnstile";
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
 const HASH = "#einstellungen";
 const CLOCK_MS = 60_000;
-/** The reset asks twice, like the legacy button. */
+/** Reset and delete ask twice, like the legacy reset button. */
 const ARM_MS = 4000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
@@ -214,22 +214,26 @@ export async function startSettings(root: HTMLElement): Promise<void> {
 
   goBtn.addEventListener("click", () => run(new Date().toISOString(), null, "Startzeit gesetzt. Viel Erfolg."));
   finBtn.addEventListener("click", () => run(state.race?.actual_start ?? null, new Date().toISOString(), "Im Ziel eingetragen."));
-  let armTimer = 0;
-  resetBtn.addEventListener("click", () => {
-    if (resetBtn.dataset.armed) {
-      delete resetBtn.dataset.armed;
-      window.clearTimeout(armTimer);
-      resetBtn.textContent = "Start und Ziel zurücksetzen";
-      run(null, null, "Zurückgesetzt.");
-      return;
-    }
-    resetBtn.dataset.armed = "1";
-    resetBtn.textContent = "Wirklich zurücksetzen?";
-    armTimer = window.setTimeout(() => {
-      delete resetBtn.dataset.armed;
-      resetBtn.textContent = "Start und Ziel zurücksetzen";
-    }, ARM_MS);
-  });
+  /** The first tap only asks, a second one within ARM_MS runs it. `show` draws the button, asking or not. */
+  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void) {
+    let timer = 0;
+    const ask = (on: boolean) => {
+      window.clearTimeout(timer);
+      btn.toggleAttribute("data-armed", on);
+      show(on);
+      if (on) timer = window.setTimeout(() => ask(false), ARM_MS);
+    };
+    btn.addEventListener("click", () => {
+      const sure = btn.hasAttribute("data-armed");
+      ask(!sure);
+      if (sure) run();
+    });
+  }
+  askTwice(
+    resetBtn,
+    (asking) => (resetBtn.textContent = asking ? "Wirklich zurücksetzen?" : "Start und Ziel zurücksetzen"),
+    () => run(null, null, "Zurückgesetzt."),
+  );
 
   // ---------- official splits, for the admin also the sightings ----------
 
@@ -257,17 +261,24 @@ export async function startSettings(root: HTMLElement): Promise<void> {
     time.className = "mono";
     const x = document.createElement("button");
     x.type = "button";
-    x.className = "x";
-    x.innerHTML = ICON_X; // fixed icon, no user input
+    x.className = "x button-sm";
     x.title = "Löschen";
+    let what = "";
+    const label = (asking: boolean) => x.setAttribute("aria-label", asking ? `Wirklich löschen? ${what}` : `${what} löschen`);
+    const show = (asking: boolean) => {
+      x.innerHTML = asking ? '<span class="ask">Wirklich löschen?</span>' : ICON_X; // fixed text and icon, no user input
+      label(asking);
+    };
+    show(false);
+    // Twice, because a new sighting moves the rows on: a tap could meet another one than the one it was meant for.
     // Not x.disabled while busy: a disabled button loses the focus.
-    x.onclick = async () => {
+    askTwice(x, show, async () => {
       if (busy) return;
       setBusy(true);
       const r = await deleteSplit(db, id);
       setBusy(false);
       fieldErr(splitTime, splitErr, r.error ?? "");
-    };
+    });
     li.append(name, time, x);
     return {
       el: li,
@@ -276,12 +287,13 @@ export async function startSettings(root: HTMLElement): Promise<void> {
         if (c.src === "seen") {
           setText(name, `km ${fmtKm(c.km)}`);
           setText(time, `gesehen von ${c.author_name}, ${fmtClock(Date.parse(c.seen_at ?? c.created_at), tz)}`);
-          x.setAttribute("aria-label", `Sichtung von ${c.author_name} bei km ${fmtKm(c.km)} löschen`);
-          return;
+          what = `Sichtung von ${c.author_name} bei km ${fmtKm(c.km)}`;
+        } else {
+          setText(name, points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`);
+          setText(time, c.net_sec ? fmtDur(c.net_sec) : "·");
+          what = `Zeit bei ${name.textContent}`;
         }
-        setText(name, points.find((p) => Math.abs(p.km - c.km) < MATCH_KM)?.name ?? `km ${c.km}`);
-        setText(time, c.net_sec ? fmtDur(c.net_sec) : "·");
-        x.setAttribute("aria-label", `Zeit bei ${name.textContent} löschen`);
+        label(x.hasAttribute("data-armed"));
       },
     };
   }

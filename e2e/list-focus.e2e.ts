@@ -88,9 +88,14 @@ test("Einstellungen: der Fokus bleibt auf der eingetragenen Zeit und wandert nac
   project.change("spots", "INSERT", project.spot(9, "Neu dabei", 17));
   await expect(page.locator("#spot-list")).toContainText("Neu dabei");
   expect(await focused(page)).toBe(label);
+  // Asks twice, see the next test.
+  await page.keyboard.press("Enter");
+  expect(await focused(page)).toMatch(/^Wirklich löschen\? Zeit bei /);
+  await expect(list.getByRole("button")).toHaveCount(2);
   await page.keyboard.press("Enter");
   await expect(list.getByRole("button")).toHaveCount(1);
   expect(await focused(page)).toBe(next);
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(list).toContainText("Noch keine offiziellen Zeiten eingetragen.");
   expect(await focused(page)).toBe("split-add-h");
@@ -109,10 +114,32 @@ test("Einstellungen: der Admin löscht eine falsche Sichtung, die Crew sieht dor
   const list = page.locator("#cp-list");
   await expect(list.getByRole("listitem")).toHaveCount(3, { timeout: 20_000 });
   await expect(list.getByRole("listitem").nth(1)).toHaveText(/^km 38,0gesehen von Ben, \d\d:\d\d$/);
-  await list.getByRole("button", { name: "Sichtung von Ben bei km 38,0 löschen" }).focus();
+
+  // The first tap only asks. A new sighting moves the list on, so a second tap at the same place meets another row.
+  const x = list.getByRole("button", { name: "Sichtung von Ben bei km 38,0 löschen" });
+  const sure = list.getByRole("button", { name: "Wirklich löschen? Sichtung von Ben bei km 38,0" });
+  await x.scrollIntoViewIfNeeded();
+  const box = (await x.boundingBox())!;
+  const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await tap();
+  await expect(sure).toHaveText("Wirklich löschen?");
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  const row = project.tables.checkpoints[2];
+  project.change("checkpoints", "INSERT", { ...row, id: "00000000-0000-4000-b000-000000000004", km: 12, author_name: "Clara", seen_at: project.iso(3004) });
+  await expect(list.getByRole("listitem").nth(1)).toContainText("Clara");
+  await tap();
+  await expect(list.getByRole("button", { name: "Wirklich löschen? Sichtung von Clara bei km 12,0" })).toBeVisible();
+  // Nobody confirms: after 4 s the buttons are back.
+  await expect(x).toBeVisible({ timeout: 6_000 });
+  await expect(sure).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+
+  await x.focus();
   await page.keyboard.press("Enter");
-  await expect(list.getByRole("listitem")).toHaveCount(2);
-  expect(project.tables.checkpoints.map((c) => c.km)).toEqual([5, 9.3]);
+  await expect(sure).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  expect(project.tables.checkpoints.map((c) => c.km)).toEqual([5, 9.3, 12]);
   expect(await focused(page)).toBe("Sichtung von Anna bei km 9,3 löschen");
   await expect(page.locator("#board")).not.toContainText("km 38,0");
 
