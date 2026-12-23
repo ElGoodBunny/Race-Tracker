@@ -415,7 +415,7 @@ interface Skin {
   back: number;
   /** Openings: kind, height of one row, from this height up to this one. */
   open?: { kind: number; row: number; from: number; to: number }[];
-  /** Light and dark patches on the wall without openings, the darker the rougher. */
+  /** Light and dark patches on the wall without openings, and half as much shade on it below the first openings. */
   rough?: number;
   /** Square below this height, round from the second one on. */
   square?: [number, number];
@@ -439,7 +439,8 @@ function ribbed(profile: [number, number][], s: Skin): BufferGeometry {
   const open = (i: number) => s.open?.find((o) => profile[i][0] >= o.from - 1e-6 && profile[i + 1][0] <= o.to + 1e-6);
   return loft(rings, (i, j, from) => {
     const o = open(from);
-    return o ? [j / 2, (profile[i][0] - o.from) / o.row] : [0.3 * (s.rough ?? 0), s.rough ?? 0];
+    const low = profile[from][0] < (s.open?.[0].from ?? Infinity) - 1e-6;
+    return o ? [j / 2, (profile[i][0] - o.from) / o.row] : [low ? 0.5 * (s.rough ?? 0) : 0, s.rough ?? 0];
   }, (i) => open(i)?.kind ?? (s.rough ? SHADE : 0));
 }
 
@@ -756,7 +757,7 @@ function nativityFacade(put: Put) {
   });
   // Rough pinnacles over the outer porches, over the middle one the fluted rock that carries the cypress.
   for (const z of [-11.8, 11.8]) put(rubble(7, [[20, 1.5], [23.5, 1.9], [26, 1.4], [28.5, 1.7], [32, 1.2], [35.5, 1.1], [37, 0.4]], 5 + z), [OLD, NEW, 0.12], "nativity", 36.6, 0, z);
-  put(ribbed([[30, 3.6], [35, 3.3], [39, 2.8], [41, 2.9], [44, 2], [47, 1.5], [48.8, 1.8]], { ribs: 6, back: 0.35, rough: 0.8 }), [OLD, NEW, 0.12], "nativity", 36.2);
+  put(ribbed([[30, 3.6], [35, 3.3], [39, 2.8], [41, 2.9], [44, 2], [47, 1.5], [48.8, 1.8]], { ribs: 6, back: 0.35, rough: 0.5 }), [OLD, NEW, 0.12], "nativity", 36.2);
   // Two columns between the porches, each with a trumpeting angel, small turrets at both ends.
   for (const s of [-1, 1]) {
     put(column([[0, 0, 0], [0, 2, 0], [0, 13, 0], [0, 16, 0]], [1.2, 0.8, 0.7, 1.5], 7), OLD, "nativity", 39.6, 0, 7.6 * s);
