@@ -1,48 +1,53 @@
-# Sagrada Família aus der Nähe (23.12.2026)
+# Drei Wahrzeichen im Detail, nach Fotos (23.12.2026)
 
 ## Problem
-Dima nach dem zweiten Test: "Der Nachbau der Wahrzeichen war schon in Ordnung bis ok. Ich hätte es gerne noch realistischer bzw. detaillierter." Das Modell aus Paket 043 besteht aus glatten Drehkörpern auf Kästen. Im Kameramoment bei km 13,8 ist die Kirche das größte Ding im Bild, man erkannte sie am Umriss und sonst an wenig.
+Dima nach dem zweiten Test: "Der Nachbau der Wahrzeichen war schon in Ordnung bis ok. Ich hätte es gerne noch realistischer bzw. detaillierter." Das Modell der Sagrada Família aus Paket 043 bestand aus glatten Drehkörpern auf Kästen, die Torre Glòries sah aus wie ein Würfelmosaik, der Arc de Triomf hatte nur Kästen als Türme.
 
-## Entscheidung
-- **Zwei Modelle.** Das bisherige (6.224 Dreiecke) bleibt für die Übersicht. Aus der Nähe steht dort das neue mit 15.889 Dreiecken, dieselbe Schwelle wie bei den Bauten in `sights.ts`. Es ist immer genau eines sichtbar, beide kommen mit einem Zeichenaufruf aus
-- **Stand Ende 2026.** Gebaut ist, was steht: Jesusturm mit Kreuz, Marienturm mit Krone und Stern, vier Evangelisten mit Figuren, acht Glockentürme, Geburtsfassade und Passionsfassade, Apsis, westliche Sakristei, Teile des Kreuzgangs. Von der Glorienfassade stehen nur die Pfeiler am Boden, deshalb sieht man dort die Stirnwand des Langhauses. Nördliche Sakristei, Dachlaternen und die Kapelle Mariä Himmelfahrt fehlen, weil sie noch nicht fertig sind
-- **Öffnungen als Muster.** Schallöffnungen, Rauten, runde Fenster und Maßwerk zeichnet der Shader (`drawCarve`), kein Dreieck pro Öffnung. Aus der Ferne blendet das Muster in seine mittlere Helligkeit über, sonst flimmert es
-- **Drei neue Farben.** Mit `--landmark` allein sieht die Kirche aus wie aus einem Guss. Die ältesten Teile, Geburtsfassade und Apsis, bekommen deshalb einen dunkleren Stein, die neuen Türme einen hellen, und Kreuz, Stern und Figuren weiße Keramik. Dafür gibt es `--landmark-old`, `--landmark-new` und `--landmark-glaze`, hell und dunkel. Alles andere nimmt vorhandene Farben, die Farbtöne sind Gestaltung
-- **Der Dunst beginnt früher.** Im Moment fing er fest bei 932 m an, dahinter lag viel Stadt, die man kaum sah. Jetzt fängt er 80 m hinter der Kirche an, frühestens bei 611 m (`momentDepth` in `view.ts`). Das schafft am Desktop den Platz für das neue Modell: Der höchste Wert sinkt, obwohl die Kirche 9.665 Dreiecke mehr hat. Außerhalb des Moments ist nichts anders
+Es gab zwei Runden. In der ersten (Pakete 082 und 083) sind die drei Bauten nach Textquellen und OSM neu gebaut. Danach wollte Dima eine Gegenprüfung: "gerne mit opus 5.6 gegenprüen und Fable als Advisor". Erst dafür gab es echte Fotos, und die zeigten, was an den Modellen nicht stimmte. In der zweiten Runde (Pakete 084 bis 086) ist das nachgebaut. Diese Seite beschreibt den Stand danach.
+
+## Fotos als Maß
+Wikimedia ist aus der Arbeitsumgebung nicht erreichbar. Dieselben Bilder stehen im Google Landmarks Dataset v2, das frei auf S3 liegt. Daraus kommen rund 350 Fotos der drei Bauten. Sie dienen nur zum Ansehen und Messen: kein Foto und kein Ausschnitt liegt im Repo, auf der Seite ist keines als Textur. Gemessen sind Höhen, Breiten, Abstände, Farben und Helligkeiten, die Zahlen stehen in den Paketen und in den Kopfkommentaren von `landmarks.ts` und `sights.ts`. Die Fotos sind von vor 2019, die neuen Türme der Sagrada zeigen sie nicht.
+
+## Licht
+Die Sonne stand im Südwesten. Dima läuft an allen drei Bauten so vorbei, dass er ihre Schattenseite sah, und in der Stadt bekam von vier Hausseiten nur eine Licht. Jetzt steht sie im Südsüdosten (Azimut 170°, Höhe 50°), im Straßenraster sind damit zwei Seiten hell, jede in einem eigenen Ton. Am 14. März steht sie in Barcelona gegen 12:30 Uhr in dieser Richtung, rund 5° tiefer. Die Höhe ist unverändert, damit Dächer und Boden ihren Ton behalten. An zehn Stellen verglichen, hell und dunkel: Die Stadt behält ihren Charakter, die runden Türme bekommen eine helle Kante. Die Geburtsfassade der Sagrada schaut nach Nordosten und bekommt auch so keine Sonne, das ist mittags auch in Wirklichkeit so. Der Shader hellt sie deshalb nach der Richtung der Flächen etwas auf, sonst sieht man kein Relief.
+
+## Sagrada Família
+- **Zwei Modelle.** Eines mit 6.224 Dreiecken für die Übersicht, eines mit 15.921 für die Nähe. Es ist immer genau eines sichtbar, beide kommen mit einem Zeichenaufruf aus und haben dieselben Türme an derselben Stelle
+- **Stand Ende 2026.** Gebaut ist, was steht: Jesusturm mit Kreuz, Marienturm mit Krone und Stern, vier Evangelisten mit Figuren, acht Glockentürme, Geburtsfassade und Passionsfassade, Apsis, westliche Sakristei, Teile des Kreuzgangs. Von der Glorienfassade stehen nur die Pfeiler am Boden. Nördliche Sakristei, Dachlaternen und die Kapelle Mariä Himmelfahrt fehlen, weil sie noch nicht fertig sind
+- **Woran man sie erkennt.** Zwei Paare dunkler Glockentürme mit einer Lücke, darauf hellgraue Kegel mit kleinen gefüllten Scheiben, die raue dunkle Geburtsfassade mit steilen Portalgiebeln, daneben das helle Langhaus mit weißen offenen Giebeln, dahinter die hellen neuen Türme. In der ersten Runde standen die Türme gleichmäßig verteilt und hatten bunte Spitzen mit Ringen, das war falsch
+- **Drei Steine statt einem.** `--landmark-old` für die ältesten Teile, `--landmark-new` für die neuen Türme, `--landmark-glaze` für weiße Keramik. Zwischentöne mischt das Modell aus zwei Tokens (`mix` an `ColorRange`), statt neue anzulegen. Das Verhältnis der Helligkeiten folgt den Fotos
+
+## Arc de Triomf
+Acht achteckige Ziegeltürme vom Boden bis zum Kranz, Fuß mit Schräge und Ringen, Band mit Sternen, grauer Kranz aus Wappen, vier Friese, zwölf Famen, Königswappen, Kuppeln aus Ziegel mit roten Kronen. 6.764 Dreiecke, ein Zeichenaufruf. Eigener Ziegelton `--landmark-arc`, weil `--landmark-red` im Schatten braun wirkte. Die grünen Kacheln der ersten Runde waren falsch und sind mit ihrem Token weg.
+
+## Torre Glòries
+Ein glatter Körper mit 2.576 Dreiecken. Der Shader setzt ihn aus einzelnen Blechen zusammen, gedämpftes Blau und Rot (`--landmark-sheet-blue`, `--landmark-sheet-red`), das Rot als Flammen vom Fuß bis etwa 60 m und in einzelnen Flecken. Alle 4,4 m ein dunkler Ring, dazu Lamellen und ein Silberstreif auf der Sonnenseite. Die erste Runde war unten fast ganz rot, auf den Fotos ist es ein Viertel bis ein Drittel.
+
+## Muster statt Dreiecke
+Schallöffnungen, Rauten, Fenster, Bleche, Ziegel, Sterne und Friese zeichnet der Shader (`drawCarve`, `drawGrain`). Wird ein Muster kleiner als ein Bildpunkt, geht es in seinen Mittelwert über, sonst flimmert es. Der Zufall darin rechnet ohne Sinus, weil Handys den verschieden genau rechnen. Die Muster zählen ab der Mitte des Bauteils, sonst zitterten sie weit weg vom Nullpunkt der Szene.
+
+## Kamera und Dunst
+- **Die Tiefe gehört zur Kamerapose** (`depth` an `Pose`, gelesen mit `depthOf`). Dunst, Kacheln, Bäume und die Wahl des Modells richten sich danach. Vorher waren das Sonderfälle in `view.ts`, und an deren Grenzen saßen die Fehler, die die Gegenprüfung gefunden hat: Beim Herauszoomen verschwand die Kirche im Nebel, beim Anfassen sprang der Dunst, auf dem Flug in die Übersicht war die Karte rund eine Sekunde leer. Der letzte Fehler war älter als diese Arbeit
+- **Am Wahrzeichen** fängt der Dunst 80 m dahinter an, frühestens bei 611 m, spätestens bei 932 m (`momentDepth` in `camera.ts`). Das schafft den Platz für das Detailmodell
+- **Schwenk zu Türmen.** Die Torre Glòries und die beiden Türme am Hafen passen jetzt ganz ins Bild, auch am Handy zwischen Karten und Panel. Dafür geht die Kamera weiter zurück und schaut höher (Anteil 1,1 am Abstand des Moments, Blickpunkt 90 m), mit denselben 16° wie bei allen anderen. Die erste Runde hatte es mit einem flacheren Blick versucht, da blieb die Spitze hinter den Karten. Ob ein Haus im Weg steht, prüft der Schwenk mit dem Abstand, den die Kamera auf diesem Gerät wirklich hat
+- **Bäume.** Zwischen 230 und 300 m Abstand gehen die fernen nach und nach, ab 300 m stehen die 300 nächsten je Art
 
 ## Gemessen
-Software-Rendering, km 13,2 bis 14,8 alle 10 m, 161 Punkte je Reihe. Grenze 120.000 Dreiecke. In Klammern der km mit dem höchsten Wert.
+Software-Rendering, Grenze im Folgemodus 120.000 Dreiecke. Ganze Strecke alle 10 m, 4.220 Punkte je Zeile, höchster Wert:
 
-| Fenster | Abstand | vorher | jetzt |
+| Fenster | Abstand | Dreiecke | Stelle |
 |---|---|---|---|
-| 1280 × 800 | normal | 123.628 (13,84) | 112.148 (13,86) |
-| 1280 × 800 | mal 1,6 | 111.597 (13,85) | 111.013 (13,94) |
-| 1280 × 800 | ganz heraus | 110.954 (13,85) | 115.504 (13,85) |
-| 390 × 844 | normal | 92.139 (13,83) | 95.135 (13,83) |
-| 390 × 844 | mal 1,6 | 75.710 | 85.375 (13,83) |
-| 390 × 844 | ganz heraus | 75.299 (13,84) | 84.964 (13,84) |
+| 1280 × 800 | normal | 116.591 | km 40,42 |
+| 1280 × 800 | ganz heraus | 119.782 | km 40,47 |
+| 390 × 844 | normal | 93.013 | km 13,89 |
+| 390 × 844 | ganz heraus | 93.207 | km 13,83 |
 
-Höchstens 82 Zeichenaufrufe. Übersicht am Desktop unverändert 393.259 Dreiecke und 193 Aufrufe, am Handy 394.528 und 197 (dort vorher nicht gemessen).
+Bei km 40,4 steht keines der drei Wahrzeichen im Bild, dort war es vorher genauso eng. Fahrt Bild für Bild durch den Moment und vier Schwenks: höchstens 114.675. Übersicht: 393.259 Dreiecke und 193 Aufrufe am Desktop, 394.528 und 197 am Handy (Grenzen 400.000 und 200). Hamburg: höchstens 70.499 im Folgemodus, 208.450 in der Übersicht.
 
-## Schwenk zu Türmen (Disponent, nach dem Zusammenführen)
-Diese Änderung an `glance.ts` und `trees.ts` steht in keinem der beiden Pakete, sie kam beim Zusammenführen dazu. Am Handy zeigte der Schwenk von der Torre Glòries und den Türmen am Port Olímpic nur den Sockel, der Rest lag über dem Bildrand. Ab 50 m Höhe schaut die Kamera jetzt flacher und höher, voll bei 140 m: 12° statt 16°, Blickpunkt 44 m statt höchstens 35 m über dem Boden (`glance.ts`). Flacher als 12° geht nicht, sonst steht bei km 32,9 ein Haus zwischen Kamera und Läufer und der Schwenk entfällt. Höher als 44 m rutscht der Läufer am Handy hinter das Panel. Die Spitze liegt damit am Handy weiter hinter den Karten für Puls und Rennzeit oder über dem Rand, zu sehen sind etwa zwei Drittel des Turms.
-
-Der Arc de Triomf hat 4.650 Dreiecke mehr und steht bei km 25,3 mit im Bild. Ganz herausgezoomt waren es dort 122.074. Ab 300 m Abstand stehen deshalb nur noch die 300 nächsten Bäume je Art (vorher 480), damit sind es 117.394. Alle Schwenks alle 10 m gemessen (1280 × 800): höchstens 111.814 normal (km 32,73), 117.394 ganz herausgezoomt (km 25,29).
-
-## Torre Glòries und Arc de Triomf (Paket 083)
-- **Torre Glòries:** Vorher 46 × 40 Facetten mit einer Farbe je Facette, das wirkte wie ein Würfelmosaik. Der echte Turm ist glatt, die Farbe liegt unter Glaslamellen. Jetzt ein glatter Körper mit 2.752 Dreiecken, Farbraster, Fenster, Lamellen und das Tragwerk der Kuppel rechnet der Shader. Er mischt nur vorhandene Farben (`--landmark-red`, `--landmark-blue`, `--landmark-glass`, `--flag-1`, `--flag-3`)
-- **Arc de Triomf:** 6.940 Dreiecke statt 2.292. Halbsäulen mit Kuppeln und Kronen, Kranz der Wappen, vier Friese, zwölf Famen, Königswappen. Die grünen Kacheln am Sockel und an den Kuppeln bekommen den neuen Token `--landmark-green`, weil kein vorhandenes Grün dazu passt (`--tree` ist das Grün der Bäume und würde den Bogen wie bewachsen aussehen lassen)
-- Quellen und Annahmen stehen im Kopf von `src/lib/view3d/sights.ts`. Ohne Quelle und deshalb Annäherung: die Höhen innerhalb der 29,8 m, drei Famen je Ecke, die Streifen der Kuppeln, die Figuren in den Friesen, die Breite des Wassers am Turm
-- Der Arc de Triomf steht am Ziel (km 42,1) und bei km 25,3 neben der Strecke, nicht am Start
-
-![Beide Modelle](2026-12-23-wahrzeichen-detail/glories-arc-modell.jpg)
-
-Am Handy: Schwenk zur Torre Glòries bei km 32,75, 32,85 und 32,92, Arc de Triomf am Ziel:
-
-![Schwenk und Ziel](2026-12-23-wahrzeichen-detail/glories-arc-schwenk.jpg)
-
-## Gegenlesen
-Ein eigener Agent hat den ganzen Stand gelesen und Mutationen probiert. Behoben: Der Dunst sprang, wenn man die Karte im Moment an der Sagrada anfasste (jetzt bleibt die letzte Tiefe). Die Türme wurden in der Ferne 10 % heller (der Rippenschatten blendet jetzt in seinen Mittelwert). `e2e/follow-budget.e2e.ts` prüft zusätzlich km 25,29 ganz herausgezoomt und dass im Folgemodus das Detailmodell und in der Übersicht das einfache steht.
+## Wo Modell und Foto noch auseinanderliegen
+- Sagrada: Die Geburtsfassade ist in Wirklichkeit voller Figuren und tiefer Schatten, im Modell bleibt sie eine fleckige Wand mit Giebeln. Der niedrige Gang vor dem Langhaus fehlt, weil ihn der OSM-Umriss nicht hat. Auch an der Passionsfassade fehlen die Figuren
+- Torre Glòries: Wo die Flammen und Flecken rund um den Turm sitzen, ist geraten, kein Foto zeigt ihn sicher aus Dimas Richtung. Auf manchen Fotos ist der Turm dunkler und blauer
+- Arc de Triomf: Figuren im Fries und Famen sind vereinfacht, der Ziegel ist glatter
 
 ## Quellen
 Gelesen am 23.12.2026. Welche Zahl woher kommt, steht oben in `src/lib/view3d/landmarks.ts`.
@@ -51,26 +56,33 @@ Gelesen am 23.12.2026. Welche Zahl woher kommt, steht oben in `src/lib/view3d/la
 - en.ara.cat, Juni 2026, und domusweb.it, 15.07.2026: was noch nicht steht
 - Englische Wikipedia: Brücke mit der Himmelfahrt Christi, Außenmaße. bluffton.edu: das Tau auf der Zypresse ist rot
 - OpenStreetMap-Mitwirkende: Umriss, daraus die Lage von Langhaus, Apsis, Sakristei und Kreuzgang
+- Google Landmarks Dataset v2 (Bilder von Wikimedia Commons, vor 2019): Maße und Farben aller drei Bauten, siehe oben
 
 ## Annahmen
-Diese Punkte geben die Quellen nicht her, sie sind Annäherungen:
-- Höhe jedes einzelnen Glockenturms. Belegt ist nur die Spanne von 98,5 bis 120 m, gebaut sind 98,5 und 107 m an der Geburtsfassade, 107 und 112 m an der Passionsfassade
+Diese Punkte geben Texte und Fotos nicht her, sie sind Annäherungen:
 - Welcher Evangelist an welcher Ecke steht
-- Höhe von Portalen, Zypresse, Giebeln, Galerie, Kreuzgang und der Pfeiler an der Glorienfassade, auch deren Zahl
-- Höhe der Brücken zwischen den Glockentürmen
-- Genaue Kurven der Türme, Zahl und Form der Fenster, Zahl der Reihen im Muster
-- Lage des Marienturms über der Mitte der Apsis
-- Farbtöne und welche Farbe welche Frucht oder Turmspitze bekommt
+- Höhe der Galerie an der Passionsfassade, des Kreuzgangs und der Pfeiler an der Glorienfassade, auch deren Zahl, dazu die untere Hälfte der Apsis
+- Genaue Kurven und Farben der mittleren Türme, Lage des Marienturms über der Mitte der Apsis, Zahl der Fenster
+- Farbe jeder einzelnen Frucht
+- Am Arc de Triomf Zahl und Haltung der Figuren und die Felder der Wappen
 
 ## Nicht geprüft
-- Vergleich mit Fotos. Wikimedia war aus der Arbeitsumgebung nicht erreichbar, gebaut ist nach Texten und Umriss
-- Bildrate auf einem echten Handy
+- Bildrate auf einem echten Handy. Die Muster rechnen je Bildpunkt mehr als die glatten Flächen vorher
+- Zebrastreifen und Wassertische richten sich weiter nach dem Abstand der Kamera und fehlen am Handy im Moment und im Schwenk zu Türmen. Aus dieser Entfernung wären sie kleiner als ein Bildpunkt
 
 ## Bilder
-Das Modell allein von der Geburtsfassade, der Glorienfassade, der Passionsfassade und der Apsis, hell und dunkel:
+Sagrada Família, das Modell allein, hell und dunkel:
 
 ![Modell von vier Seiten](2026-12-23-wahrzeichen-detail/sagrada-modell.jpg)
 
-Im Kameramoment. Oben Desktop bei km 13,75 und 13,85, darunter Handy bei km 13,6, 13,75, 13,85 und 14,0:
+Im Kameramoment:
 
 ![Kameramoment](2026-12-23-wahrzeichen-detail/sagrada-moment.jpg)
+
+Torre Glòries und Arc de Triomf:
+
+![Beide Modelle](2026-12-23-wahrzeichen-detail/glories-arc-modell.jpg)
+
+Am Handy:
+
+![Schwenk und Ziel](2026-12-23-wahrzeichen-detail/glories-arc-schwenk.jpg)
