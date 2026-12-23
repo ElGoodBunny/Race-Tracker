@@ -87,7 +87,7 @@ export function projectOnCourse(course: CourseLine, input: StreamInput, cadenceI
     // the same: with the GPS some metres to one side the way there would win again and again after the turn.
     const dt = input.time[i] - (i ? input.time[i - 1] : lineAt);
     // Once the runner is lost, the time since the last match counts, or the km would never catch up. But no more than
-    // twice the straight line from there: who only stands, far from the course or in the start block, must not jump ahead.
+    // twice the straight line from there: who only stands, far from the course or in the start block, must not jump kilometres ahead.
     const way = Math.min((input.time[i] - good.t) * MAX_SPEED, 2 * Math.hypot(x - good.x, y - good.y));
     const maxKm = Math.max(lastKm + (dt * MAX_SPEED) / 1000, good.km + way / 1000);
     let best = { cost: Infinity, km: lastKm, seg };

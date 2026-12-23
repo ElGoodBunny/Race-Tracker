@@ -31,6 +31,7 @@ Rest: Startet Dima nicht und läuft das Handy trotzdem an der Strecke, ist die P
 
 ## Nachtrag aus der Prüfung (23.12.)
 - **Startblock:** Wer gut 200 m hinter der Linie steht, ist in Barcelona näher an km 19 als am Start. Die Projektion setzte ihn dorthin, und km zählt nur vorwärts. Jetzt gilt für Live-Punkte: an der Linie frühestens 10 min vor Rennzeit 0 (`LIVE_LINE_S` in `_shared/course.ts`), ab da höchstens 8 m/s. Nicht ab 0, sonst müsste die Anzeige nach einem späten Druck erst minutenlang aufholen. Seite und Function `milestones` rechnen gleich. Eine Uhr, die mitten im Rennen einsteigt, landet weiter richtig.
+- **Wenden:** Lagen die GPS-Punkte einige Meter neben der Linie, blieb der km an einer Wende stehen, oft bis ins Ziel (Hamburger Spur um 3 m versetzt: 7 von 16 Richtungen). Ein Treffer hinter dem letzten km kostet jetzt so viel wie einer zu weit voraus. Findet sich unter 100 m gar keiner, zählt die Zeit seit dem letzten Treffer, höchstens das Doppelte der Luftlinie. In 6600 simulierten Läufen mit 5 bis 40 m Rauschen blieb danach keiner hängen.
 - **Prognose nach spätem Druck:** Der Weg zählte ab 0 km bei 0 s, obwohl der erste Punkt schon bei km 0,5 bis 1 lag. Die Ankunft stand in der ersten Stunde 20 bis 34 min zu früh. Ist der erste Punkt weiter, als jemand mit 2:40 pro km sein kann, zählt der Weg ab diesem Punkt. Steigt die Uhr erst mitten im Rennen ein, zählt er weiter ab dem Start.
 - **Prognose bei später Welle:** Umgekehrt ohne Druck, oder mit Druck zum geplanten Start: Geht die Welle Minuten später los und schreibt die Uhr erst ab der Matte, zählte die Wartezeit als Laufzeit, die Ankunft stand bei 7 min Verspätung bis zu 51 min zu spät, bei 20 min über 2 h. Ist der erste Punkt näher, als jemand mit 10:00 pro km wäre, zählt der Weg ab diesem Punkt.
 - **Wer das Rennen beenden darf:** Nur der Knopf und die offizielle Zielzeit. Eine Sichtung ab 50 m vor dem Ziel ist kein Anker mehr (`countedCheckpoints` in `src/lib/live/spots.ts`). Die Seite selbst bietet diese km nicht an, über die API ging es.
@@ -42,6 +43,7 @@ Rest: Startet Dima nicht und läuft das Handy trotzdem an der Strecke, ist die P
 Schließt der Server den Kanal der Telemetrie, öffnet nach 10 s ein neuer, wie bei `subscribeRace`. Meldet sich der alte danach noch einmal, zählt das nicht. Wird der Tab wieder sichtbar oder das Gerät wieder online, laden beide einmal nach. Steht der Kanal gerade nicht, lädt stattdessen das nächste Abonnieren.
 
 ## Bekannte Grenzen
+- Nach einer Wende kann die Anzeige bei schlechtem GPS (25 m Rauschen) bis zu 400 m zurückliegen, bis sie aufholt. Wer mitten im Rennen 90 m oder mehr neben der Strecke steht, kann bis zu 400 m nach vorn rutschen, ab 200 m und neben einem anderen Stück der Strecke auch weiter.
 - Ein später Druck setzt den Start auf den Moment des Drucks, nicht auf die Startmatte. Wer 5 min zu spät drückt, verschiebt die Laufzeit um 5 min, ohne Uhrdaten auch die Ankunftszeiten.
 - Meldungen aufs Handy (Function `milestones`) brauchen weiter den gedrückten Start.
 - Ohne gedrückten Start zählt die Laufzeit nach "Ich bin im Ziel" ab dem geplanten Start, nicht ab der Matte. Die offizielle Zielzeit ersetzt sie.
