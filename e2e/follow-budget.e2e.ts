@@ -89,6 +89,31 @@ test("Moment und Schwenk am Handy bleiben unter 120.000 Dreiecken und zeigen das
   expect(broken).toEqual([]);
 });
 
+test("Der Shader des Detailmodells ist fertig, bevor die Kirche ins Bild kommt", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const link = gl.linkProgram;
+    (window as any).__programs = 0;
+    gl.linkProgram = function (program) {
+      (window as any).__programs++;
+      link.call(this, program);
+    };
+  });
+  await openFollow(page, 390, 844);
+  const programs: number[] = [];
+  for (const km of [11, 13.7]) {
+    await seekKm(page, km);
+    programs.push(await page.evaluate(() => {
+      const v = (window as any).__live.view;
+      let now = performance.now();
+      for (let i = 0; i < 4; i++) v.render((now += 1000));
+      return (window as any).__programs;
+    }));
+  }
+  expect(programs[0]).toBeGreaterThan(5);
+  expect(programs[1], "Programme bei km 11 und 13,7").toBe(programs[0]);
+});
+
 test("Vom Moment in die Übersicht und zurück ist die Karte auf keinem Bild leer", async ({ page }) => {
   await openFollow(page, 390, 844);
   await seekKm(page, 13.7);

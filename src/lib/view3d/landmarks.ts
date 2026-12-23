@@ -1417,6 +1417,10 @@ export function createLandmarks(
     if (!detail) continue;
     const near = build(detail(l.ring, l.holes), carved);
     near.visible = false;
+    // The first time it is drawn wherever it stands, so shader and corners get to the graphics card when the follow mode
+    // starts and not in the middle of the run, where they would hold up the picture.
+    near.frustumCulled = false;
+    near.onAfterRender = () => (near.frustumCulled = true);
     pairs.push({ far, near });
   }
   return {
