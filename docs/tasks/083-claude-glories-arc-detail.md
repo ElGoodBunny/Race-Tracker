@@ -1,6 +1,6 @@
 # 083 Torre Glòries und Arc de Triomf, detaillierter
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/083-glories-arc-detail
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
@@ -44,6 +44,44 @@ Sagrada Família (Paket 082 läuft parallel und ändert in `landmarks.ts` die Fu
 ## Rückfragen
 
 ## Ergebnis
+Stand 23.12.2026, gebaut in der Cloud-Umgebung (ohne Grafikkarte), Basis `origin/phase-2`.
+
+### Erledigt
+- **Torre Glòries**, 2.752 Dreiecke (vorher 3.640, Grenze 9.000), ein Mesh. Glatter Körper mit weichen Normalen: Oval 39,4 × 35,4 m, gerade bis 76 m, dann eine Viertelellipse bis 144,4 m. Bei 115 m ist er 32,4 × 29,1 m breit, belegt sind 32 × 28 m. Aus dem Shader kommen das Raster von 92,5 cm (unten Rot, oben Blau, dazwischen Zungen und einzelne Bleche), rund 4.400 Fenster ohne Ordnung mit mehr im Norden, die Lamellen von 120 × 30 cm mit verschieden klarem Glas, ein Glanzstreifen zur Sonne, die Kuppel mit 26 Meridianen und Ringen alle 1,85 m. Unten der Wasserring des Kraters
+- **Arc de Triomf**, 6.940 Dreiecke (vorher 2.292, Grenze 7.000), ein Mesh. Acht runde Halbsäulen statt eckiger Pfeiler, Sockel auf dem OSM-Umriss mit gelben und roten Ziegelbändern und grünem Kachelfries, Kranz mit 48 Provinzwappen und dem Wappen Barcelonas auf dem Schlussstein, vier Friese mit Figuren, zwölf Famen mit Trompeten, vier Fledermäuse, königliches Wappen zwischen zwei Löwen auf beiden Seiten, Sterne im Gesims, acht Kuppeln mit Kronen. Die Öffnung ist frei
+- Quellen zu jedem Maß und Merkmal stehen im Kopf von `sights.ts`, die Annahmen auch
+- Ein neuer Token `--landmark-green` (hell #5C9A6C, dunkel #3F7A55) für die belegten grünen Kacheln. `--landmark-tile` ist türkis, `--flag-4` leuchtet im Dunkelmodus. Regel in `docs/DESIGN.md`
+- `landmarks.ts`: `ColorRange` darf eine eigene Oberfläche `grain` tragen, `drawGrain` hat drei neue Arten (`TOWER_WALL`, `TOWER_DOME`, `STEADY`) und gibt eine Funktion zurück, die in `setColors` die Farben des Turms setzt. Die Funktionen der Sagrada sind nicht angefasst
+
+### Belege
+- Tests zuerst rot (4 von 6 neuen Fällen), danach `npm test`: 64 Dateien, 1.050 Tests grün (vorher 1.044). `npm run check`: 0 Fehler. `npm run build`: 11 Seiten
+- Dreiecke im Folgemodus an der gebauten Seite, alle 10 m, je Reihe 192 Punkte, Grenze 118.000:
+
+| Größe | Zoom | km 0 bis 0,5 | km 32,5 bis 33,4 | km 41,7 bis 42,19 |
+|---|---|---|---|---|
+| 1280 × 800 | normal | 95.625 (km 0,10) | 110.890 (km 33,00) | 104.614 (km 42,09) |
+| 1280 × 800 | `zoom(4)` | 110.968 (km 0,48) | 98.928 (km 33,01) | 102.874 (km 42,12) |
+| 390 × 844 | normal | 75.237 (km 0,15) | 90.700 (km 32,98) | 78.001 (km 42,11) |
+| 390 × 844 | `zoom(4)` | 70.379 (km 0,36) | 59.244 (km 33,29) | 72.735 (km 41,92) |
+
+- Andere Wahrzeichen: Alle 14 Bauten, die Sagrada Família und die Elbphilharmonie vorher und nachher gerendert, hell und dunkel, Pixel für Pixel verglichen. Unterschiede nur bei Torre Glòries und Arc de Triomf, alle anderen sind identisch
+- Flimmern: Kamera in acht kleinen Schritten um das Modell, mittlere Änderung je Bildpunkt und Farbkanal (0 bis 255). Turm bei 400 m vorher 2,94, jetzt 0,60. Bogen bei 230 m vorher 1,30, jetzt 1,07
+- Bilder: `docs/decisions/2026-12-23-wahrzeichen-detail/glories-arc-modell.jpg` und `glories-arc-schwenk.jpg` (km 32,8, 32,9, 32,96, 0,05 und 42,1), hell und dunkel angesehen, keine schwarzen Flächen an den Modellen
+
+### Abweichungen vom Auftrag
+- Bei km 0,05 ist der Arc de Triomf nicht zu sehen: Der Start liegt laut Strecke 1.009 m entfernt, der Bogen steht nur am Ziel. Das Bild zeigt die Stelle trotzdem
+- Das Tragwerk der Kuppel ist ein Muster im Shader, keine eigenen Dreiecke. So flimmert es in der Ferne nicht
+- Der Krater liegt nicht tiefer, weil der Boden der Karte flach ist. Gezeigt wird nur das Wasser, seine Breite ist eine Annahme
+- Steinbänder an den Pfeilern des alten Modells sind weg, dafür fand sich kein Beleg
+
+### Nicht geprüft
+- Echtes Handy: Bildrate und Aussehen auf dem iPhone. Der Turm rechnet je Bildpunkt mehr als vorher
+- `npm run e2e` und `scripts/gate.ts` (so vorgesehen)
+- Fotos der Bauten: Wikimedia Commons war aus der Umgebung nicht erreichbar. Die Formen folgen den Beschreibungen der Quellen, kein Abgleich mit einem Foto
+
+### Aufgefallen
+- Am Handy zeigt der Schwenk nur etwa die untere Hälfte des Turms, der Rest liegt hinter den Karten oben oder außerhalb des Bilds. Die Schwenks gehören nicht zum Paket
+- Das Ziegelmuster zittert an schrägen Wänden der anderen Wahrzeichen, weil die Richtung der Wand je Bildpunkt leicht schwankt. `STEADY` behebt das am Arc de Triomf. Für die anderen blieb es, weil sie unverändert aussehen sollten
 
 ## Tore
 
