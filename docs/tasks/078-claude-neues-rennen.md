@@ -68,7 +68,7 @@ Aufruf im Repo-Root: `node scripts/add-race.ts <konfig.json> [--fetch]`. Ohne `-
   ```sql
   insert into public.races (slug, runner_name, planned_start, target_sec, bib, start_block, distance_km)
   values ('barcelona-2027', 'Dima', '2027-03-14T07:30:00Z', 13500, null, null, 42.195)
-  on conflict (slug) do nothing;
+  on conflict (slug) do update set planned_start = excluded.planned_start;
   update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug = 'barcelona-2027';
   ```
 - `reportText(r: { slug: string; steps: StepResult[]; overwrites: boolean; files: { path: string; exists: boolean }[]; budget: { name: string; value: string; limit: string; ok: boolean }[]; sql: string | null; routesChanged: boolean; waterCount: number }): string`: Markdown mit den Überschriften `## Bericht <slug>`, `### Schritte`, `### Erzeugt`, `### Budgets`, `### Für Dima`, `### Nicht geprüft`. `StepResult` ist `{ name: string; state: "bestanden" | "rot" | "ausgelassen"; detail: string }`. Pro Schritt eine Zeile, bei `rot` darunter `detail` als Codeblock. Bei `overwrites` steht direkt unter der ersten Überschrift die Zeile "überschreibt vorhandenes Rennen"
@@ -203,7 +203,7 @@ Erwartet: `Overpass gesperrt`. So war es am 18.12., auch aus einem Kindprozess, 
 - Die Dreiecke der Stadt zählt der Ablauf in Node, Grenze 380.000 für jedes Rennen wie heute für Barcelona. Anderer Weg ohne Tabu-Datei: nur ein vitest-Wächter, dann steht die Zahl nicht im Bericht
 - Jedes Rennen hat eine Szene. Mit den Rennen aus `src/content/races/` wird `e2e/race-page.e2e.ts` für ein Rennen ohne `scene.json` rot. Anderer Weg: Rennen ohne Szene in den drei Checks überspringen
 - Der Bericht steht nur auf stdout, das Rennen-Paket übernimmt ihn ins Ergebnis. Anderer Weg: eine Datei unter `docs/`
-- Das SQL nimmt `on conflict (slug) do nothing` und überschreibt so nie Werte, die Dima schon gesetzt hat. Der Wetterpunkt ist eine eigene Anweisung, weil die Wetter-Migration im echten Projekt laut Roadmap, Schritt 12, noch offen ist
+- Gibt es die Zeile schon, ändert das SQL nur den geplanten Start (seit 23.12.2026, vorher `do nothing`). Sonst bliebe ein verschobener Start unbemerkt alt. Hat Dima ihn in den Einstellungen geändert, muss er auch in der Konfig stehen, bevor das SQL noch einmal läuft. Name, Startnummer, Block und Zielzeit bleiben, wie Dima sie gesetzt hat. Der Wetterpunkt ist eine eigene Anweisung, weil die Wetter-Migration im echten Projekt laut Roadmap, Schritt 12, noch offen ist
 - Der Beweis läuft über Barcelona (bytegleich) und die Gegenproben. Ein zweites echtes Rennen gibt es noch nicht
 - Ist `strecke` rot, ist auch `budget` `ausgelassen`. Es würde sonst die Dateien eines älteren Laufs messen. Anderer Weg: `budget` trotzdem laufen lassen, weil es nur liest
 - Unter "Erzeugt" steht die Konfig immer als `scripts/races/<slug>.json`, auch wenn der Aufruf eine Datei an anderer Stelle nennt. Dann trägt die Zeile "fehlt" und zeigt, dass die Konfig noch nicht am festen Ort liegt. Anderer Weg: den Pfad vom Aufruf übernehmen

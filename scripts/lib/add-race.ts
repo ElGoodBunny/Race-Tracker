@@ -193,7 +193,11 @@ export function budgetLines(m: { sceneGzip: number | null; treesGzip: number | n
   ];
 }
 
-/** SQL for the row in public.races and its weather point. Throws instead of writing an unchecked value. */
+/**
+ * SQL for the row in public.races and its weather point. Throws instead of writing an unchecked value.
+ * Run again it corrects only the planned start: the page, the server and the settings count from it, and an old one
+ * stays unnoticed. Name, bib, block and target keep what Dima has set.
+ */
 export function raceRowSql(race: {
   slug: string;
   runner: string;
@@ -213,7 +217,7 @@ export function raceRowSql(race: {
   const mid = (a: number, b: number) => Math.round(((a + b) / 2) * 1e4) / 1e4;
   return `insert into public.races (slug, runner_name, planned_start, target_sec, bib, start_block, distance_km)
 values (${text(race.slug)}, ${text(race.runner)}, ${text(race.plannedStart)}, ${race.targetSec}, ${text(race.bib)}, ${text(race.block)}, ${race.distanceKm})
-on conflict (slug) do nothing;
+on conflict (slug) do update set planned_start = excluded.planned_start;
 update public.races set weather_lat = ${mid(n, s)}, weather_lng = ${mid(w, e)} where slug = ${text(race.slug)};`;
 }
 
