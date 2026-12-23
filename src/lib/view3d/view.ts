@@ -13,7 +13,7 @@ import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
-import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
+import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, depthOf, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
@@ -29,16 +29,11 @@ import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
 /** Token names the view needs, without the leading "--". The page reads them from CSS and passes them in. */
 export const VIEW_TOKENS = [
-  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
+  ...CITY_TOKENS, ...DETAIL_TOKENS, ...SEA_TOKENS, "landmark", "landmark-old", "landmark-new", "landmark-glaze", "landmark-brick", "landmark-glass", ...SIGHT_TOKENS, "tree", "trunk", "route", "route-ink", "route-todo", "sea", "ink", "pressed-ink", "muted", "toast", "signal",
   ...[1, 2, 3, 4, 5, 6].map((i) => `flag-${i}`),
   ...[1, 2, 3].flatMap((i) => [`figure-skin-${i}`, `figure-hair-${i}`]),
 ] as const;
 
-/** Distance for depth and fog while the camera shows a landmark (package 047). */
-const MOMENT_DEPTH_M = 145;
-/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1 km. Reached
- * at a quarter of the weight, before the camera is flat enough to see that far. */
-const GLANCE_DEPTH_M = 100;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -73,6 +68,8 @@ export interface ViewStats {
   frameMs: number;
   geometries: number;
   textures: number;
+  /** Whether a landmark stands in its detailed model (package 082), as the last frame drew it. */
+  closeUp: boolean;
 }
 
 export interface View {
@@ -128,6 +125,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   const gone = new Set(o.details?.replaced);
   const glanceAt = glances(track, o.scene.buildings.filter((_, i) => !gone.has(i)), sights ? o.details!.sights.map((s, i) => ({ ...s, top: sights.tops[i] })) : []);
   scene.add(city.group);
+  /** With a detailed model of the Sagrada Família for close up (package 082). */
+  const landmarks = createLandmarks(o.scene.landmarks ?? []);
   const layers: Layer[] = [];
 
   let width = 1;
@@ -304,7 +303,6 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     drawnKm = sample ? km : -1;
     dirty = false;
 
-    let look: Anchor["look"];
     if (rig.free) {
       if (dolly) {
         dolly.elapsed += dt;
@@ -318,21 +316,16 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       controls.target.copy(t);
       controls.maxPolarAngle = Math.PI / 2 - freeTilt(camera.position.distanceTo(t), controls.maxDistance);
       controls.update();
-      pose = poseOfCamera();
-    } else {
-      look = sample ? (lookAt(marks, km) ?? glanceAt(km)) : undefined;
-      // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
-      pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea });
-      applyPose(pose);
     }
-    // At a landmark the camera is far back and nearly level (package 047). Depth, fog and tiles then go by a short
-    // distance, or the view reaches 3 km over the roofs: fog from 1 km, the landmark stands well before it.
-    // Following and zoomed out they stay as at the usual distance: flat at the sea, the view back over the city would
-    // otherwise break the triangle budget. In the city the camera looks down too steeply to see that far.
-    const depth = pose.lift && look?.tilt !== undefined ? FOLLOW_DIST_M + (GLANCE_DEPTH_M - FOLLOW_DIST_M) * Math.min(1, 4 * look.weight) : pose.lift ? MOMENT_DEPTH_M : !rig.free && pose.dist <= FOLLOW_MAX_M ? FOLLOW_DIST_M : Infinity;
-    const seen = Math.min(pose.dist, depth);
-    city.setDistance(camera, scene, seen);
-    if (sights) sights.object!.visible = seen <= FINE_UNTIL_M;
+    const look = sample ? (lookAt(marks, km) ?? glanceAt(km, rig.reach)) : undefined;
+    // The rig gets the real gap, so it can tell a hidden tab from a slow frame.
+    pose = rig.step(gap, { x: ahead.x, y: ahead.y, heading, look, sea }, rig.free ? poseOfCamera() : undefined);
+    if (!rig.free) applyPose(pose);
+    const depth = depthOf(pose);
+    city.setDistance(camera, scene, depth);
+    const near = depth <= FINE_UNTIL_M;
+    if (sights) sights.object!.visible = near;
+    landmarks.setNear(near);
     camera.updateMatrixWorld();
 
     const f: Frame = {
@@ -388,7 +381,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
   add(createTrees(fit.trees, palms));
-  add(createLandmarks(o.scene.landmarks ?? []));
+  add(landmarks);
   if (sights) add(sights);
   const actors = createActors(track);
   add(actors);
@@ -475,6 +468,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       frameMs,
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
+      closeUp: landmarks.near,
     }),
     dispose() {
       renderer.setAnimationLoop(null);

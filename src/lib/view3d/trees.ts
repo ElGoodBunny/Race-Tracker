@@ -7,18 +7,20 @@ import {
   Vector3, BufferGeometry, type Side,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FIGURE_SCALE, FOLLOW_MAX_M } from "./camera";
+import { FIGURE_SCALE, FOLLOW_DIST_M, FOLLOW_MAX_M, depthOf } from "./camera";
 import { TREE_MAX, TREE_RADIUS_M, nearestTrees, openHairpins, ribbonSections, seaStretches, treeGrid, treeLook, type Road } from "./geometry";
 import type { Layer } from "./layer";
 import { RAILS_M, RIBBON_M } from "./scene";
 import { TABLE_DEEP, TABLE_LONG, waterPlaces } from "./water";
 import { toThree, type Track } from "./world";
 
-/** Trees show up to this camera distance (m): as far as the follow mode zooms out. */
+/** Trees show up to this depth of the view (m, depthOf in camera.ts). In the follow mode that is always, also where the camera
+ * moves farther back than 400 m at a landmark. */
 const TREES_UNTIL_M = FOLLOW_MAX_M;
-/** From this distance on the city fills most of the triangle budget, so only the FAR_MAX nearest trees are drawn. */
+/** From this camera distance on the city fills most of the triangle budget, so only the FAR_MAX nearest trees are drawn. On the
+ * way there from the follow distance the farthest leave one after the other, so the camera never drops a park at once. */
 const FAR_M = 300;
-const FAR_MAX = 480;
+const FAR_MAX = 300;
 /** The set of trees is looked up again when the camera target has moved this far (m). */
 const REFILL_M = 30;
 
@@ -129,11 +131,12 @@ function createKind(trees: readonly number[], { geometry, crownVertices }: Retur
   return {
     object: mesh,
     frame(f) {
-      mesh.visible = f.pose.dist <= TREES_UNTIL_M && trees.length > 0;
+      mesh.visible = depthOf(f.pose) <= TREES_UNTIL_M && trees.length > 0;
       if (!mesh.visible) return;
       if (!filledAt || Math.hypot(f.pose.x - filledAt.x, f.pose.y - filledAt.y) > REFILL_M) fill(f.pose.x, f.pose.y);
       // Sorted by distance, so a lower count leaves out the farthest.
-      mesh.count = f.pose.dist > FAR_M ? Math.min(filled, FAR_MAX) : filled;
+      const far = Math.max(0, Math.min(1, (f.pose.dist - FOLLOW_DIST_M) / (FAR_M - FOLLOW_DIST_M)));
+      mesh.count = Math.round(filled - Math.max(0, filled - FAR_MAX) * far);
     },
     setColors(t) {
       const colors = geometry.getAttribute("color") as BufferAttribute;

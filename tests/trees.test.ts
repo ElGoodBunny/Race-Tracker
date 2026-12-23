@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { unpackScene } from "../src/lib/osm";
 import { TREE_MAX, TREE_RADIUS_M, fitRoads, nearestTrees, treeGrid, treeLook } from "../src/lib/view3d/geometry";
 import { nearestKm } from "../src/lib/course";
-import { besideBand } from "../src/lib/view3d/trees";
+import type { InstancedMesh } from "three";
+import type { Frame } from "../src/lib/view3d/layer";
+import { besideBand, createTrees } from "../src/lib/view3d/trees";
 import { makeLocal, makeTrack } from "../src/lib/view3d/world";
 
 /** All trees within r of (x, y), nearest first, by looking at every one. */
@@ -77,6 +79,34 @@ describe("trees along the Barcelona course (step 6 budget)", () => {
     // Measured: about 2,100 trees within 400 m at the densest point, so the cap is reached somewhere.
     expect(Math.max(...counts)).toBe(TREE_MAX);
     expect(counts.filter((n) => n > 100).length).toBeGreaterThan(0.9 * counts.length);
+  });
+});
+
+describe("trees go by the depth of the view (package 084)", () => {
+  const trees = Array.from({ length: 1000 }, (_, i) => [(i % 40) * 5, Math.floor(i / 40) * 5]).flat();
+  const layer = createTrees(trees);
+  const mesh = layer.object as InstancedMesh;
+  const drawn = (dist: number, depth?: number) => {
+    layer.frame!({ pose: { x: 0, y: 0, dist, tilt: 0.3, heading: 0, depth } } as Frame);
+    return mesh.visible ? mesh.count : 0;
+  };
+
+  it("they stay when the camera moves far back at a landmark, and are gone in the overview", () => {
+    expect(drawn(230, 230)).toBe(1000);
+    for (const dist of [310, 399, 401, 650]) expect(drawn(dist, 120), String(dist)).toBe(300);
+    expect(drawn(9000)).toBe(0);
+    expect(drawn(650, 500)).toBe(0);
+  });
+
+  it("the farthest leave one after the other on the way back, not all at once", () => {
+    let last = drawn(230, 230);
+    for (let d = 231; d <= 320; d++) {
+      const n = drawn(d, 230);
+      expect(n, String(d)).toBeLessThanOrEqual(last);
+      expect(last - n, String(d)).toBeLessThan(20);
+      last = n;
+    }
+    expect(last).toBe(300);
   });
 });
 

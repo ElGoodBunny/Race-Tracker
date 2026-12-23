@@ -21,6 +21,20 @@ So gehst du damit um:
 ## Einträge
 Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
 
+### 23.12.2026 Regel: Fotos vor dem Nachbau
+- Was: Eine Zeile für `CLAUDE.md`, Abschnitt "Arbeitsregeln": "Baut ein Paket ein echtes Bauwerk nach, liegen vor dem Bau Fotos davon vor, und das Paket nennt ihre Quelle. Ohne Fotos wird nicht gebaut, sondern gefragt."
+- Warum: Regeldateien gibst du frei. Die Pakete 082 und 083 sind nach Texten gebaut und mussten nach der Gegenprüfung mit Fotos zum Teil neu gebaut werden (085 und 086)
+- Optionen mit Empfehlung: A, Zeile aufnehmen. B, bleibt so. Empfehlung: A, das spart beim nächsten Wahrzeichen eine ganze Runde
+- Hängt an Paket: keins
+- Antwort:
+
+### 23.12.2026 Regel: Git-Tore auch bei einem Sammelbranch
+- Was: Eine Zeile für `AGENTS.md`, Abschnitt "Ablauf ohne Dima": "Auch auf einem Sammelbranch hat jedes Paket einen eigenen Branch. Vor dem Zusammenführen läuft in seinem Ordner `node scripts/gate.ts <paketdatei> --base <Sammelbranch> --only-git`. Rot geht zurück an den Umsetzer. Die übrigen Tore laufen über den Endstand."
+- Warum: Regeldateien gibst du frei. Bei 078 bis 080 lief das Tor-Skript gar nicht, bei 082 bis 086 erst kurz vor dem Merge. Es prüft unter anderem, ob ein Agent nur erlaubte Dateien geändert hat
+- Optionen mit Empfehlung: A, Zeile aufnehmen. B, bleibt so. Empfehlung: A, der Lauf dauert Sekunden
+- Hängt an Paket: 077
+- Antwort:
+
 ### 23.12.2026 Migrationen einspielen und Functions deployen
 - Was: Dein Go für diese Reihenfolge am echten Supabase-Projekt
   1. Migrationen `20261222000000_push.sql`, `20261223000000_purge_guest_data.sql`, `20261223010000_guest_created_at.sql`, `20261223020000_guest_writes.sql`
@@ -49,7 +63,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das geht nur auf deinem Gerät. In der Cloud gibt es weder iPhone noch Grafikkarte
 - Optionen mit Empfehlung: Zwei Fragen dazu. Soll ein Finger auf der Karte die Seite scrollen statt die Karte zu bewegen? Bleibt die flache Kamera an der Sagrada? Empfehlung: erst ansehen
 - Hängt an Paket: Roadmap, Phase 2, Schritt 15
-- Antwort:
+- Antwort: Zur Kamera an der Sagrada "Höher, Läufer bleibt sichtbar" (Dima, 23.12.2026, auf der Karte im Chat), eingebaut mit PR 19. Das Übrige ist noch offen
 
 ### 23.12.2026 Grüner Basislauf für neue Rennen
 - Was: Den Befehl aus `docs/tasks/078-claude-neues-rennen.md`, Abschnitt "Ergebnis", am Mac laufen lassen

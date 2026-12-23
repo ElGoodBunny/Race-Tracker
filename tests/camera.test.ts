@@ -5,9 +5,10 @@ import bcnJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import {
   FREE_TILT, freeTilt, FIGURE_SCALE, FIGURE_UNITS, FLAT_TILT, PIN_MIN_PX, PIN_RADIUS_UNITS, PIN_UNITS, RUNNER_SIDE_UNITS, FOLLOW_DIST_M, FOLLOW_TILT, LOOK_AHEAD_M, MAX_TURN, OVERVIEW_MARGIN, OVERVIEW_TILT, SEA_SWING, SEA_TILT, TRANSITION_S, angleDelta, cameraPosition, createRig,
-  FOV_DEG, ease, figureScale, fitOverview, metresForPixels, mixPose, pinOffset, pinScale, projector, viewFrame, turnToward, type Anchor, type Pose,
+  FOV_DEG, depthOf, ease, figureScale, fitOverview, metresForPixels, mixPose, pinOffset, pinScale, projector, viewFrame, turnToward, type Anchor, type Pose,
 } from "../src/lib/view3d/camera";
 import { pinProfile } from "../src/lib/figures";
+import { FINE_UNTIL_M } from "../src/lib/view3d/scene";
 import { headingOf, makeLocal, makeTrack, toThree } from "../src/lib/view3d/world";
 
 const course = raceJson.course as unknown as CourseData;
@@ -306,13 +307,13 @@ describe("createRig, stretches at the sea", () => {
     flat.setFlat(true);
     expect(settle(flat, { ...east, sea })).toMatchObject({ tilt: FLAT_TILT, heading: 0 });
     expect(settle(createRig(overview), { ...east, sea })).toEqual(overview);
-    const look = { x: 100, y: 0, weight: 1 };
+    const look = { x: 100, y: 0, weight: 1, lift: 100, share: 1 };
     expect(settle(createRig(overview, { mode: "follow" }), { ...east, look, sea }).heading).toBeCloseTo(0, 6);
   });
 
   it("goes over from the sea to a landmark without a jump", () => {
     const sea = { bearing: -Math.PI / 2, weight: 1 };
-    const pose = (weight: number) => settle(createRig(overview, { mode: "follow" }), { ...east, sea, look: { x: 100, y: 0, weight } });
+    const pose = (weight: number) => settle(createRig(overview, { mode: "follow" }), { ...east, sea, look: { x: 100, y: 0, weight, lift: 100, share: 1 } });
     expect(Math.abs(pose(0.001).tilt - pose(0).tilt)).toBeLessThan(0.001);
     expect(Math.abs(pose(0.001).heading - pose(0).heading)).toBeLessThan(0.01);
   });
@@ -371,6 +372,44 @@ describe("createRig, zoom and 2D (step 8)", () => {
     rig.zoom(2);
     expect(rig.free).toBe(true);
     expect(rig.step(FRAME, anchorAt(6))).toEqual(held);
+  });
+});
+
+describe("depth: what fog, tiles and trees go by (package 084)", () => {
+  const follow = (dist: number) => {
+    const rig = createRig(overview, { mode: "follow" });
+    rig.setFollow(dist);
+    return { rig, pose: rig.step(FRAME, anchorAt(5)) };
+  };
+
+  it("is the distance in the overview and up close, and stays at the usual distance zoomed out while following", () => {
+    expect(depthOf(createRig(overview).step(FRAME, anchorAt(5)))).toBe(overview.dist);
+    for (const [dist, depth] of [[100, 100], [FOLLOW_DIST_M, FOLLOW_DIST_M], [400, FOLLOW_DIST_M]]) expect(depthOf(follow(dist).pose)).toBe(depth);
+  });
+
+  it("mixes along its logarithm in a flight, like the distance", () => {
+    const a: Pose = { x: 0, y: 0, dist: 400, tilt: 0.5, heading: 0, depth: 100 };
+    expect(depthOf(mixPose(a, overview, 0))).toBeCloseTo(100, 6);
+    expect(depthOf(mixPose(a, { ...a, dist: 10_000, depth: undefined }, 0.5))).toBeCloseTo(1000, 6);
+    expect(depthOf(mixPose(a, overview, 1))).toBeCloseTo(overview.dist, 6);
+  });
+
+  it("does not change when the user takes the camera, zoomed out and turning it neither", () => {
+    const { rig, pose } = follow(400);
+    rig.release(pose);
+    expect(depthOf(rig.step(FRAME, anchorAt(5), pose))).toBe(FOLLOW_DIST_M);
+    for (let i = 0; i < 200; i++) {
+      // The distance comes back from the camera position, with an error in the last digits.
+      const turned = rig.step(FRAME, anchorAt(5), { ...pose, dist: 400 + Math.sin(i) * 1e-9, heading: i / 30 });
+      expect(depthOf(turned)).toBeLessThan(0.6 * FINE_UNTIL_M);
+    }
+  });
+
+  it("is the distance again for a camera taken in the overview, at any zoom", () => {
+    const rig = createRig(overview);
+    const pose = rig.step(FRAME, anchorAt(5));
+    rig.release(pose);
+    for (const f of [1.1, 1, 0.5, 0.05]) expect(depthOf(rig.step(FRAME, anchorAt(5), { ...pose, dist: overview.dist * f }))).toBeCloseTo(overview.dist * f, 6);
   });
 });
 

@@ -1,7 +1,8 @@
 // The camera at a landmark (docs/tasks/047-claude-kamera-wahrzeichen.md): from 450 m before a landmark with a model the
-// follow camera turns to it and gets flat, full from 300 to 150 m before, and is back behind the runner at the landmark.
+// follow camera turns to it and gets flatter, full from 300 to 150 m before, and is back behind the runner at the landmark.
 // When the runner passes, the landmark stands beside the course and would hide the runner, so the moment ends there. This file says when and how much, camera.ts says how.
 
+import type { Anchor } from "./camera";
 import { sagradaParts } from "./landmarks";
 import type { Track } from "./world";
 
@@ -10,6 +11,11 @@ const IN_KM = 0.45;
 const IN_FULL_KM = 0.3;
 const OUT_KM = 0.15;
 const EPS = 1e-9;
+/** The camera looks at a point this high (m), from this share of Rig.reach. Chosen so that runner and top of the Sagrada Família
+ * (172.5 m) fit into the free area from 300 to 150 m before it, and no roof hides the runner's head (tests/moment.test.ts,
+ * tests/sights.test.ts). */
+const LIFT_M = 105;
+const SHARE = 1.15;
 
 /** Smoothstep: no kink where the weight starts and ends. */
 const smooth = (t: number) => (t <= EPS ? 0 : t >= 1 - EPS ? 1 : t * t * (3 - 2 * t));
@@ -54,11 +60,11 @@ export function marksOf(list: readonly { key: string; ring: number[] }[], track:
 }
 
 /** The landmark the camera looks at with the runner at `km`, or none. */
-export function lookAt(marks: readonly Mark[], km: number): { x: number; y: number; weight: number } | undefined {
-  let best: { x: number; y: number; weight: number } | undefined;
+export function lookAt(marks: readonly Mark[], km: number): Anchor["look"] {
+  let best: Anchor["look"];
   for (const m of marks) {
     const weight = momentWeight(km, m.km);
-    if (weight > 0 && (!best || weight > best.weight)) best = { x: m.x, y: m.y, weight };
+    if (weight > 0 && (!best || weight > best.weight)) best = { x: m.x, y: m.y, weight, lift: LIFT_M, share: SHARE };
   }
   return best;
 }
