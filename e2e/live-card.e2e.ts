@@ -158,8 +158,30 @@ test("Ohne Verbindung zählt die Kachel keine km neben dem Probelauf", async ({ 
   await expect(page.locator("#status-phase")).toHaveText("Keine Daten", { timeout: 20_000 });
   await expect(page.locator("#hero-phase")).toHaveText("Keine Daten");
   await expect(page.locator("#status-big")).toHaveText("k. A.");
+  // No times next to "Keine Daten".
+  await expect(page.locator("#split-body tr").first()).toHaveText("5 km···");
+  await expect(page.locator("#split-body")).not.toContainText(/Prognose|geschätzt/);
   await expect(page.locator("#play")).toBeVisible();
   await expect(page.locator("#controls").getByText("Probelauf mit Dimas Daten")).toBeVisible();
+});
+
+test("Offizielle Zielzeit: Kachel und 3D-Ansicht stehen beide im Ziel, eine Sichtung am Ziel reicht nicht", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const project = await fakeProject(page);
+  project.tables.races = [{ ...project.tables.races[0], actual_start: null }];
+  const cp = (n: number, row: object) => ({ id: `00000000-0000-4000-b000-${String(n).padStart(12, "0")}`, race_slug: SLUG, net_sec: null, seen_at: null, author_name: "Anna", created_by: null, created_at: project.iso(3500), ...row });
+  project.tables.checkpoints = [cp(1, { km: 42.19, src: "seen", seen_at: project.iso(3500) })];
+  await page.goto(`/${SLUG}`);
+  await openStage(page);
+  await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 20_000 });
+  await expect(page.locator("#hud-place")).toContainText("läuft");
+
+  // The watch is at km 12: the net time counts from the mat, the view from the planned start.
+  project.change("checkpoints", "INSERT", cp(2, { km: 42.195, src: "official", net_sec: 3500 }));
+  await expect(page.locator("#status-phase")).toHaveText("Im Ziel");
+  await expect(page.locator("#hud-place")).toHaveText("im Ziel");
+  await expect(page.locator("#hud-km")).toHaveText("42,2");
+  await expect(page.locator("#hud-time")).toHaveText("58:20");
 });
 
 test("hamburg-2026: mit Ergebnis bleibt es bei der Aufzeichnung, auch nach einer Sichtung und ohne gedrückten Start", async ({ page }) => {
@@ -193,4 +215,16 @@ test("Einstellungen: Hinweis, wenn ein alter Start ohne Ziel die Live-Daten sper
   await expect(page.locator("#einstellungen")).not.toContainText("LiveTrack");
   project.change("races", "UPDATE", { ...old, actual_start: null });
   await expect(warning).toBeHidden();
+
+  // Nobody pressed the start: the finish works from the planned one on.
+  await expect(page.locator("#go-btn")).toBeEnabled();
+  await page.locator("#fin-btn").click();
+  await expect(page.locator("#run-hint")).toHaveText("Im Ziel eingetragen.");
+  project.change("races", "UPDATE", { ...old, actual_start: null, finished_at: project.iso(3600) });
+  await expect(page.locator("#fin-btn")).toBeDisabled();
+  await expect(page.locator("#go-btn")).toBeDisabled();
+  await expect(warning).toBeHidden();
+  // Left over from a rehearsal the day before.
+  project.change("races", "UPDATE", { ...old, actual_start: project.iso(-80_000), finished_at: project.iso(-79_000) });
+  await expect(warning).toContainText("das Ziel liegt vor dem geplanten Start");
 });
