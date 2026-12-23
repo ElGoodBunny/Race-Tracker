@@ -155,13 +155,13 @@ export function sagradaParts(ring: number[]): Part[] {
     block("nave", t0, (naveFrom + nC) / 2, 22, nC - naveFrom, 45),
     block("transept", t0, nC, tMax - tMin - 16, 22, 45),
     block("crossing", t0, nC, 22, 22, 60),
-    block("apse", t0, nC + 30, 26, 26, 75),
+    block("apse", t0, nC + 3 * BAY_M, 22, 22, 61),
     // Steep gables of the Passion (south west) and Nativity (north east) facades, between their four towers.
     block("gable", tMin + 3, nC, 3, 24, 72, BODY_M),
     block("gable", tMax - 3, nC, 3, 24, 66, BODY_M),
     tower("jesus", t0, nC, 60, 172.5, 9),
     ...[-1, 1].flatMap((a) => [-1, 1].map((b) => tower("evangelist", t0 + 13 * a, nC + 13 * b, 45, 135, 5.5))),
-    tower("mary", t0, nC + 30, 75, 138, 6.5),
+    tower("mary", t0, nC + 3 * BAY_M, 45, 138, 9),
     ...BELLS.map(({ x, z, top }) => tower("apostle", t0 + x, nC - z, 0, top, BELL_R)),
   ];
 }
@@ -499,7 +499,7 @@ const dice = (n: number) => {
   return ((x ^ (x >>> 15)) >>> 8 & 1023) / 1023;
 };
 /** One piece from several, without openings. */
-const join = (parts: BufferGeometry[]) => {
+export const join = (parts: BufferGeometry[]) => {
   const g = mergeGeometries(parts.map(flat))!;
   for (const p of parts) p.dispose();
   return g;
@@ -1040,17 +1040,20 @@ const GRAIN: Record<string, [number, number, number, number]> = {
 /** Everything else is mosaic: the tips of the Sagrada Família, tiles, the golden fish. */
 const MOSAIC: [number, number, number, number] = [0.7, 0.7, 0.24, 0];
 
-function grainAttribute(ranges: readonly ColorRange[], count: number): BufferAttribute {
+/** Last value of a grain from here on: a surface of its own, the first two values are then its middle (scene x and z). */
+export const TOWER_SKIN = 2;
+
+/** The grain of every vertex, for a mesh that stands at x, z. */
+function grainAttribute(ranges: readonly ColorRange[], count: number, x: number, z: number): BufferAttribute {
   const a = new Float32Array(count * 4);
   for (const r of ranges) {
-    const g = r.grain ?? GRAIN[r.key] ?? MOSAIC;
+    const [u, v, value, kind] = r.grain ?? GRAIN[r.key] ?? MOSAIC;
+    const g = kind < TOWER_SKIN ? [u, v, value, kind] : [u - x, v - z, value, kind];
     for (let i = r.start; i < r.start + r.count; i++) a.set(g, i * 4);
   }
   return new BufferAttribute(a, 4);
 }
 
-/** Last value of a grain from here on: a surface of its own, the first two values are then its middle (scene x and z). */
-export const TOWER_SKIN = 2;
 /** Brickwork of the Arc de Triomf. The third value is how dark the wall is for `brick` and `shaft`, else the height where the pattern begins or, for tiles, its middle. */
 export const MASONRY = { brick: 4, shaft: 5, stars: 6, medal: 7, square: 8, leaves: 9, stripes: 10, ring: 11, chain: 12, corbels: 13, cupola: 14, wreath: 15, figures: 16 } as const;
 /** Colours of the Torre Glòries: red and blue metal sheets, the glass in front of them. */
@@ -1236,7 +1239,7 @@ function drawGrain(m: MeshLambertMaterial): (tokens: Tokens) => void {
     s.uniforms.sheets = sheets;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 grain;\nvarying vec4 vGrain;\nvarying vec3 vSpot;")
-      // Seen from the middle of the pattern, or the digits do not reach for a straight line a kilometre from the origin.
+      // From the middle of the pattern, for the turn around the tower and the straight lines of the arch.
       .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSpot = position;\nif (grain.w > ${TOWER_SKIN - 0.5}) vSpot.xz -= grain.xy;\nvGrain = grain;`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;${PATTERNS}${TOWER}${BRICKWORK}`).replace(
       "#include <color_fragment>",
@@ -1288,18 +1291,17 @@ float oval(vec2 off, vec2 size, vec2 px) {
   float w = length(px / size);
   return 1.0 - smoothstep(1.0 - w, 1.0 + w, length(off / size));
 }
+/** Between the chances of the four corners of a cell. */
+float blend(vec2 c, vec2 f) {
+  return mix(mix(roll(c), roll(c + vec2(1.0, 0.0)), f.x), mix(roll(c + vec2(0.0, 1.0)), roll(c + 1.0), f.x), f.y);
+}
 /** Uneven stone between 0 and 1, patches of this size (m). Even where they get smaller than a pixel. */
 float patches(vec3 spot, float size) {
-  vec3 at = spot / size, i = floor(at), f = smoothstep(0.0, 1.0, fract(at));
-  vec4 low, high;
-  for (int k = 0; k < 4; k++) {
-    vec3 c = i + vec3(mod(float(k), 2.0), 0.0, floor(float(k) / 2.0));
-    low[k] = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    high[k] = fract(sin(dot(c + vec3(0.0, 1.0, 0.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-  }
-  vec4 v = mix(low, high, f.y);
+  vec3 at = spot / size, f = smoothstep(0.0, 1.0, fract(at));
+  // Every layer takes its cells from another place.
+  vec2 low = floor(at.xz) + 57.0 * floor(at.y);
   float wide = max(max(fwidth(at.x), fwidth(at.y)), fwidth(at.z));
-  return mix(mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.z), 0.5, smoothstep(0.35, 0.9, wide));
+  return mix(mix(blend(low, f.xz), blend(low + 57.0, f.xz), f.y), 0.5, smoothstep(0.35, 0.9, wide));
 }
 `;
 
@@ -1317,7 +1319,8 @@ function drawCarve(m: MeshLambertMaterial): (tokens: Tokens) => void {
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 carve;\nvarying vec3 vCarve;\nvarying float vEast;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCarve = carve;\nvEast = max(dot(normal, vec3(0.8, 0.35, -0.49)), 0.0);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${CARVE}`).replace(
+    // Below the tools of drawGrain, it uses them.
+    s.fragmentShader = s.fragmentShader.replace("void main() {", `${CARVE}void main() {`).replace(
       "#include <lights_lambert_fragment>",
       `int kind = int(vCarve.z + 0.5);
       if (kind == ${SHADE}) {
@@ -1392,9 +1395,15 @@ export function createLandmarks(
   const tops: number[] = list.map(() => 0);
   const build = (model: Model, m: MeshLambertMaterial) => {
     models.push(model);
-    model.geometry.setAttribute("grain", grainAttribute(model.ranges, model.geometry.getAttribute("position").count));
-    model.geometry.computeBoundingBox();
-    const mesh = new Mesh(model.geometry, m);
+    const g = model.geometry;
+    g.computeBoundingBox();
+    // The mesh stands at the middle of the building: the shader counts its patterns from there, a kilometre from the origin
+    // the digits are too coarse and the stone gets noisy.
+    const { x, z } = g.boundingBox!.getCenter(new Vector3());
+    g.translate(-x, 0, -z);
+    g.setAttribute("grain", grainAttribute(model.ranges, g.getAttribute("position").count, x, z));
+    const mesh = new Mesh(g, m);
+    mesh.position.set(x, 0, z);
     mesh.renderOrder = 3;
     group.add(mesh);
     return mesh;

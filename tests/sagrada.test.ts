@@ -273,7 +273,7 @@ describe("Sagrada Família close up (package 082)", () => {
     const far = sagradaModel(ring);
     const cm = Int32Array.from(far.geometry.getAttribute("position").array as Float32Array, (v) => Math.round(v * 100));
     expect(cm.length / 9).toBe(6224);
-    expect(createHash("sha256").update(cm).digest("hex")).toBe("2bdebdb86f1297f844622eec34ee96a30634f40e325720326568ac19dfdf6ff6");
+    expect(createHash("sha256").update(cm).digest("hex")).toBe("9bae2fa295624d43d9ef1827e8d56db4bf25c6388e4490620e6f4a4135a260f8");
     expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("d92f39ff270412020cfaf72105642b19561e2e05efd460e06cdbb6ce20a06845");
   });
 });
@@ -301,6 +301,14 @@ describe("Sagrada Família after photos (package 086)", () => {
     for (const t of towers.filter((t) => t.name === "apostle")) {
       const far = inChurch(t.x, t.y);
       expect(Math.min(...near.map((p) => Math.hypot(p.across - far.across, p.along - far.along)))).toBeLessThan(0.5);
+    }
+  });
+
+  it("has the middle towers where the overview has them and as wide, so nothing jumps when the models change", () => {
+    for (const t of towers.filter((t) => t.name !== "apostle")) {
+      // Farthest corner from the middle of the tower in the overview.
+      const wide = of(t.name).map((r) => Math.max(...Array.from({ length: r.count }, (_, i) => Math.hypot(position.getX(r.start + i) - t.x, position.getZ(r.start + i) + t.y))));
+      expect(Math.abs(Math.min(...wide) - t.r!), t.name).toBeLessThan(0.6);
     }
   });
 
@@ -407,6 +415,13 @@ describe("Sagrada Família after photos (package 086)", () => {
     // The pattern changes the colour before the light uses it.
     expect(main(s.fragmentShader).indexOf("vCarve.")).toBeLessThan(main(s.fragmentShader).indexOf("#include <lights_lambert_fragment>"));
     expect(near.geometry.getAttribute("carve").count).toBe(near.geometry.getAttribute("position").count);
+    // Handsets lose the digits of a large sine, and some of them get a vector wrong that is filled in a loop.
+    expect(s.fragmentShader).not.toMatch(/fract\(\s*sin/);
+    expect(s.fragmentShader).not.toMatch(/\[[a-z]+\]\s*=[^=]/);
+    // GLSL knows a function only below its definition.
+    const functions = [...s.fragmentShader.matchAll(/^(?:float|vec[34]) (\w+)\(/gm)];
+    expect(functions.map((f) => f[1])).toEqual(expect.arrayContaining(["roll", "blend", "patches", "tower", "masonry"]));
+    for (const f of functions) expect(s.fragmentShader.search(new RegExp(`\\b${f[1]}\\(`)), f[1]).toBeGreaterThan(f.index);
   });
 });
 
@@ -428,6 +443,19 @@ describe("Sagrada Família, one model at a time (package 082)", () => {
     layer.setNear(false);
     expect(seen()).toEqual([6224]);
     expect(layer.near).toBe(false);
+  });
+
+  it("counts the patterns from the middle of the church, a kilometre from the origin the digits of a phone are too coarse", () => {
+    const layer = createLandmarks(bcn.landmarks!);
+    for (const [i, model] of [sagradaModel(ring), sagradaDetail(ring)].entries()) {
+      const [mesh, want] = [meshes(layer)[i], new Box3().setFromBufferAttribute(model.geometry.getAttribute("position") as BufferAttribute)];
+      const box = new Box3().setFromBufferAttribute(mesh.geometry.getAttribute("position") as BufferAttribute);
+      expect(box.getCenter(new Vector3()).setY(0).length()).toBeLessThan(0.01);
+      // The mesh stands where the model was built.
+      const there = new Box3().setFromObject(mesh);
+      expect(there.min.distanceTo(want.min)).toBeLessThan(0.01);
+      expect(there.max.distanceTo(want.max)).toBeLessThan(0.01);
+    }
   });
 
   it("keeps a landmark without a second model visible at any distance", () => {

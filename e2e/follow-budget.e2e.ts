@@ -1,6 +1,6 @@
 // Follow mode stays in the triangle budget of the roadmap (docs/tasks/066-claude-folgemodus-budget.md).
 // The km are the spots that were over 120,000 on 25.11. (package 035) and the landmark moment before the Sagrada Família
-// (package 047), where the camera pulls back to about 380 m.
+// (package 047), where the camera pulls back to about 450 m.
 import { expect, test, type Page } from "@playwright/test";
 
 const MAX_TRIANGLES = 120_000;
@@ -41,7 +41,7 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
   for (const [km, zoom] of [[21.0, 1], [40.5, 1], [41.4, 1], [13.83, 1], [13.86, 1], [24.3, 1], [27.6, 1], [21.0, 1.6], [23.7, 1.6], [33.0, 1.6], [13.83, 1.6], [14.08, 1.6], [25.29, 4]]) {
     await seekKm(page, km);
     await page.evaluate((z) => (window as any).__live.view.zoom(z), zoom);
-    // The camera glides after the jump, in the landmark moment out to about 380 m.
+    // The camera glides after the jump, in the landmark moment out to about 450 m.
     await page.waitForTimeout(5000);
     const s = await page.evaluate(() => {
       const v = (window as any).__live.view;
@@ -68,8 +68,11 @@ test("Folgemodus Barcelona bleibt unter 120.000 Dreiecken", async ({ page }) => 
 });
 
 test("Moment und Schwenk am Handy bleiben unter 120.000 Dreiecken und zeigen das Detailmodell", async ({ page }) => {
+  // three.js only logs a shader that does not compile, on the map the building is then simply missing.
+  const broken: string[] = [];
+  page.on("console", (m) => m.text().includes("Shader Error") && broken.push(m.text().slice(0, 500)));
   await openFollow(page, 390, 844);
-  // The camera stands about 590 m back in the moment and 650 m at the towers, beyond the 400 m of the zoom (package 084).
+  // The camera stands about 680 m back in the moment and 650 m at the towers, beyond the 400 m of the zoom (package 084).
   for (const km of [13.7, 26.9, 32.75, 32.9, 33.0]) {
     await seekKm(page, km);
     const s = await page.evaluate(() => {
@@ -83,6 +86,7 @@ test("Moment und Schwenk am Handy bleiben unter 120.000 Dreiecken und zeigen das
     expect.soft(s.closeUp, `Detailmodell bei km ${km}`).toBe(true);
     expect.soft(s.triangles, `km ${km}`).toBeLessThanOrEqual(MAX_TRIANGLES);
   }
+  expect(broken).toEqual([]);
 });
 
 test("Vom Moment in die Übersicht und zurück ist die Karte auf keinem Bild leer", async ({ page }) => {

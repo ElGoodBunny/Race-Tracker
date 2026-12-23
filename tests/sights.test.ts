@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3, type MeshLambertMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { Box3, Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3, type BufferAttribute, type MeshLambertMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import { SIGHT_OSM, detailsFor, osmToDetails } from "../src/lib/details";
 import { unpackScene, type OverpassElement } from "../src/lib/osm";
@@ -217,6 +217,22 @@ describe("Torre Glòries and Arc de Triomf after photos (packages 083 and 085)",
     });
     expect(layer.object!.children).toHaveLength(details.sights.length);
     expect(own.filter((o) => o.own).map((o) => o.key).sort()).toEqual(["arc-de-triomf", "torre-glories"]);
+  });
+
+  it("each counts its patterns from its own middle, the surfaces of the two move along", () => {
+    const layer = createLandmarks(details.sights, SIGHTS);
+    for (const [i, s] of details.sights.entries()) {
+      const mesh = layer.object!.children[i] as Mesh;
+      const box = new Box3().setFromBufferAttribute(mesh.geometry.getAttribute("position") as BufferAttribute);
+      expect(box.getCenter(new Vector3()).setY(0).length(), s.key).toBeLessThan(0.01);
+      const want = new Box3().setFromBufferAttribute(SIGHTS[s.key](s.ring, s.holes).geometry.getAttribute("position") as BufferAttribute);
+      const there = new Box3().setFromObject(mesh);
+      expect(there.min.distanceTo(want.min) + there.max.distanceTo(want.max), s.key).toBeLessThan(0.01);
+      const grain = mesh.geometry.getAttribute("grain");
+      // The middle of the pattern: of the whole tower, of a pier or a tower of the arch.
+      const reach = s.key === "torre-glories" ? 0.5 : 18;
+      for (let k = 0; k < grain.count; k += 3) if (grain.getW(k) > 1) expect(Math.hypot(grain.getX(k), grain.getY(k)), s.key).toBeLessThan(reach);
+    }
   });
 
   it("the surfaces reach the shader of three.js, and the tower gets its colours from the tokens", () => {

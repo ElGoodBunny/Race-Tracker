@@ -37,8 +37,7 @@
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, OctahedronGeometry, Path, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, Vector2 } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { MASONRY, TOWER_SKIN, flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
+import { MASONRY, TOWER_SKIN, flat, join, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
 
 export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile", "landmark-arc", "landmark-sheet-red", "landmark-sheet-blue"] as const;
 
@@ -523,13 +522,6 @@ function strips(lines: P3[][]): BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-
-/** One piece from several. */
-const join = (parts: BufferGeometry[]) => {
-  const g = mergeGeometries(parts.map(flat))!;
-  for (const p of parts) p.dispose();
-  return g;
-};
 
 function arc(ring: number[]): Model {
   const { a, at } = frame(ring);
