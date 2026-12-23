@@ -23,7 +23,7 @@ import { SIGHTS, SIGHT_TOKENS } from "./sights";
 import { lookAt, marksOf } from "./moment";
 import { DETAIL_TOKENS, createDetails } from "./details";
 import { SEA_TOKENS, createSea, seaLooks } from "./sea";
-import { createTrees } from "./trees";
+import { besideBand, createTrees } from "./trees";
 import { createWater } from "./water";
 import { headingOf, makeLocal, makeTrack, toThree } from "./world";
 
@@ -370,15 +370,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   }
 
   let ready = false;
-  // Streets as narrow as their trees say, without the trees that would stand on a lane or on the course.
-  const fit = fitRoads(o.scene.trees, o.details?.streets ?? [], track.xy.flat(), RIBBON_M);
+  // Streets as narrow as their trees say, without the trees that would stand on a lane, on the course or on what lies beside it.
+  const fit = fitRoads(o.scene.trees, o.details?.streets ?? [], track.xy.flat(), RIBBON_M, { clear: besideBand(track, o.course), crossings: o.details?.crossings });
   const standing = new Set<string>();
   for (let i = 0; i < fit.trees.length; i += 2) standing.add(`${fit.trees[i]},${fit.trees[i + 1]}`);
   const palms: number[] = [];
   for (let i = 0, p = o.details?.palms ?? []; i < p.length; i += 2) if (standing.has(`${p[i]},${p[i + 1]}`)) palms.push(p[i], p[i + 1]);
   const seaLayer = createSea(o.scene, o.details?.sand ?? []);
   if (seaLayer) add(seaLayer);
-  if (o.details) add(createDetails({ ...o.details, streets: fit.streets }));
+  if (o.details) add(createDetails({ ...o.details, streets: fit.streets, crossings: fit.crossings }));
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));

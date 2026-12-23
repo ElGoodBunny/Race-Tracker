@@ -131,6 +131,44 @@ describe("fitRoads: trees and streets fit together", () => {
     expect(fit([20, 7, 40, 56]).trees).toEqual([20, 7, 40, 56]);
   });
 
+  it("leaves out a tree on a further strip without trees, and does not narrow a street for it", () => {
+    const { streets, trees } = fitRoads([20, 57, 60, 20, 80, 5], [street], course, 10, { clear: [{ w: 18, line: [0, 50, 50, 50] }, { w: 3, line: [75, 5, 85, 5] }] });
+    expect(trees).toEqual([60, 20]);
+    expect(streets[0]).toBe(street);
+  });
+
+  it("a crossing is no wider than the narrowed street it lies on", () => {
+    const streets = [{ w: 12, line: [0, 0, 100, 0] }, { w: 7, line: [50, 0, 50, 80] }, { w: 9, line: [100, 0, 200, 0] }];
+    // One tree each at the kerb of the first two: 8 m and 4 m are left.
+    const trees = [20, 4.5, 52.5, 40];
+    // On the first street, at the corner with the side street, at the end where the third one goes on, and on the side street.
+    const crossings = [20, 0.5, 0, 12, 50, 0, 180, 12, 100, 0, 0, 9, 50, 30, 90, 7, 150, 0, 0, 9];
+    expect(fitRoads(trees, streets, course, 10, { crossings }).crossings).toEqual([20, 0.5, 0, 8, 50, 0, 180, 8, 100, 0, 0, 8, 50, 30, 90, 4, 150, 0, 0, 9]);
+  });
+
+  it("no crossing in Barcelona is wider than the street it lies on", () => {
+    const trees: number[] = json("public/data/barcelona-2027/trees.json");
+    const { streets, crossings } = fitRoads(trees, details.streets, track.xy.flat(), 10, { crossings: details.crossings });
+    expect(crossings).toHaveLength(details.crossings.length);
+    const distance = (line: number[], x: number, y: number) => {
+      let best = Infinity;
+      for (let i = 0; i + 3 < line.length; i += 2) {
+        const [dx, dy] = [line[i + 2] - line[i], line[i + 3] - line[i + 1]];
+        const t = Math.max(0, Math.min(1, ((x - line[i]) * dx + (y - line[i + 1]) * dy) / (dx * dx + dy * dy || 1)));
+        best = Math.min(best, Math.hypot(x - line[i] - t * dx, y - line[i + 1] - t * dy));
+      }
+      return best;
+    };
+    let narrower = 0;
+    for (let i = 0; i < crossings.length; i += 4) {
+      const [x, y, , w] = crossings.slice(i, i + 4);
+      const d = streets.map((s) => distance(s.line, x, y));
+      expect(w, `${x}, ${y}`).toBeLessThanOrEqual(streets[d.indexOf(Math.min(...d))].w);
+      if (w < details.crossings[i + 3]) narrower++;
+    }
+    expect(narrower).toBeGreaterThan(50);
+  });
+
   it("leaves no tree on a carriageway or on the course band in Barcelona", () => {
     const trees: number[] = json("public/data/barcelona-2027/trees.json");
     const line = track.xy.flat();

@@ -9,7 +9,7 @@ import type { Details } from "../details";
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
 import {
-  areaMesh, cellMesh, groupTiles, openHairpins, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches,
+  areaMesh, cellMesh, groupTiles, openHairpins, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches, squareBends,
   type Mesh as MeshData,
 } from "./geometry";
 import type { Frame, Layer } from "./layer";
@@ -260,7 +260,7 @@ function arrowTexture(band: string, arrow: string): CanvasTexture {
  * and before the buildings, without depth writes, like the other flat layers.
  */
 export function createRibbon(track: Track, km: readonly number[]): Layer {
-  const sections = ribbonSections(...openHairpins(track.xy, km));
+  const sections = ribbonSections(...squareBends(...openHairpins(track.xy, km)));
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(ribbonPositions(sections, RIBBON_M), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
@@ -356,6 +356,8 @@ const RAIL_GAP = 0.2;
 const RAIL_GAP_MIN_PX = 2;
 const RAIL_W = 0.2;
 const RAIL_MIN_PX = 2;
+/** Outer edge to outer edge of the rails up close, in metres. */
+export const RAILS_M = RIBBON_M * (1 + 2 * (RAIL_GAP + RAIL_W));
 
 /**
  * Distance from the centre line of the band to the outer edge of the sea rails in metres, for this frame. Things that

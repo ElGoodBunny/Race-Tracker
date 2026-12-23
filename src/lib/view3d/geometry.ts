@@ -231,6 +231,9 @@ const KERB_M = 0.5;
 /** A tree up to this far (m) inside a carriageway stands at its kerb: the street is drawn narrower. Deeper in, the tree is left out. */
 const KERB_TREE_M = 2.5;
 const MIN_STREET_M = 3;
+/** A crossing lies on the streets that pass it at most this far (m) away, within 20° of its direction. */
+const CROSSING_NEAR_M = 3;
+const CROSSING_SIN = 0.34;
 const ROAD_CELL_M = 40;
 
 export interface Road {
@@ -242,16 +245,23 @@ export interface Road {
  * Streets and trees that fit together (docs/decisions/2026-12-23-wahrzeichen-barcelona.md). Trees are surveyed points, the
  * width of most streets is only a guess from their class. So a street with trees just inside its edge gets as narrow as
  * its trees say. A tree deep inside a carriageway, or on the band of the course (courseM wide), is left out: where
- * it really stands next to a lane is not known.
+ * it really stands next to a lane is not known. The same on the strips in `clear`: whatever else is drawn beside the band.
+ * Zebra crossings (flat [x, y, direction of the street in degrees, width, ...]) get no wider than a street they lie on.
+ * Often a street is cut in two at the crossing, then the narrower piece counts.
  */
-export function fitRoads<T extends Road>(trees: readonly number[], streets: readonly T[], course: readonly number[], courseM: number): { streets: T[]; trees: number[] } {
+export function fitRoads<T extends Road>(
+  trees: readonly number[], streets: readonly T[], course: readonly number[], courseM: number, { clear = [], crossings = [] }: { clear?: readonly Road[]; crossings?: readonly number[] } = {},
+): { streets: T[]; trees: number[]; crossings: number[] } {
   const cells = new Map<string, number[]>();
-  // Per segment: ax, ay, bx, by, index of its street (-1: the course).
+  // Behind the streets: the strips without trees.
+  const strips: Road[] = [...streets, { w: courseM, line: course }, ...clear];
+  // Per segment: ax, ay, bx, by, index of its strip.
   const segs: number[] = [];
-  const add = (line: readonly number[], half: number, street: number) => {
+  strips.forEach(({ w, line }, strip) => {
+    const half = Math.max(w / 2 + KERB_M, CROSSING_NEAR_M);
     for (let i = 0; i + 3 < line.length; i += 2) {
       const id = segs.length;
-      segs.push(line[i], line[i + 1], line[i + 2], line[i + 3], street);
+      segs.push(line[i], line[i + 1], line[i + 2], line[i + 3], strip);
       const [x0, x1] = [Math.min(line[i], line[i + 2]) - half, Math.max(line[i], line[i + 2]) + half].map((v) => Math.floor(v / ROAD_CELL_M));
       const [y0, y1] = [Math.min(line[i + 1], line[i + 3]) - half, Math.max(line[i + 1], line[i + 3]) + half].map((v) => Math.floor(v / ROAD_CELL_M));
       for (let ix = x0; ix <= x1; ix++) {
@@ -263,9 +273,15 @@ export function fitRoads<T extends Road>(trees: readonly number[], streets: read
         }
       }
     }
+  });
+
+  const near = (x: number, y: number) => cells.get(`${Math.floor(x / ROAD_CELL_M)},${Math.floor(y / ROAD_CELL_M)}`) ?? [];
+  const distance = (id: number, x: number, y: number) => {
+    const [ax, ay] = [segs[id], segs[id + 1]];
+    const [dx, dy] = [segs[id + 2] - ax, segs[id + 3] - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
   };
-  streets.forEach((s, i) => add(s.line, s.w / 2 + KERB_M, i));
-  add(course, courseM / 2 + KERB_M, -1);
 
   const widths = streets.map((s) => s.w);
   const kept: number[] = [];
@@ -273,25 +289,34 @@ export function fitRoads<T extends Road>(trees: readonly number[], streets: read
     const [x, y] = [trees[i], trees[i + 1]];
     let out = false;
     const kerbs: [number, number][] = [];
-    for (const id of cells.get(`${Math.floor(x / ROAD_CELL_M)},${Math.floor(y / ROAD_CELL_M)}`) ?? []) {
-      const [ax, ay, bx, by, street] = [segs[id], segs[id + 1], segs[id + 2], segs[id + 3], segs[id + 4]];
-      const [dx, dy] = [bx - ax, by - ay];
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
-      const half = (street < 0 ? courseM : streets[street].w) / 2 + KERB_M;
+    for (const id of near(x, y)) {
+      const strip = segs[id + 4];
+      const d = distance(id, x, y);
+      const half = strips[strip].w / 2 + KERB_M;
       if (d >= half) continue;
       const fits = 2 * (d - KERB_M);
-      if (street < 0 || half - d > KERB_TREE_M || fits < MIN_STREET_M) {
+      if (strip >= streets.length || half - d > KERB_TREE_M || fits < MIN_STREET_M) {
         out = true;
         break;
       }
-      kerbs.push([street, fits]);
+      kerbs.push([strip, fits]);
     }
     if (out) continue;
     for (const [street, fits] of kerbs) widths[street] = Math.min(widths[street], fits);
     kept.push(x, y);
   }
-  return { streets: streets.map((s, i) => (widths[i] < s.w ? { ...s, w: widths[i] } : s)), trees: kept };
+
+  const zebras = [...crossings];
+  for (let i = 0; i < zebras.length; i += 4) {
+    const a = (zebras[i + 2] * Math.PI) / 180;
+    for (const id of near(zebras[i], zebras[i + 1])) {
+      const strip = segs[id + 4];
+      const [dx, dy] = [segs[id + 2] - segs[id], segs[id + 3] - segs[id + 1]];
+      if (strip >= streets.length || Math.abs(Math.cos(a) * dy - Math.sin(a) * dx) > CROSSING_SIN * Math.hypot(dx, dy)) continue;
+      if (distance(id, zebras[i], zebras[i + 1]) <= CROSSING_NEAR_M) zebras[i + 3] = Math.min(zebras[i + 3], widths[strip]);
+    }
+  }
+  return { streets: streets.map((s, i) => (widths[i] < s.w ? { ...s, w: widths[i] } : s)), trees: kept, crossings: zebras };
 }
 
 /** Trees are drawn around the camera target up to this distance (m), at most TREE_MAX of them, the nearest first. */
@@ -407,6 +432,32 @@ export function openHairpins(xy: readonly (readonly [number, number])[], km: rea
   const twice = (i: number) => i > 0 && i < xy.length - 1 && Math.cos(heading(i) - heading(i - 1)) < 2 / MITER_MAX ** 2 - 1 - 1e-9;
   const at = xy.flatMap((_, i) => (twice(i) ? [i, i] : [i]));
   return [at.map((i) => xy[i]), at.map((i) => km[i])];
+}
+
+/** Distance (m) of the straight cross-sections from a bend, a little more than half the band. */
+const SQUARE_M = 8;
+
+/**
+ * The route with a point SQUARE_M before and after every route point, on the straight between them. A mitre pushes one edge of
+ * the band ahead of the other, and without a straight cross-section in between the arrows on it are slanted all the way
+ * to the next route point. Stretches shorter than twice that stay as they are.
+ */
+export function squareBends(xy: readonly (readonly [number, number])[], km: readonly number[]): [(readonly [number, number])[], number[]] {
+  const pts: (readonly [number, number])[] = [];
+  const kms: number[] = [];
+  xy.forEach((p, i) => {
+    pts.push(p);
+    kms.push(km[i]);
+    if (i + 1 === xy.length) return;
+    const q = xy[i + 1];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 2 * SQUARE_M) return;
+    for (const f of [SQUARE_M / len, 1 - SQUARE_M / len]) {
+      pts.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+      kms.push(km[i] + (km[i + 1] - km[i]) * f);
+    }
+  });
+  return [pts, kms];
 }
 
 /** Left and right vertex per section, flat on the ground, in three.js axes. Cheap enough to call when the width changes. */

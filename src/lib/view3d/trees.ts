@@ -7,10 +7,12 @@ import {
   Vector3, BufferGeometry, type Side,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FOLLOW_MAX_M } from "./camera";
-import { TREE_MAX, TREE_RADIUS_M, nearestTrees, treeGrid, treeLook } from "./geometry";
+import { FIGURE_SCALE, FOLLOW_MAX_M } from "./camera";
+import { TREE_MAX, TREE_RADIUS_M, nearestTrees, openHairpins, ribbonSections, seaStretches, treeGrid, treeLook, type Road } from "./geometry";
 import type { Layer } from "./layer";
-import { toThree } from "./world";
+import { RAILS_M, RIBBON_M } from "./scene";
+import { TABLE_DEEP, TABLE_LONG, waterPlaces } from "./water";
+import { toThree, type Track } from "./world";
 
 /** Trees show up to this camera distance (m): as far as the follow mode zooms out. */
 const TREES_UNTIL_M = FOLLOW_MAX_M;
@@ -56,6 +58,17 @@ function palmGeometry(): { geometry: BufferGeometry; crownVertices: number } {
   trunk.dispose();
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(geometry.getAttribute("position").count * 3), 3));
   return { geometry, crownVertices };
+}
+
+/** What is drawn beside the band where no tree may stand (fitRoads): the rails at the sea and the tables of the water stations. */
+export function besideBand(track: Track, { km, seaKm = [], waterKm = [] }: { km: readonly number[]; seaKm?: readonly (readonly [number, number])[]; waterKm?: readonly number[] }): Road[] {
+  const rails = seaStretches(ribbonSections(...openHairpins(track.xy, km)), seaKm).map((s) => ({ w: RAILS_M, line: s.flatMap((p) => [p.x, p.y]) }));
+  const edge = (k: number) => (seaKm.some(([a, b]) => k >= a && k <= b) ? RAILS_M : RIBBON_M) / 2;
+  const tables = waterPlaces(track, waterKm, edge, FIGURE_SCALE).map(({ x, y, yaw }) => {
+    const [dx, dy] = [Math.cos(yaw), Math.sin(yaw)].map((v) => (v * TABLE_LONG * FIGURE_SCALE) / 2);
+    return { w: TABLE_DEEP * FIGURE_SCALE, line: [x - dx, y - dy, x + dx, y + dy] };
+  });
+  return [...rails, ...tables];
 }
 
 /** All trees as one layer: the ones in `palms` (details.json, same points as in trees) as palms, the others with a round crown. */
