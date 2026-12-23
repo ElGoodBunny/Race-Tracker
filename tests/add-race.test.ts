@@ -7,8 +7,11 @@ import {
   checkGpx,
   checkScale,
   cityTriangles,
+  detailsProblem,
+  fetchDetailsArgs,
   fetchOsmArgs,
   landmarkOffsets,
+  milestonesModule,
   raceRowSql,
   reportText,
   routesModule,
@@ -125,10 +128,28 @@ describe("checkGpx", () => {
   });
 });
 
-describe("fetchOsmArgs", () => {
-  it("asks Overpass only with fetch", () => {
+describe("fetchOsmArgs and fetchDetailsArgs", () => {
+  it("ask Overpass only with fetch", () => {
     expect(fetchOsmArgs("barcelona-2027", false)).toEqual(["scripts/fetch-osm.ts", "barcelona-2027", "--offline"]);
     expect(fetchOsmArgs("barcelona-2027", true)).toEqual(["scripts/fetch-osm.ts", "barcelona-2027"]);
+    expect(fetchDetailsArgs("barcelona-2027", false)).toEqual(["scripts/fetch-details.ts", "barcelona-2027", "--offline"]);
+    expect(fetchDetailsArgs("barcelona-2027", true)).toEqual(["scripts/fetch-details.ts", "barcelona-2027"]);
+  });
+});
+
+describe("detailsProblem", () => {
+  const scene = json("public/data/hamburg-2026/scene.json");
+  const text = readFileSync("public/data/hamburg-2026/details.json", "utf8");
+
+  it.each(readdirSync("public/data"))("%s: the file in the repo fits its scene and stays", (slug) => {
+    expect(detailsProblem(readFileSync(`public/data/${slug}/details.json`, "utf8"), json(`public/data/${slug}/scene.json`))).toBeNull();
+  });
+
+  it("notices a missing file, a new scene and a broken file", () => {
+    expect(detailsProblem(null, scene)).toContain("fehlt");
+    expect(detailsProblem(text, json("public/data/barcelona-2027/scene.json"))).toContain("anderen scene.json");
+    expect(detailsProblem(text, { ...scene, buildings: scene.buildings.slice(1) })).toContain("anderen scene.json");
+    for (const broken of ["", text.slice(0, 1000), "null", "[]", "{}"]) expect(detailsProblem(broken, scene), broken.slice(0, 9)).not.toBeNull();
   });
 });
 
@@ -173,6 +194,19 @@ describe("routesModule", () => {
 
   it("escapes the key", () => {
     expect(routesModule([{ slug: 'a"b', route: [[1, 2]] }])).toContain(`  "a\\"b": [[1,2]],\n`);
+  });
+});
+
+describe("milestonesModule", () => {
+  it("writes supabase/functions/milestones/races.ts, whatever the order", () => {
+    const file = readFileSync("supabase/functions/milestones/races.ts", "utf8");
+    const races = readdirSync("src/content/races").filter((f) => f.endsWith(".json")).map((f) => json(`src/content/races/${f}`)).map((r) => ({ slug: r.slug, timezone: r.timezone, km: r.course.km }));
+    expect(milestonesModule(races)).toBe(file);
+    expect(milestonesModule([...races].reverse())).toBe(file);
+  });
+
+  it("escapes key and time zone", () => {
+    expect(milestonesModule([{ slug: 'a"b', timezone: 'c"d', km: [0, 1.5] }])).toContain(`  "a\\"b": { timezone: "c\\"d", km: [0,1.5] },\n`);
   });
 });
 
@@ -257,6 +291,7 @@ describe("reportText", () => {
       budget: budgetLines({ sceneGzip: 1, treesGzip: 1, ogBytes: 1, cityTriangles: 1 }),
       sql: raceRowSql(barcelona),
       routesChanged: true,
+      racesChanged: false,
       waterCount: 15,
       ...r,
     });
@@ -283,11 +318,15 @@ describe("reportText", () => {
     expect(text).toMatch(/b\.json.*fehlt$/m);
   });
 
-  it("asks for a deploy only when the route copy changed", () => {
+  it("asks for a deploy only when a copy changed", () => {
     expect(report()).toMatch(/`phone`.*deploy.*2026-12-02-handy-quelle\.md/);
-    // milestones reads the same copy and has a second one that nobody generates.
+    // milestones reads the same copy and a second one with km and time zone.
     expect(report()).toMatch(/`milestones`.*deploy.*milestones\/races\.ts/);
+    expect(report()).not.toContain("von Hand");
     expect(report({ routesChanged: false })).not.toContain("deploy");
+    const onlyRaces = report({ routesChanged: false, racesChanged: true });
+    expect(onlyRaces).toMatch(/`milestones`.*deploy/);
+    expect(onlyRaces).not.toContain("`phone` neu");
   });
 
   it("always names the address for Overland", () => {
