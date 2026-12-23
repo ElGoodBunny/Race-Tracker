@@ -1,7 +1,7 @@
 # Notbremse gegen Pinnwand-Spam aus vielen Gastkonten
 
 Datum: 2026-12-23
-Status: entschieden, umgesetzt in `supabase/migrations/20261223030000_race_surge.sql`
+Status: entschieden, umgesetzt in `supabase/migrations/20261223030000_race_surge.sql`, auf Push-Abos erweitert in `supabase/migrations/20261223040000_push_surge.sql`
 
 ## Worum es geht
 
@@ -30,3 +30,9 @@ Sie ist eine Notbremse gegen den Ausbruch, keine Obergrenze für die Gesamtmenge
 ## Geprüft
 
 Fall in `tests/rls.test.ts` (describe "race write surge brake"): die Flut wird an der Grenze gestoppt, knapp darunter geht der Eintrag noch durch, ein zweites Rennen bleibt unberührt, nach dem Fenster ist wieder Luft, und Admin wie Crew werden nie gebremst. Fehlertext in `src/lib/live/errors.ts` und `tests/errors.test.ts`.
+
+## Nachtrag 23.12.: Push-Abos dazugenommen
+
+Der Code-Scan vom selben Tag (`/mnt/project-files/security/2026-12-23-code-scan.md`, Hinweis 5) hat eine Ecke gezeigt, die diese Notbremse zunächst ausließ. Push-Abos werden nicht über den Trigger `enforce_rate_limit` geschrieben, sondern über die Funktion `save_push`, und liefen damit an der rennenweiten Zählung vorbei. Pro Konto gelten zwar 10 Abos, aber nichts bremste die Zahl der Konten. Mit vielen Gastkonten ließen sich erfundene Abos anlegen. Angezeigt werden die nirgends, sie könnten aber den Versand der Meilenstein-Meldungen am Renntag ausbremsen, weil die Function an jede Adresse eine Anfrage schickt.
+
+`save_push` trägt jetzt dieselbe Bremse wie der Trigger: ein neues Abo eines Gastes zählt in dasselbe Fenster und dieselbe Obergrenze (120 pro Rennen in 10 Sekunden) und gegen dieselbe Tabelle `guest_writes`. Die Grenze pro Konto (10) bleibt unverändert. Ausgenommen sind wie überall Admin und Crew im eigenen Rennen. Ein Gerät, das sein Abo nur erneuert (gleiche Adresse im selben Rennen), zählt nicht mit, damit ein echtes Wiederanmelden auch auf einem vollen Rennen durchkommt. Fälle dazu in `tests/rls.test.ts` (dieselbe describe): neues Abo an der Grenze, Admin und Crew nie gebremst, Erneuern trotz Flut.

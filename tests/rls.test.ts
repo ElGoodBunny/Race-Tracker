@@ -687,6 +687,10 @@ describe("race write surge brake", () => {
   const SG1 = "a1111111-1111-1111-1111-111111111111";
   const SG2 = "a2222222-2222-2222-2222-222222222222";
   const post = (uid: string, slug: string) => as("authenticated", uid, `insert into public.messages (race_slug, body) values ('${slug}', 'x')`);
+  const key = "B".padEnd(87, "x");
+  const secret = "a".repeat(22);
+  const pushAs = (uid: string, slug: string, dev: string) =>
+    as("authenticated", uid, `select public.save_push('${slug}', 'https://web.push.apple.com/surge-${dev}', '${key}', '${secret}')`);
 
   beforeAll(async () => {
     await db.exec(`insert into auth.users (id) values ('${SEED}'), ('${SG1}'), ('${SG2}');
@@ -732,6 +736,30 @@ describe("race write surge brake", () => {
     expect(await as("authenticated", CREW, "insert into public.messages (race_slug, body) values ('surge-crew', 'Crew')")).toBe("ok");
     // Their writes leave no line, so they cannot push the race over the cap either.
     expect((await db.query<{ c: number }>("select count(*)::int c from public.guest_writes where race_slug = 'surge-crew' and user_id in ($1, $2)", [ADMIN, CREW])).rows[0].c).toBe(0);
+  });
+
+  // save_push runs beside the trigger, so it carries its own copy of the brake: a new subscription counts in the same
+  // race-wide window as messages, spots and sightings (push_surge migration, code scan 23.12. hint 5).
+  it("counts a new push subscription toward the same race-wide cap", async () => {
+    await seed("surge-a", SURGE_MAX - 1);
+    expect(await pushAs(SG1, "surge-a", "one")).toBe("ok"); // the 120th write for this race
+    expect(await pushAs(SG2, "surge-a", "two")).toMatch(/race write surge/); // the 121st trips
+  });
+
+  it("never blocks a push subscription from admin or crew, and theirs leaves no line", async () => {
+    await seed("surge-crew", SURGE_MAX + 50);
+    expect(await pushAs(SG1, "surge-crew", "guest")).toMatch(/race write surge/);
+    expect(await pushAs(ADMIN, "surge-crew", "admin")).toBe("ok");
+    expect(await pushAs(CREW, "surge-crew", "crewdev")).toBe("ok");
+    expect((await db.query<{ c: number }>("select count(*)::int c from public.guest_writes where race_slug = 'surge-crew' and tbl = 'push_subscriptions'")).rows[0].c).toBe(0);
+  });
+
+  it("a device renewing its own subscription is not stopped by a flooded race", async () => {
+    await seed("surge-b", 0);
+    expect(await pushAs(SG1, "surge-b", "keep")).toBe("ok"); // first subscribe, counts once
+    await db.exec(`insert into public.guest_writes (user_id, tbl, race_slug, at) select '${SEED}', 'messages', 'surge-b', now() from generate_series(1, ${SURGE_MAX})`);
+    expect(await pushAs(SG1, "surge-b", "keep")).toBe("ok"); // same device and race, not gated
+    expect(await pushAs(SG2, "surge-b", "fresh")).toMatch(/race write surge/); // a fresh device is
   });
 });
 
