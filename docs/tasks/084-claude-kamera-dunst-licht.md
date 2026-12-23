@@ -1,6 +1,6 @@
 # 084 Kamera, Dunst und Licht an den Wahrzeichen
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/084-kamera-dunst
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche

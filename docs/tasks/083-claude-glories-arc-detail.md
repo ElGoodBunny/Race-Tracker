@@ -1,6 +1,6 @@
 # 083 Torre Glòries und Arc de Triomf, detaillierter
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/083-glories-arc-detail
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche

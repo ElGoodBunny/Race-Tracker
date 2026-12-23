@@ -158,7 +158,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 
 ## Später
 - [x] Ergebnisseite nach dem Rennen: Strecke eingefärbt nach Puls oder Pace, Abschnitte mit Zeiten (VISION 5, Pakete 079 und 080, `docs/decisions/2026-12-18-ergebnisseite.md`). Zu sehen auf der Hamburg-Seite
-- [ ] Wahrzeichen noch genauer nachbauen (Dima, 23.12.). Im Folgemodus sind an der engsten Stelle nur noch rund 1.000 Dreiecke frei, mehr Detail geht deshalb vor allem über den Shader
+- [x] Wahrzeichen noch genauer nachbauen (Dima, 23.12.): Sagrada Família, Torre Glòries und Arc de Triomf nach Fotos (Pakete 082 bis 086, PR 19, `docs/decisions/2026-12-23-wahrzeichen-detail.md`). Die anderen Bauten sind unverändert. Im Folgemodus sind an der engsten Stelle nur noch rund 200 Dreiecke frei, mehr Detail geht deshalb vor allem über den Shader
 - [ ] Eigene Domain (Idee). Dann `site` in `astro.config.mjs`, Turnstile und die Redirect-URLs in Supabase nachziehen
 - [ ] PWA mit Offline-Karte
 - [x] Hamburg-Wahrzeichen (später, optional): Elbphilharmonie aus dem Legacy portieren, OSM-Klotz an der Stelle entfernen (Paket 067). Nicht gemacht: Teilhöhen der Gebäude-Relationen (u. a. Kunsthalle), bräuchte einen neuen Overpass-Lauf

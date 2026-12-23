@@ -1,6 +1,6 @@
 # 085 Arc de Triomf und Torre Glòries nach Fotos
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/085-arc-glories-fotos
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche

@@ -1,6 +1,6 @@
 # 086 Sagrada Família nach Fotos
 Besitzer: claude
-Status: review
+Status: erledigt
 Branch: claude/086-sagrada-fotos
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
