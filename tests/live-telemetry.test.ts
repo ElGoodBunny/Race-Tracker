@@ -1,5 +1,5 @@
 // Live telemetry on the race page (docs/tasks/048-claude-live-client.md): rows to points, the live source, loading.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import replay from "../public/data/hamburg-2026/replay.json";
 import hamburgJson from "../src/content/races/hamburg-2026.json";
@@ -9,6 +9,7 @@ import { mixedSource, type Sample } from "../src/lib/live/source";
 import { createStats } from "../src/lib/live/stats";
 import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
 import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
+import { fakePage } from "./fixtures/page";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
 const START = Date.parse("2026-04-26T07:30:00Z");
@@ -178,6 +179,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
   const handlers: { event: string; filter?: string; fn: (p: unknown) => void }[] = [];
   let status: ((s: string) => void) | undefined;
   let removed = false;
+  let channels = 0;
   const client = {
     from() {
       let range: [number, number] = [0, 999];
@@ -201,6 +203,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return chain;
     },
     channel() {
+      channels++;
       const ch = {
         on(_t: string, o: { event: string; filter?: string }, fn: (p: unknown) => void) {
           handlers.push({ event: o.event, filter: o.filter, fn });
@@ -218,7 +221,7 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return Promise.resolve("ok");
     },
   };
-  return { client: client as unknown as SupabaseClient, ranges, handlers, status: (s: string) => status!(s), removed: () => removed };
+  return { client: client as unknown as SupabaseClient, ranges, handlers, status: (s: string) => status!(s), removed: () => removed, channels: () => channels };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -255,6 +258,92 @@ describe("watchTelemetry", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("watchTelemetry: closed channel, tab and network back", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const open = (rows: TelemetryRow[], failFirst = 0) => {
+    const fake = fakeClient(rows, failFirst);
+    const seen: TelemetryRow[][] = [];
+    return { fake, seen, stop: watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r)) };
+  };
+
+  it("opens a new channel after the server closed the old one, and loads what was missed", async () => {
+    const rows = [row(0), row(5)];
+    const { fake, seen, stop } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CLOSED");
+    rows.push(row(10));
+    await wait(9999);
+    expect(fake.channels()).toBe(1);
+    await wait(1);
+    expect(fake.channels()).toBe(2);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(3);
+    // Closed again and stopped while waiting: no third channel.
+    fake.status("CLOSED");
+    stop();
+    await wait(60_000);
+    expect(fake.channels()).toBe(2);
+  });
+
+  it("keeps the channel after CHANNEL_ERROR and TIMED_OUT, supabase-js joins it again by itself", async () => {
+    const { fake } = open([row(0)]);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CHANNEL_ERROR");
+    fake.status("TIMED_OUT");
+    await wait(60_000);
+    expect(fake.channels()).toBe(1);
+  });
+
+  it("a failed load waits for the channel when that is gone too", async () => {
+    const { fake, seen } = open([row(0)], 1);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CHANNEL_ERROR");
+    await wait(60_000);
+    expect(fake.ranges).toHaveLength(1);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(seen.at(-1)).toHaveLength(1);
+  });
+
+  it("loads once when the tab is visible again and the device online again, not without a channel and not after stop", async () => {
+    const page = fakePage();
+    const rows = [row(0)];
+    const { fake, seen, stop } = open(rows);
+    page.show();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(0);
+    fake.status("SUBSCRIBED");
+    await wait(60_000);
+    expect(fake.ranges).toHaveLength(1);
+    rows.push(row(5));
+    page.show();
+    page.online();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
+    expect(seen.at(-1)).toHaveLength(2);
+    // The next SUBSCRIBED loads anyway.
+    fake.status("CHANNEL_ERROR");
+    await wait(60_000);
+    page.online();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
+    stop();
+    await wait(60_000);
+    page.show();
+    await wait(0);
+    expect(fake.ranges).toHaveLength(2);
   });
 });
 

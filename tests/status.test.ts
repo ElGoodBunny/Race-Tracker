@@ -58,6 +58,15 @@ describe("statusView", () => {
     const stale = START + 8 * 3600_000;
     expect(statusView(est(stale), { ...opts, now: stale })).toMatchObject({ tone: "", phaseText: "Keine Daten" });
   });
+  it("without any data for hours or days: no km, no running time and no forecast, only what is known", () => {
+    for (const hours of [8, 72]) {
+      const t = START + hours * 3600_000;
+      const v = statusView(est(t), { ...opts, now: t });
+      expect(v).toMatchObject({ big: "k. A.", unit: "", progress: 0, chip: { kind: "plan", text: "Plan" } });
+      expect(v.stats).toEqual([["Start am", "So., 14.03."], ["Startzeit", "08:30"], ["Zielzeit", "3:45:00"]]);
+      expect(text(v)).toBe("Gerade kommt nichts von der Strecke an. Sobald etwas da ist, steht es hier.");
+    }
+  });
   it("at the finish: net time, finish clock, average pace, distance", () => {
     const fin = START + (3 * 3600 + 40 * 60) * 1000;
     const v = statusView(est(fin + 1, [], fin), { ...opts, now: fin + 1 });

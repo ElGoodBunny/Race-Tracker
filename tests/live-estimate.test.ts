@@ -4,7 +4,7 @@ import barcelonaJson from "../src/content/races/barcelona-2027.json";
 import type { CourseData } from "../src/lib/course";
 import { createEstimator } from "../src/lib/live/live-estimate";
 import { splitPoints, splitRows } from "../src/lib/live/splits";
-import { raceEstimate, raceInputs, spotEta, type RacePlan } from "../src/lib/live/spots";
+import { liveRun, raceEstimate, raceInputs, spotEta, type RacePlan } from "../src/lib/live/spots";
 import { statusView } from "../src/lib/live/status";
 import type { CheckpointRow, RaceRow } from "../src/lib/live/supabase";
 import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, rowsToPoints, type TelemetryRow } from "../src/lib/live/telemetry";
@@ -23,10 +23,11 @@ const watch = (from: number, to: number, pace: number, source = "connectiq"): Te
 
 const estimator = () => createEstimator(course, plan);
 /** What the 3D view shows at the same moment, built like live-stage.ts. */
-function viewSample(rows: TelemetryRow[], cps: CheckpointRow[], now: number) {
-  const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(race(), cps, plan, now), leadS: LIVE_DELAY_S } });
-  const t = liveTime(now, START, null);
-  src.setPoints(rowsToPoints(rows, START, course, now), t);
+function viewSample(rows: TelemetryRow[], cps: CheckpointRow[], now: number, r = race()) {
+  const { startMs, finishedMs } = liveRun(r, raceEstimate(r, cps, plan, now), plan)!;
+  const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(r, cps, plan, now), leadS: LIVE_DELAY_S } });
+  const t = liveTime(now, startMs, finishedMs);
+  src.setPoints(rowsToPoints(rows, startMs, course, now), t);
   return src.sampleAt(t);
 }
 
@@ -69,16 +70,20 @@ describe("live estimate", () => {
     expect(est.eta(30)).toBe(raceEstimate(race(), split, plan, at(3600)).eta(30));
   });
 
-  it("is raceEstimate without telemetry, before the start and without a pressed start", () => {
+  it("is raceEstimate without telemetry, before the start, without a race row and when nothing came for hours", () => {
     const rows = watch(0, 3600, 300);
-    const same = (r: RaceRow, t: TelemetryRow[], now: number) => {
+    const same = (r: RaceRow | null, t: TelemetryRow[], now: number) => {
       const { eta: _a, ...a } = estimator()(r, [], t, now);
       const { eta: _b, ...b } = raceEstimate(r, [], plan, now);
       expect(a).toEqual(b);
     };
     same(race(), [], at(3600));
-    same(race({ actual_start: null }), rows, at(3600));
     same(race({ actual_start: null }), rows, at(-60));
+    // Without the row the 3D view shows the recording.
+    same(null, rows, at(3600));
+    // Stale without a pressed start: the 3D view is back at the recording too.
+    expect(raceEstimate(race({ actual_start: null }), [], plan, at(8 * 3600)).phase).toBe("stale");
+    same(race({ actual_start: null }), rows, at(8 * 3600));
   });
 
   it("a slow first km in the crowd does not move the far arrivals by many minutes", () => {
@@ -149,7 +154,65 @@ describe("live estimate", () => {
     expect(e(r, none, a, at(3010)).live?.km).toBeCloseTo(10, 5);
     expect(e(r, none, watch(0, 3600, 300), at(3610)).live?.km).toBeCloseTo(12, 5);
     expect(e(r, [cp(11, 3400, "seen")], a, at(3600)).live).toBeUndefined();
-    expect(e(race({ actual_start: null }), none, a, at(3600)).live).toBeUndefined();
+    expect(e(race({ actual_start: null, planned_start: iso(7200) }), none, a, at(3600)).live).toBeUndefined();
+  });
+});
+
+describe("start button forgotten or late (docs/decisions/2026-12-23-start-ohne-knopf.md)", () => {
+  const unpressed = (r: Partial<RaceRow> = {}) => race({ actual_start: null, ...r });
+  const run = (r: RaceRow | null, cps: CheckpointRow[], sec: number, p = plan) => liveRun(r, raceEstimate(r, cps, p, at(sec)), p);
+
+  it("live from the pressed start, else from the planned one while the race runs", () => {
+    expect(run(race({ actual_start: iso(240) }), [], 3600)).toEqual({ startMs: at(240), finishedMs: null, pressed: true });
+    expect(run(race({ actual_start: iso(240), finished_at: iso(12000) }), [], 13000)).toEqual({ startMs: at(240), finishedMs: at(12000), pressed: true });
+    expect(run(unpressed(), [], -1)).toBeNull();
+    expect(run(unpressed(), [], 0)).toEqual({ startMs: at(0), finishedMs: null, pressed: false });
+    expect(run(unpressed({ planned_start: null }), [], 600)).toEqual({ startMs: at(0), finishedMs: null, pressed: false });
+    expect(raceEstimate(unpressed(), [], plan, at(14000)).phase).toBe("arriving");
+    expect(run(unpressed(), [], 14000)).toEqual({ startMs: at(0), finishedMs: null, pressed: false });
+    expect(run(unpressed(), [], 8 * 3600)).toBeNull();
+    expect(run(null, [], 600)).toBeNull();
+  });
+
+  it("an official finish without a pressed start keeps the view at the finish, a result in the race file brings the recording", () => {
+    const finish = [cp(DIST, 12660, "official")];
+    expect(run(unpressed(), finish, 13000)).toEqual({ startMs: at(0), finishedMs: at(12660), pressed: false });
+    expect(viewSample([], finish, at(13000), unpressed()).km).toBeCloseTo(DIST - 0.05, 3);
+    const over = { ...plan, netSec: 12660 };
+    expect(run(unpressed(), finish, 13000, over)).toBeNull();
+    // Hamburg: a late sighting or rows of a test must not start it again.
+    expect(run(unpressed(), [cp(41, 12000, "seen")], 13000, over)).toBeNull();
+    const est = createEstimator(course, over)(unpressed(), [], watch(0, 12700, 300), at(13000));
+    expect(est).toMatchObject({ phase: "done", netSec: 12660, kept: [] });
+  });
+
+  it("without a pressed start the telemetry counts from the planned one, card and view show the same km", () => {
+    const rows = watch(0, 3600, 300);
+    const est = estimator()(unpressed(), [], rows, at(3600));
+    expect(est.live).toMatchObject({ measured: true });
+    expect(est.km).toBeCloseTo(3570 / 300, 5);
+    for (const [name, r, sec] of [["measured", rows, 3600], ["estimated", [], 600], ["interrupted", watch(0, 1200, 300), 3600]] as const) {
+      expect(estimator()(unpressed(), [], [...r], at(sec)).km, name).toBeCloseTo(viewSample([...r], [], at(sec), unpressed()).km, 6);
+    }
+  });
+
+  it("start pressed 4 min late: card and view jump to it together, the way counts from there", () => {
+    // Over the mat after 240 s, pressed there. The watch had been running since the planned start.
+    const rows = watch(0, 300, 300).map((r) => ({ ...r, km: Math.max(0, (Date.parse(r.recorded_at) - at(240)) / 300_000) }));
+    const e = estimator();
+    const before = e(unpressed(), [], rows.slice(0, 48), at(239));
+    expect(before).toMatchObject({ t0: at(0), km: 0 });
+    const pressed = race({ actual_start: iso(240) });
+    const after = e(pressed, [], rows, at(300));
+    expect(after).toMatchObject({ t0: at(240), elapsedSec: 60 });
+    expect(after.km).toBeCloseTo(0.1, 5);
+    expect(after.km).toBeCloseTo(viewSample(rows, [], at(300), pressed).km, 6);
+    // Without telemetry both start again at 0.
+    expect(e(unpressed(), [], [], at(240)).km).toBeCloseTo(240 / plan.targetSec * DIST, 5);
+    expect(e(pressed, [], [], at(241)).km).toBeLessThan(0.01);
+    // In the first LIVE_DELAY_S the view stands at race time 0 with the km of the card at their end.
+    expect(viewSample([], [], at(241), pressed).km).toBeLessThan(0.1);
+    expect(viewSample([], [], at(270), pressed).km).toBeCloseTo(e(pressed, [], [], at(270)).km, 6);
   });
 });
 

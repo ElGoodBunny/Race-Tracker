@@ -1,13 +1,14 @@
 // The estimate for status card, spots and the rest of the page, from the live telemetry of the 3D view
 // (docs/decisions/2026-12-22-live-kachel-spots.md). Same points, same mixed source and same delay as the view, so the
 // card shows the km of the view, except while the view fades after a hole. Arrivals start from the shown measurement at its real time, so the delay is not in them.
-// Without telemetry, before the start and after the finish it is raceEstimate as before.
+// Without telemetry, before the start and after the finish it is raceEstimate as before. Without a pressed start the
+// telemetry counts from the planned one, as long as the view is live too (liveRun in spots.ts).
 import { forecastPace } from "../../../supabase/functions/_shared/course.ts";
 import type { CourseData } from "../course";
 import type { Estimate } from "../estimate";
 import { sampleAt } from "../replay";
 import { mixedSource } from "./source";
-import { raceEstimate, raceInputs, type RacePlan } from "./spots";
+import { liveRun, raceEstimate, raceInputs, type RacePlan } from "./spots";
 import type { CheckpointRow, RaceRow } from "./supabase";
 import { LIVE_DELAY_S, LIVE_STALE_S, liveTime, rowsToPoints, statsPoints, type TelemetryRow } from "./telemetry";
 
@@ -33,10 +34,9 @@ export type Estimator = (race: RaceRow | null, checkpoints: CheckpointRow[], row
 export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: RacePlan): Estimator {
   let known: { race: RaceRow | null; checkpoints: CheckpointRow[]; rows: readonly TelemetryRow[]; data: ReturnType<typeof prepare> } | null = null;
 
-  function prepare(race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], now: number) {
-    // Without a pressed start the view shows the recording and no telemetry, so nothing here either.
-    const startMs = race?.actual_start ? Date.parse(race.actual_start) : NaN;
-    if (!rows.length || !Number.isFinite(startMs)) return null;
+  /** startMs follows from race and plan alone, so `known` needs no key for it. */
+  function prepare(race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], startMs: number, now: number) {
+    if (!rows.length) return null;
     const pts = rowsToPoints(rows, startMs, course as CourseData, now);
     if (!pts.length) return null;
     const source = mixedSource(pts, { staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(race, checkpoints, plan, now), leadS: LIVE_DELAY_S } });
@@ -47,8 +47,9 @@ export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: 
 
   return (race, checkpoints, rows, now) => {
     const base = raceEstimate(race, checkpoints, plan, now);
-    if (base.phase === "pre") return base;
-    if (!known || known.race !== race || known.checkpoints !== checkpoints || known.rows !== rows) known = { race, checkpoints, rows, data: prepare(race, checkpoints, rows, now) };
+    const run = liveRun(race, base, plan);
+    if (base.phase === "pre" || !run) return base;
+    if (!known || known.race !== race || known.checkpoints !== checkpoints || known.rows !== rows) known = { race, checkpoints, rows, data: prepare(race, checkpoints, rows, run.startMs, now) };
     if (!known.data) return base;
     const { startMs, pts, source, passed } = known.data;
     // Official splits stay, sightings give way to the measured way in between.

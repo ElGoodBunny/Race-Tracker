@@ -7,6 +7,7 @@ import { watchRace, watchRows } from "../lib/live/page";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import type { TelemetryRow } from "../lib/live/telemetry";
+import { loadSupabase } from "../lib/supabase";
 
 let shared: Estimator | undefined;
 
@@ -30,8 +31,16 @@ export interface RaceFollower {
 export function followRace(slug: string, plan: RacePlan): RaceFollower {
   let state = emptyState();
   let rows: TelemetryRow[] = [];
+  void loadSupabase().then((client) => {
+    if (!client) state = { ...state, status: "offline" };
+  });
   return {
-    at: (now) => estimator(plan)(state.race, state.checkpoints, rows, now),
+    at(now) {
+      const est = estimator(plan)(state.race, state.checkpoints, rows, now);
+      // Without a connection or a race row the 3D view stays at the recording (liveRun), so no km may run beside it.
+      const unknown = !state.race && state.status !== "loading" && (est.phase === "run" || est.phase === "arriving");
+      return unknown ? { ...est, phase: "stale" } : est;
+    },
     watch(client, onState) {
       watchRace(client, slug, (s) => {
         state = s;

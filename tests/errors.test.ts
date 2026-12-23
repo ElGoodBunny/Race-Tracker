@@ -27,7 +27,6 @@ describe("errorText", () => {
     expect(errorText(pg("P0001", "profile required"))).toBe("Setz zuerst deinen Namen.");
     expect(errorText(pg("P0001", "spot limit reached"))).toBe("Mehr als 3 Spots gehen nicht. Lösch einen, dann klappt es.");
     expect(errorText(pg("23514", "km beyond race distance"))).toBe("Dieser Punkt liegt hinter dem Ziel.");
-    expect(errorText(pg("22023", "livetrack link not allowed"))).toBe("Nur Links von livetrack.garmin.com.");
   });
 
   it("anonyme Anmeldung: CAPTCHA abgelehnt oder in Supabase abgeschaltet", () => {
@@ -47,7 +46,7 @@ describe("errorText", () => {
   });
 
   it("kein Text hat ein Ausrufezeichen oder einen Gedankenstrich", () => {
-    const all = [pg("P0001", "rate limit exceeded"), pg("42501", "x"), new TypeError("Failed to fetch"), pg("P0001", "profile required"), pg("P0001", "spot limit reached"), pg("23514", "km beyond race distance"), pg("22023", "livetrack link not allowed"), null].map((e) => errorText(e));
+    const all = [pg("P0001", "rate limit exceeded"), pg("42501", "x"), new TypeError("Failed to fetch"), pg("P0001", "profile required"), pg("P0001", "spot limit reached"), pg("23514", "km beyond race distance"), null].map((e) => errorText(e));
     for (const t of all) expect(t).not.toMatch(/[!–—]| - /);
   });
 });

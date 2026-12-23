@@ -2,9 +2,10 @@
 // owner card in legacy/hamburg-2026.html. Roles here only decide what is shown. Security comes from RLS and the
 // functions in supabase/migrations, which check admin or crew themselves.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MAX_RACE_MS } from "../../../supabase/functions/_shared/phone.ts";
 import { parseDur } from "../format";
 import { errorText } from "./errors";
-import type { CheckpointRow } from "./supabase";
+import type { CheckpointRow, RaceRow } from "./supabase";
 
 type Result = { error?: string };
 export interface Role {
@@ -33,8 +34,6 @@ const RUNNER_MAX = 40;
 const SHORT_MAX = 12;
 const TARGET_MIN = 600;
 const TARGET_MAX = 36000;
-/** The poller fetches the link from the server, so it may only point here. Same list as in set_livetrack_link. */
-const LIVETRACK_HOST = "livetrack.garmin.com";
 const READ_ONLY = errorText({ code: "42501", message: "permission denied" });
 
 /** Offset of a time zone at one instant, in ms (Madrid in winter: +3600000). */
@@ -79,17 +78,6 @@ export function checkSettings(input: SettingsInput, tz: string): { row: Settings
   return { row: { runner_name: runner, bib: bib || null, start_block: block || null, planned_start: start, target_sec: target } };
 }
 
-export function checkLiveTrack(raw: string): { url: string } | { error: string } {
-  const url = raw.trim();
-  if (!url) return { error: "Füg den Link aus der Garmin-Mail ein." };
-  const authority = /^https:\/\/([^/?#]*)/.exec(url)?.[1];
-  // Same rule as the function: no user info, no port, exactly the one host.
-  if (!authority || authority.includes("@") || authority.includes(":") || authority.toLowerCase() !== LIVETRACK_HOST) {
-    return { error: "Nur Links von livetrack.garmin.com." };
-  }
-  return { url };
-}
-
 /** numeric(6,3) would round 21.0975 up to 21.098, which lies behind the finish. */
 export function splitKm(km: number): number {
   return Math.floor(km * 1000 + 1e-6) / 1000;
@@ -125,6 +113,11 @@ export async function setRaceTimes(client: SupabaseClient, slug: string, startAt
   return error ? { error: errorText(error) } : {};
 }
 
+/** A pressed start without a finish, so old that the server drops every point of watch and phone (raceWindow). */
+export function startExpired(race: Pick<RaceRow, "actual_start" | "finished_at"> | null, now: number): boolean {
+  return !!race?.actual_start && !race.finished_at && now - Date.parse(race.actual_start) > MAX_RACE_MS;
+}
+
 export async function setSplit(client: SupabaseClient, slug: string, km: number, netSec: number): Promise<Result> {
   const { error } = await client.rpc("set_official_split", { slug, split_km: km, split_net_sec: netSec });
   return error ? { error: errorText(error) } : {};
@@ -133,20 +126,6 @@ export async function setSplit(client: SupabaseClient, slug: string, km: number,
 export async function deleteSplit(client: SupabaseClient, id: string): Promise<Result> {
   const { error } = await client.from("checkpoints").delete().eq("id", id);
   return error ? { error: errorText(error) } : {};
-}
-
-export async function setLiveTrack(client: SupabaseClient, slug: string, url: string): Promise<Result> {
-  const { error } = await client.rpc("set_livetrack_link", { slug, url });
-  return error ? { error: errorText(error) } : {};
-}
-
-/** Only whether a link is set and since when. The link itself never leaves the database. */
-export async function liveTrackStatus(client: SupabaseClient, slug: string): Promise<{ isSet: boolean; at: number | null } | null> {
-  const { data, error } = await client.rpc("livetrack_link_status", { slug });
-  if (error) return null;
-  const row = (Array.isArray(data) ? data[0] : data) as { is_set?: boolean; updated_at?: string | null } | undefined;
-  const at = row?.updated_at ? Date.parse(row.updated_at) : null;
-  return { isSet: !!row?.is_set, at };
 }
 
 /**

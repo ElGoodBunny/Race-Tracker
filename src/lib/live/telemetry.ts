@@ -1,10 +1,11 @@
 // Live telemetry on the race page (docs/tasks/048-claude-live-client.md).
 // Rows of public.telemetry become points in race time, the live source shows them with a fixed delay
 // and never moves the runner back when late points arrive. Which watch or poller wrote the rows does not matter.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { latLngAt, type CourseData } from "../course";
 import { projectOnCourse, type ReplaySample } from "../replay";
 import { mixedSource, type CardAnchors, type MixOptions, type Sample } from "./source";
+import { REOPEN_MS, onReturn } from "./supabase";
 
 export interface TelemetryRow {
   recorded_at: string;
@@ -210,48 +211,68 @@ const key = (r: TelemetryRow) => `${r.source}|${Date.parse(r.recorded_at)}`;
 /**
  * Loads all telemetry of a race and follows new rows. onRows gets the full list on every change.
  * Own channel, not the one of watchRace: a row every few seconds must not redraw pinboard and spots.
- * Loads again after every reconnect, in pages, because PostgREST returns at most 1000 rows at once.
+ * Loads again after every reconnect, in pages, because PostgREST returns at most 1000 rows at once. Closed channel, tab
+ * and network coming back: as in subscribeRace.
  */
 export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (rows: TelemetryRow[]) => void): () => void {
   const rows = new Map<string, TelemetryRow>();
   let stopped = false;
+  let joined = false;
+  let loading = false;
   let run = 0;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  /** The next load or, without a channel, the next channel. */
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let channel: RealtimeChannel;
   const emit = () => {
     if (!stopped) onRows([...rows.values()]);
   };
   async function reload() {
     const mine = ++run;
-    clearTimeout(retry);
+    clearTimeout(timer);
+    loading = true;
     const loaded: TelemetryRow[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await client.from("telemetry").select(TELEMETRY_COLUMNS).eq("race_slug", slug).order("recorded_at", { ascending: true }).range(from, from + PAGE - 1);
       if (mine !== run || stopped) return;
       if (error) {
-        retry = setTimeout(() => void reload(), RELOAD_RETRY_MS[Math.min(failures++, RELOAD_RETRY_MS.length - 1)]);
+        loading = false;
+        // Without a channel the next SUBSCRIBED loads.
+        if (joined) timer = setTimeout(() => void reload(), RELOAD_RETRY_MS[Math.min(failures++, RELOAD_RETRY_MS.length - 1)]);
         return;
       }
       loaded.push(...((data ?? []) as TelemetryRow[]));
       if (!data || data.length < PAGE) break;
     }
+    loading = false;
     failures = 0;
     for (const r of loaded) rows.set(key(r), r);
     emit();
   }
-  const channel = client
-    .channel(`telemetry:${slug}`)
-    .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
-      if (stopped || rows.has(key(p.new))) return;
-      rows.set(key(p.new), p.new);
-      emit();
+  function open() {
+    channel = client
+      .channel(`telemetry:${slug}`)
+      .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
+        if (stopped || rows.has(key(p.new))) return;
+        rows.set(key(p.new), p.new);
+        emit();
+      });
+    channel.subscribe((status: string) => {
+      if (stopped) return;
+      joined = status === "SUBSCRIBED";
+      if (joined) return void reload();
+      clearTimeout(timer);
+      if (status === "CLOSED") timer = setTimeout(open, REOPEN_MS);
     });
-  channel.subscribe((status: string) => {
-    if (!stopped && status === "SUBSCRIBED") void reload();
+  }
+  open();
+  const offReturn = onReturn(() => {
+    if (joined && !loading) void reload();
   });
   return () => {
     stopped = true;
-    clearTimeout(retry);
+    offReturn();
+    clearTimeout(timer);
     client.removeChannel(channel);
   };
 }
