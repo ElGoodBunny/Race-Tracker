@@ -150,11 +150,13 @@ export function createCity(data: SceneData, details?: Details): City {
   group.add(coarse, fine);
 
   // Roofs facing up get hemi + sun ≈ π, so they show the token colour. Walls come out darker,
-  // the ones facing the sun (south west, 50° high) lighter than the others. The light from below is bright, or the walls
-  // in the shade look like dark holes in the pale city.
+  // the ones facing the sun (just east of south, 50° high, as in the last hours of a race that starts in the morning)
+  // lighter than the others. In the grid of Barcelona two of the four sides of a block get light, and the round towers a
+  // bright edge (docs/decisions/2026-12-23-wahrzeichen-detail.md). The light from below is bright, or the walls in the
+  // shade look like dark holes in the pale city.
   const hemi = new HemisphereLight(0xffffff, 0xe0e0e0, 1.6);
   const sun = new DirectionalLight(0xffffff, 2.0);
-  sun.position.set(-0.45, 0.77, 0.45);
+  sun.position.set(0.11, 0.77, 0.63);
   group.add(hemi, sun);
 
   const fog = new Fog(0xffffff, 900, 1400);
