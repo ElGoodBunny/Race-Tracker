@@ -132,20 +132,22 @@ const PACE_FROM_KM = 1;
 const PACE_FULL_KM = 5;
 /** Points up to here are before the start mat or on it: the start button is pressed early by some seconds or minutes. */
 const MAT_KM = 0.05;
-/** The limits of estimate(). */
+/** The limits of estimate(), also for the way from the mat to the first point behind it. */
 const MIN_PACE = 160;
 const MAX_PACE = 600;
 /**
  * Seconds per km for the way ahead, at race time t and km. The plain average since the start multiplies every second
  * lost in the crowd of the first km: 30 s there would be more than 10 minutes at km 30. Card, spots and the panel of the 3D view take this one.
- * The way counts from the mat. When the first point is further than MIN_PACE allows, the button came after the mat, so
- * the way counts from that point: from 0 every runner would look minutes too fast.
+ * The way counts from the mat. When the first point is further than MIN_PACE allows, the button came after the mat. When it
+ * is nearer than MAX_PACE allows, the race time ran before the mat without a point there: the planned start counts and the
+ * wave came later. Either way the clock says nothing about the mat, so the way counts from that point.
  */
 export function forecastPace(points: readonly ReplaySample[], t: number, km: number, targetPace: number): number {
   const i = points.findIndex((p) => p.km > MAT_KM);
   const line = points[i - 1] ?? { t: 0, km: 0 };
   const first = points[i];
-  const mat = first && first.t - line.t < (first.km - line.km) * MIN_PACE ? first : line;
+  const toFirst = first ? (first.t - line.t) / (first.km - line.km) : MIN_PACE;
+  const mat = toFirst < MIN_PACE || toFirst > MAX_PACE ? first : line;
   const run = km - mat.km;
   const w = Math.max(0, Math.min(1, (run - PACE_FROM_KM) / (PACE_FULL_KM - PACE_FROM_KM)));
   const pace = w ? targetPace + ((t - mat.t) / run - targetPace) * w : targetPace;

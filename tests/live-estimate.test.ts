@@ -109,6 +109,19 @@ describe("live estimate", () => {
     }
   });
 
+  it("start not pressed, the wave starts 7 or 20 min after the planned time: the forecast counts from the first point, not from the planned start", () => {
+    for (const delay of [420, 1200]) {
+      for (const first of [30, 90]) {
+        // 5:20 /km from the mat on, the watch writes only from `first` s after it. Real finish: 13500 s after the mat.
+        const rows = watch(delay + first, 15000, 320).map((r) => ({ ...r, km: Math.min(DIST, ((Date.parse(r.recorded_at) - START) / 1000 - delay) / 320) }));
+        for (const sec of [delay + 300, delay + 600, delay + 1500, delay + 3600, delay + 9000]) {
+          const est = estimator()(race({ actual_start: null }), [], rows.filter((r) => Date.parse(r.recorded_at) <= at(sec)), at(sec));
+          expect(Math.abs(est.finishAt - at(13500 + delay)) / 60_000, `wave ${delay} s late, first point ${first} s after the mat, at ${sec} s`).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
   it("after a hole the measured km counts at once, while the view still fades", () => {
     const est = estimator()(race(), [], watch(3600, 3700, 300), at(3700)); // the watch starts mid-race
     expect(est.live?.measured).toBe(true);

@@ -115,6 +115,13 @@ describe("milestones", () => {
     expect(Math.abs(m.t + (42.195 - 5) * m.pace - 13200)).toBeLessThan(120);
   });
 
+  it("start pressed 7 min before the mat and the watch writes only from there: the finish not half an hour late", () => {
+    const rows = watch(2100, 450).map((r) => ({ ...r, km: ((Date.parse(r.recorded_at) - START) / 1000 - 420) / 320 }));
+    const m = newestMilestone(race(), points(rows, 2100), [], at(2100))!;
+    expect(m).toMatchObject({ id: "km5" });
+    expect(Math.abs(m.t + (42.195 - 5) * m.pace - 13920)).toBeLessThan(60);
+  });
+
   it("splits left over from a rehearsal and typos do not count", () => {
     expect(newestMilestone(race(), points(watch(6010), 6010), [split(5, 1500, -90000), split(40, 6000, -86000)], at(6010))).toMatchObject({ id: "km15" });
     expect(newestMilestone(race(), points(watch(9610), 9610), [split(40, 600, 9000)], at(9610))).toMatchObject({ id: "km30" });
