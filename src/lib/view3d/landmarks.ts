@@ -220,6 +220,13 @@ export function flat(g: BufferGeometry): BufferGeometry {
   return f;
 }
 
+/** The triangles of a flat() geometry that pass, asked by their first corner. */
+function pick(g: BufferGeometry, wanted: (i: number) => boolean): BufferGeometry {
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, new BufferAttribute((a.array as Float32Array).filter((_, n) => wanted(3 * Math.floor(n / 9))), 3));
+  return out;
+}
+
 /** Twelve points on the directions of the corners of an icosahedron, around a small core. Centred on 0. */
 function star(): BufferGeometry {
   const ico = new IcosahedronGeometry(1, 0);
@@ -285,6 +292,7 @@ const tipPaint = (passion: boolean): Record<"cone" | "band" | "disc", Paint> => 
 export function sagradaModel(ring: number[]): Model {
   const { t } = axes(ring);
   const angle = Math.atan2(t[1], t[0]);
+  const parts = sagradaParts(ring);
   const pieces: Piece[] = [];
   // Built around the origin on the axes of the church (local x along t, local z against n), then turned and moved.
   const put = (g: BufferGeometry, p: { x: number; y: number }, y: number, paint: Paint, part: string) =>
@@ -292,11 +300,21 @@ export function sagradaModel(ring: number[]): Model {
 
   const shape = new Shape();
   for (let i = 0; i < ring.length - 2; i += 2) (i ? shape.lineTo : shape.moveTo).call(shape, ring[i], ring[i + 1]);
-  pieces.push(piece(flat(new ExtrudeGeometry(shape, { depth: BODY_M, bevelEnabled: false }).rotateX(-Math.PI / 2)), NAVE, "body"));
+  const body = flat(new ExtrudeGeometry(shape, { depth: BODY_M, bevelEnabled: false }).rotateX(-Math.PI / 2));
+  // Its walls at the Nativity facade and around the apse are of the old stone, as close up.
+  const [at, normal, jesus] = [body.getAttribute("position"), body.getAttribute("normal"), parts.find((p) => p.name === "jesus")!];
+  const old = (i: number) => {
+    const middle = (of: (k: number) => number) => (Math.min(of(i), of(i + 1), of(i + 2)) + Math.max(of(i), of(i + 1), of(i + 2))) / 2;
+    const [dx, dz] = [middle((k) => at.getX(k)) - jesus.x, middle((k) => at.getZ(k)) + jesus.y];
+    const [x, z] = [dx * t[0] - dz * t[1], dx * t[1] + dz * t[0]];
+    return Math.abs(normal.getY(i)) < 0.5 && (x > 28 ? z < 19 : x > -22 && z < -17);
+  };
+  for (const [paint, wanted] of [[NAVE, false], [OLD, true]] as const) pieces.push(piece(pick(body, (i) => old(i) === wanted), paint, "body"));
+  body.dispose();
 
   let bells = 0;
   let gables = 0;
-  for (const p of sagradaParts(ring)) {
+  for (const p of parts) {
     const h = p.top - p.base;
     if (p.kind === "block") {
       if (p.name === "crossing" || p.name === "apse") {
@@ -579,14 +597,10 @@ function naveAndTransept(put: Put) {
       on(join([ball(0.85).scale(1, 1.3, 1), cuboid(0.35, 1.2, 0.35).translate(0, 0.9, 0)]), [i % 2 ? "flag-5" : "flag-2", NEW, 0.6], "grapes", 59.6, 0.6);
     }
   }
-  // The transept ends in the same gable, between the towers of both facades. White only on the Passion side.
-  for (const [x, turn] of [[-36, -Math.PI / 2], [31.5, Math.PI / 2]]) {
-    const out = Math.sign(x);
-    const paint = x < 0 ? WHITE : NAVE;
-    put(struts(4, 40, 56.5, 1.3, 1), paint, "gable", x, 0, 0, turn);
-    put(gableEnd(3, 40, 40, 44, 50), paint, "gable", x + 0.3 * out, 0, 0, turn);
-    put(pane(3.4, 6.4, 1, 1, ROUND), paint, "window", x + 0.4 * out, 40.6, 0, turn);
-  }
+  // The transept ends in the same gable between the towers of the Passion facade.
+  put(struts(4, 40, 56.5, 1.3, 1), WHITE, "gable", -36, 0, 0, -Math.PI / 2);
+  put(gableEnd(3, 40, 40, 44, 50), WHITE, "gable", -36.3, 0, 0, -Math.PI / 2);
+  put(pane(3.4, 6.4, 1, 1, ROUND), WHITE, "window", -36.4, 40.6, 0, -Math.PI / 2);
   // The crossing with the working platform at 54 m, on it the slopes up to the Jesus tower.
   put(cuboid(30, 54, 30), STONE, "crossing");
   put(new CylinderGeometry(9.5, 21, 8, 4, 1, true).rotateY(Math.PI / 4), STONE, "crossing", 0, 58);
@@ -836,9 +850,10 @@ function apseAndSacristy(put: Put) {
 function cloister(put: Put) {
   for (const [x, z, w, d] of [[-36.1, 32.5, 7.4, 25], [-37.6, -27, 8, 14], [34.6, -21.2, 7, 3]]) {
     const s = Math.sign(x);
-    put(cuboid(w, 12, d), STONE, "cloister", x, 0, z);
-    put(prism(w + 0.5, 4, d), STONE, "cloister", x, 12, z);
-    put(pane(d - 1.5, 9.5, 2 * Math.max(1, Math.round(d / BAY_M)), 1, TRACERY), STONE, "cloister", x + s * (w / 2 + 0.1), 1.5, z, (s * Math.PI) / 2);
+    const stone = s > 0 ? OLD : STONE;
+    put(cuboid(w, 12, d), stone, "cloister", x, 0, z);
+    put(prism(w + 0.5, 4, d), stone, "cloister", x, 12, z);
+    put(pane(d - 1.5, 9.5, 2 * Math.max(1, Math.round(d / BAY_M)), 1, TRACERY), stone, "cloister", x + s * (w / 2 + 0.1), 1.5, z, (s * Math.PI) / 2);
   }
 }
 

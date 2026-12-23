@@ -123,6 +123,22 @@ describe("Sagrada Família colours (package 043)", () => {
     }
   });
 
+  it("has the old stone on the walls of the Nativity facade and of the apse only, as close up (package 086)", () => {
+    const position = geometry.getAttribute("position");
+    for (const r of ranges.filter((r) => r.part === "body")) {
+      let [facade, apse, other] = [0, 0, 0];
+      for (let i = r.start; i < r.start + r.count; i++) {
+        const at = inChurch(position.getX(i), -position.getZ(i));
+        if (at.across > 27) facade++;
+        else if (at.across > -25 && at.along < -16) apse++;
+        else other++;
+      }
+      if (r.key === "landmark-old") expect([facade > 0, apse > 0, other]).toEqual([true, true, 0]);
+      else expect(other).toBeGreaterThan(0);
+    }
+    expect(ranges.filter((r) => r.part === "body").map((r) => r.key).sort()).toEqual(["landmark", "landmark-old"]);
+  });
+
   it("paints from the tokens and again on a theme change", () => {
     const tokens = { landmark: "#D9C29B", "landmark-old": "#BC987C", "landmark-new": "#EFE2C8", "landmark-glaze": "#FFFFFF", "landmark-red": "#BC6A49", building: "#FFFFFF" };
     const color = geometry.getAttribute("color");
@@ -257,8 +273,8 @@ describe("Sagrada Família close up (package 082)", () => {
     const far = sagradaModel(ring);
     const cm = Int32Array.from(far.geometry.getAttribute("position").array as Float32Array, (v) => Math.round(v * 100));
     expect(cm.length / 9).toBe(6224);
-    expect(createHash("sha256").update(cm).digest("hex")).toBe("bd179f394dfd51c7ffb2be18467c02c7ffced1aaf884fd77814fe3107dd8a1f5");
-    expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("f98c8061308a5b1245ec7cf68f661abc412feeffbb7435c3f97d0b4d6be21778");
+    expect(createHash("sha256").update(cm).digest("hex")).toBe("2bdebdb86f1297f844622eec34ee96a30634f40e325720326568ac19dfdf6ff6");
+    expect(createHash("sha256").update(JSON.stringify(far.ranges)).digest("hex")).toBe("d92f39ff270412020cfaf72105642b19561e2e05efd460e06cdbb6ce20a06845");
   });
 });
 
