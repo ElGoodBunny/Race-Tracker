@@ -17,9 +17,10 @@
 //   Edifici Fòrum: triangle, 180 m sides, 25 m, seems to float (WP, aviewoncities.com)
 //   Torre Glòries: 144.4 m, 39 m across, glass dome, coloured metal strips (WP)
 //   Arc de Triomf: 29.8 × 27.7 × 12.4 m, red brick with stone (WP), opening 20 m high (OSM building part)
+// The surfaces (brick, stone, tiles, panes) are a pattern from the shader in landmarks.ts, not the real joints.
 // Everything finer (curves of the towers, number of windows, balconies, crowns, braces, shades) is an approximation.
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape, SphereGeometry } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape, SphereGeometry } from "three";
 import { flat, lathe, longAxis, prism, toModel, type Model } from "./landmarks";
 
 export const SIGHT_TOKENS = ["landmark-red", "landmark-gold", "landmark-iron", "landmark-blue", "landmark-tile"] as const;
@@ -58,12 +59,12 @@ class Kit {
     this.pieces.push({ g: flat(new ExtrudeGeometry(s, { depth: h1 - h0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, h0, 0)), key, part });
   }
   /** Panels w × h just in front of the walls of an outline, one every `step` metres. */
-  panels(ring: number[], step: number, w: number, h: number, base: number, key: string, part = "window") {
+  panels(ring: number[], step: number, w: number, h: number, base: number, key: string, part = "window", shape?: () => BufferGeometry) {
     for (const { mid, out, len } of walls(ring)) {
       const n = Math.floor(len / step);
       for (let i = 0; i < n; i++) {
         const u = (i + 0.5) * (len / n) - len / 2;
-        this.put(new PlaneGeometry(w, h).translate(0, h / 2, 0), key, [mid[0] - out[1] * u + out[0] * 0.15, mid[1] + out[0] * u + out[1] * 0.15], base, part, facing(out));
+        this.put(shape ? shape() : new PlaneGeometry(w, h).translate(0, h / 2, 0), key, [mid[0] - out[1] * u + out[0] * 0.15, mid[1] + out[0] * u + out[1] * 0.15], base, part, facing(out));
       }
     }
   }
@@ -121,6 +122,10 @@ function monumental(ring: number[], holes?: number[][]): Model {
   k.panels(ring, 4.5, 2.4, 6, 2, GLASS);
   k.panels(ring, 4.5, 2.4, 5, 13, GLASS);
   k.panels(ring, 4.5, 2.6, 1, 21.5, BLUE, "tiles");
+  // Round heads on the windows, like the horseshoe arches, and merlons on the rim.
+  k.panels(ring, 4.5, 2.4, 0, 8, GLASS, "arch", () => new CircleGeometry(1.5, 8, 0, Math.PI));
+  k.panels(ring, 4.5, 2.4, 0, 18, GLASS, "arch", () => new CircleGeometry(1.5, 8, 0, Math.PI));
+  k.panels(ring, 2.2, 1.1, 1.1, 25, WHITE, "merlon");
   // Places of the towers from OSM, measured from the middle of the outline.
   const towers: [number, number, boolean][] = [
     [-10.7, -49, true], [56.4, -12.5, true], [20.8, -48.3, true], [-46.4, -12.8, false], [-46.4, 18.6, false], [-11.3, 53.8, false], [55.6, 19, false], [20.4, 54.3, false],
@@ -132,6 +137,8 @@ function monumental(ring: number[], holes?: number[][]): Model {
     if (egg) {
       k.put(tube(2.6, 2.8, 2), BLUE, p, 26, "dome");
       k.put(dome(2.8, 5), WHITE, p, 28, "dome");
+      k.put(tube(2.45, 2.85, 0.7), BLUE, p, 29.3, "dome");
+      k.put(tube(0.1, 0.5, 1.2, 6), BLUE, p, 32.6, "dome");
     } else k.put(new CylinderGeometry(0.01, 4.4, 2, 4).rotateY(Math.PI / 4).translate(0, 1, 0), BLUE, p, 26, "roof");
   }
   return k.model();
@@ -165,6 +172,23 @@ function batllo(ring: number[], holes?: number[][]): Model {
     const r = 3.4;
     k.put(new CylinderGeometry(r, r, W / n + 0.05, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, h / r, 1), scales[i], at(front - r, W / 2 - t * W), 25, "roof");
   }
+  // The spine of the dragon: a row of balls on the ridge.
+  for (let i = 0; i < 12; i++) {
+    const t = (i + 0.5) / 12;
+    const h = 2.6 + 3.6 * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.8;
+    k.put(new SphereGeometry(0.45, 6, 4), i % 2 ? GOLD : TILE, at(front - 3.4, W / 2 - t * W), 25 + h + 0.2, "spine");
+  }
+  // Ground floor: five openings between stone columns that look like bones.
+  k.put(box(1.2, 4, W), STONE, at(front + 0.1, 0), 0, "ground");
+  for (let i = 0; i < 5; i++) k.put(box(0.3, 3, 1.9), GLASS, at(front + 0.65, (i - 2) * 2.8), 0, "door");
+  for (let i = 0; i < 6; i++) k.put(lathe([[0, 1], [0.3, 0.6], [0.7, 0.6], [1, 1]], 0.35, 4), STONE, at(front + 1.1, (i - 2.5) * 2.8), 0, "bone");
+  // Discs of broken tiles on the wall, from golden orange to greenish blue.
+  const discs = [GOLD, "flag-1", GOLD, TILE, BLUE, "flag-4", GOLD, BLUE];
+  for (let i = 0; i < 26; i++) {
+    const mix = Math.imul(i + 3, 2654435761) >>> 0;
+    const [v, h] = [((mix % 1000) / 1000 - 0.5) * (W - 1.6), 10 + (((mix >>> 10) % 1000) / 1000) * 14];
+    k.put(new CircleGeometry(0.3 + ((mix >>> 20) % 4) * 0.12, 8).rotateY(Math.PI / 2), discs[(i + Math.floor(h / 4)) % discs.length], at(front + 0.36, v), h, "disc");
+  }
   const tower = at(front - 2.4, -W / 2 + 3.6);
   k.put(lathe([[0, 1], [0.7, 0.85], [0.85, 1.15], [1, 0.3]], 1.3, 4.6), STONE, tower, 25, "tower");
   k.put(box(0.4, 2.4, 0.4), WHITE, tower, 29.6, "cross");
@@ -193,6 +217,8 @@ function mila(ring: number[], holes?: number[][]): Model {
   k.raise(deep, holes, 0, 21.6, GLASS, "window");
   for (let i = 0; i < 6; i++) k.raise(ring, holes, i * 3.6, i * 3.6 + 1.7, STONE, "slab");
   for (let i = 0; i < 6; i++) k.panels(ring, 3.4, 1.2, 1.9, i * 3.6 + 1.7, STONE, "pillar");
+  // Wrought iron balconies in front of the windows.
+  for (let i = 1; i < 6; i++) k.panels(ring, 3.4, 2.3, 0.9, i * 3.6 + 1.7, IRON, "balcony");
   k.raise(ring, holes, 21.6, 22.2, STONE, "slab");
   k.raise(inset(ring, 2.5), holes, 22.2, 26, WHITE, "attic");
   // Stair heads and chimneys on the roof, along the outline.
@@ -230,6 +256,9 @@ function punxes(ring: number[]): Model {
     k.put(tube(r, r, h), RED, at(x, y), 0, "tower");
     k.put(tube(r + 0.3, r + 0.3, 1.6), STONE, at(x, y), h - 2.5, "tower");
     k.put(tube(0.05, r + 0.5, r * 3.4), RED, at(x, y), h, "spire");
+    k.put(tube(r + 0.2, r + 0.2, 0.5), STONE, at(x, y), 4.5, "tower");
+    k.put(tube(r + 0.2, r + 0.2, 0.5), STONE, at(x, y), 13, "tower");
+    k.put(tube(0.03, 0.12, 2.2, 4), IRON, at(x, y), h + r * 3.4 - 0.2, "finial");
   }
   return k.model();
 }
@@ -267,6 +296,22 @@ function colom(ring: number[]): Model {
   put(tube(2.5, 1.2, 3.2, 8), IRON, 46.9, "capital");
   put(tube(2.6, 2.6, 0.7, 8), IRON, 50.1, "capital");
   put(dome(1.7, 2), GOLD, 50.8, "crown");
+  // Bronze: reliefs on the eight sides of the pedestal, four winged figures at the foot of the column.
+  for (let i = 0; i < 8; i++) {
+    const t = (i * Math.PI) / 4;
+    k.put(new PlaneGeometry(3, 2.6), IRON, [c[0] + 5.72 * Math.cos(t), c[1] + 5.72 * Math.sin(t)], 7.6, "relief", facing([Math.cos(t), Math.sin(t)]));
+  }
+  for (let i = 0; i < 4; i++) {
+    const t = (i * Math.PI) / 2;
+    const p: XY = [c[0] + 2.6 * Math.cos(t), c[1] + 2.6 * Math.sin(t)];
+    k.put(tube(0.25, 0.6, 2.4, 6), IRON, p, 13, "victory");
+    k.put(new PlaneGeometry(2.2, 1.1), IRON, p, 15, "wings", facing([Math.cos(t), Math.sin(t)]));
+  }
+  for (let i = 0; i < 4; i++) {
+    const t = Math.PI / 8 + (i * Math.PI) / 2;
+    k.put(box(2.4, 1.6, 1), IRON, [c[0] + 10.4 * Math.cos(t), c[1] + 10.4 * Math.sin(t)], 1, "lion");
+  }
+  put(new SphereGeometry(1.15, 10, 6), IRON, 52.3, "globe");
   // The statue is 7.2 m to the raised hand.
   put(tube(0.55, 0.95, 4.3, 8), IRON, 52.8, "statue");
   put(new SphereGeometry(0.55, 8, 6), IRON, 57.6, "statue");
@@ -315,7 +360,7 @@ function dragons(ring: number[]): Model {
       const u = (i + 0.5) * (len / n) - len / 2;
       const p: XY = [mid[0] - out[1] * u - out[0] * 0.3, mid[1] + out[0] * u - out[1] * 0.3];
       k.put(box(1.5, 1.8, 0.6), WHITE, p, 14, "battlement", facing(out));
-      k.put(box(0.8, 1, 0.7), BLUE, p, 14.3, "shield", facing(out));
+      k.put(new PlaneGeometry(0.8, 1).translate(0, 0.5, 0.32), BLUE, p, 14.3, "shield", facing(out));
     }
   }
   for (const [x, y, r] of [[-30, 10.5, 4], [0.5, -22.5, 3.8], [29.5, 5.3, 3.4], [12.7, 23.3, 3.6]]) {
@@ -376,19 +421,22 @@ function peix(ring: number[]): Model {
   const cut: [number, number, number, number][] = [
     [0, 27, 7.5, 0.4], [0.08, 24, 4, 0.8], [0.16, 21, 3.4, 1.7], [0.28, 20.5, 6, 4.2], [0.42, 22, 9.5, 6.6], [0.56, 23.5, 11.5, 7.6], [0.7, 22.5, 11, 7.2], [0.82, 20, 8.6, 5.8], [0.92, 17.5, 5.6, 3.9], [1, 16, 2.4, 1.6],
   ];
-  const sides = 16;
+  const sides = 18;
   const mid = at(0, 0);
+  // Twice as many sections, the new ones half way between two.
+  const fine = cut.flatMap((s, i) => (i + 1 < cut.length ? [s, s.map((v, n) => (v + cut[i + 1][n]) / 2) as (typeof cut)[0]] : [s]));
   const point = (i: number, j: number) => {
-    const [t, y, h, w] = cut[i];
+    const [t, y, h, w] = fine[i];
     const f = (j / sides) * Math.PI * 2;
     const u = (t - 0.5) * L;
     const v = Math.cos(f) * w;
     return [mid[0] + u * a[0] - v * a[1], y + Math.sin(f) * h, -(mid[1] + u * a[1] + v * a[0])];
   };
   const skin: Record<string, number[]> = { [GOLD]: [], [STONE]: [] };
-  for (let i = 0; i + 1 < cut.length; i++) for (let j = 0; j < sides; j++) {
+  for (let i = 0; i + 1 < fine.length; i++) for (let j = 0; j < sides; j++) {
     const [p, q, r, s] = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
-    skin[(i + j) % 3 ? GOLD : STONE].push(...p, ...q, ...r, ...p, ...r, ...s);
+    // Woven bands: they run slanted over the body.
+    skin[(i + 2 * j) % 5 < 3 ? GOLD : STONE].push(...p, ...q, ...r, ...p, ...r, ...s);
   }
   for (const [key, pos] of Object.entries(skin)) {
     const g = new BufferGeometry();
@@ -422,11 +470,11 @@ function glories(ring: number[]): Model {
   const { a, at, len, wide } = frame(ring);
   const k = new Kit(a);
   const H = 144.4;
-  const [rows, cols] = [30, 28];
+  const [rows, cols] = [46, 40];
   // Straight to about 60 % of the height, then the curve of the dome.
   const radius = (t: number) => (t < 0.55 ? 0.97 + 0.03 * Math.sin((t / 0.55) * Math.PI) : 0.97 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2)));
   // Rows get lower towards the top, so the dome is round.
-  const height = (i: number) => (i < 24 ? (i / 24) * 0.82 : 0.82 + 0.18 * Math.sin((((i - 24) / (rows - 24)) * Math.PI) / 2));
+  const height = (i: number) => (i < 36 ? (i / 36) * 0.82 : 0.82 + 0.18 * Math.sin((((i - 36) / (rows - 36)) * Math.PI) / 2));
   const at3 = (i: number, j: number) => {
     const t = height(i);
     const f = (j / cols) * Math.PI * 2;
@@ -470,25 +518,30 @@ function arc(ring: number[]): Model {
     s.lineTo(w / 2, 0);
     s.lineTo(w / 2, top);
     s.lineTo(-w / 2, top);
-    return new ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -depth / 2);
+    return new ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -depth / 2);
   };
   k.put(arch(open, W - 2, 26, D - 1.6), RED, c, 0, "body");
   // Stone: ring of the arch, frieze, cornice, the shield of the city on the keystone.
   const hoop = new Shape();
   hoop.absarc(0, spring, open + 1.3, 0, Math.PI, false);
   hoop.absarc(0, spring, open, Math.PI, 0, true);
-  k.put(new ExtrudeGeometry(hoop, { depth: D - 1, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -(D - 1) / 2), STONE, c, 0, "hoop");
+  k.put(new ExtrudeGeometry(hoop, { depth: D - 1, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -(D - 1) / 2), STONE, c, 0, "hoop");
   k.put(box(1.8, 2.6, D - 0.6), STONE, c, 19.4, "keystone");
   k.put(box(W - 1.4, 2.6, D - 1.1), STONE, c, 22.6, "frieze");
   k.put(box(W - 0.4, 0.7, D), STONE, c, 25.6, "cornice");
   k.put(box(W - 3, 1.6, D - 3), RED, c, 26.3, "attic");
+  // The crest over the middle of each face.
+  k.put(box(5, 2.4, D - 0.2), STONE, c, 26.3, "crest");
+  k.put(box(2.6, 1.2, D - 0.6), STONE, c, 28.6, "crest");
+
   // Four piers on each face, each with a crown.
   for (const u of [-W / 2 + 1, -open - 1.9, open + 1.9, W / 2 - 1]) for (const v of [-1, 1]) {
     const p = at(u, v * (D / 2 - 0.9));
     k.put(box(1.8, 26.3, 1.8), RED, p, 0, "pier");
-    k.put(box(2.1, 0.6, 2.1), STONE, p, 13, "pier");
+    for (const h of [8, 13, 19]) k.put(box(2.1, 0.6, 2.1), STONE, p, h, "pier");
     k.put(tube(0.8, 0.8, 2, 8), RED, p, 26.3, "turret");
-    k.put(tube(1.1, 0.7, H - 28.3, 8), STONE, p, 28.3, "crown");
+    k.put(tube(1.1, 0.7, H - 28.9, 8), STONE, p, 28.3, "crown");
+    k.put(dome(0.9, 0.6), STONE, p, 29.2, "crown");
   }
   return k.model();
 }

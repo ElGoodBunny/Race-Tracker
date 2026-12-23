@@ -387,12 +387,66 @@ export function paintModel(geometry: BufferGeometry, ranges: readonly ColorRange
   color.needsUpdate = true;
 }
 
+/**
+ * Surface of each token, drawn in the shader without a triangle more: blocks of this width and height (m) that differ
+ * this much in brightness, and for glass the dark line of a frame around each pane. A pattern that says "brick",
+ * "stone" or "tiles", not the real joints. It fades out where a block gets smaller than a pixel.
+ */
+const GRAIN: Record<string, [number, number, number, number]> = {
+  landmark: [2, 0.9, 0.1, 0],
+  "landmark-red": [1.2, 0.45, 0.16, 0],
+  "landmark-brick": [1.2, 0.45, 0.16, 0],
+  "landmark-glass": [1.8, 3.4, 0.1, 1],
+  "landmark-iron": [1, 1, 0, 0],
+  "landmark-blue": [2.4, 1.2, 0.12, 0],
+  building: [2.4, 1.2, 0.04, 0],
+};
+/** Everything else is mosaic: the tips of the Sagrada Família, tiles, the golden fish. */
+const MOSAIC: [number, number, number, number] = [0.7, 0.7, 0.24, 0];
+
+function grainAttribute(ranges: readonly ColorRange[], count: number): BufferAttribute {
+  const a = new Float32Array(count * 4);
+  for (const r of ranges) {
+    const g = GRAIN[r.key] ?? MOSAIC;
+    for (let i = r.start; i < r.start + r.count; i++) a.set(g, i * 4);
+  }
+  return new BufferAttribute(a, 4);
+}
+
+function drawGrain(m: MeshLambertMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 grain;\nvarying vec4 vGrain;\nvarying vec3 vSpot;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;\nvGrain = grain;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vGrain;\nvarying vec3 vSpot;").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      if (vGrain.z > 0.0) {
+        vec3 face = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+        vec2 at = abs(face.y) > 0.7 ? vSpot.xz : vec2(dot(vSpot.xz, normalize(vec2(-face.z, face.x) + 1e-5)), vSpot.y);
+        at /= vGrain.xy;
+        // Every second course starts half a block further, like in a wall.
+        at.x += 0.5 * mod(floor(at.y), 2.0);
+        vec2 px = max(fwidth(at), 1e-4);
+        float seen = 1.0 - smoothstep(0.35, 0.9, max(px.x, px.y));
+        vec2 cell = mod(floor(at), 289.0);
+        float dice = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float shade = 1.0 + vGrain.z * (2.0 * dice - 1.0) * seen;
+        vec2 edge = min(fract(at), 1.0 - fract(at));
+        float frame = 1.0 - min(smoothstep(0.03, 0.03 + px.x, edge.x), smoothstep(0.02, 0.02 + px.y, edge.y));
+        diffuseColor.rgb *= shade * (1.0 - 0.4 * vGrain.w * frame * seen);
+      }`,
+    );
+  };
+}
+
 type Make = (ring: number[], holes?: number[][]) => Model;
 const MODELS: Record<string, Make> = { "sagrada-familia": sagradaModel, elbphilharmonie: elphiModel };
 
 /** All landmarks of the scene with a model, painted from the tokens. */
 export function createLandmarks(list: readonly { key: string; ring: number[]; holes?: number[][] }[], makers = MODELS): Layer & { tops: number[] } {
   const material = new MeshLambertMaterial({ vertexColors: true });
+  drawGrain(material);
   const group = new Group();
   const models: Model[] = [];
   /** Height of each entry of the list (m), 0 without a model. */
@@ -402,6 +456,7 @@ export function createLandmarks(list: readonly { key: string; ring: number[]; ho
     if (!make) continue;
     const model = make(l.ring, l.holes);
     models.push(model);
+    model.geometry.setAttribute("grain", grainAttribute(model.ranges, model.geometry.getAttribute("position").count));
     model.geometry.computeBoundingBox();
     tops[i] = model.geometry.boundingBox!.max.y;
     const mesh = new Mesh(model.geometry, material);

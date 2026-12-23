@@ -14,8 +14,9 @@ import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
 import { FLAT_TILT, FOLLOW_DIST_M, FOLLOW_MAX_M, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, cameraPosition, createRig, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Anchor, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
-import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, type CityColors } from "./scene";
+import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
 import { createLandmarks } from "./landmarks";
+import { fitRoads } from "./geometry";
 import { glances } from "./glance";
 import { SIGHTS, SIGHT_TOKENS } from "./sights";
 import { lookAt, marksOf } from "./moment";
@@ -34,9 +35,9 @@ export const VIEW_TOKENS = [
 
 /** Distance for depth and fog while the camera shows a landmark (package 047). */
 const MOMENT_DEPTH_M = 145;
-/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1.1 km. Reached
+/** The same at full weight of a glance (glance.ts): flat over the roofs, the triangle budget ends the view at 1 km. Reached
  * at a quarter of the weight, before the camera is flat enough to see that far. */
-const GLANCE_DEPTH_M = 110;
+const GLANCE_DEPTH_M = 100;
 /** The runner figure turns faster than the camera: 240° per second. */
 const RUNNER_TURN = (240 * Math.PI) / 180;
 const MAX_DT = 0.1;
@@ -367,13 +368,19 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   }
 
   let ready = false;
+  // Streets as narrow as their trees say, without the trees that would stand on a lane or on the course.
+  const fit = fitRoads(o.scene.trees, o.details?.streets ?? [], track.xy.flat(), RIBBON_M);
+  const standing = new Set<string>();
+  for (let i = 0; i < fit.trees.length; i += 2) standing.add(`${fit.trees[i]},${fit.trees[i + 1]}`);
+  const palms: number[] = [];
+  for (let i = 0, p = o.details?.palms ?? []; i < p.length; i += 2) if (standing.has(`${p[i]},${p[i + 1]}`)) palms.push(p[i], p[i + 1]);
   const seaLayer = createSea(o.scene, o.details?.sand ?? []);
   if (seaLayer) add(seaLayer);
-  if (o.details) add(createDetails(o.details));
+  if (o.details) add(createDetails({ ...o.details, streets: fit.streets }));
   add(createRibbon(track, o.course.km));
   add(createSeaRails(track, o.course.km, o.course.seaKm ?? []));
   add(createWater(track, o.course.waterKm ?? [], o.course.seaKm ?? []));
-  add(createTrees(o.scene.trees, o.details?.palms));
+  add(createTrees(fit.trees, palms));
   add(createLandmarks(o.scene.landmarks ?? []));
   if (sights) add(sights);
   const actors = createActors(track);
