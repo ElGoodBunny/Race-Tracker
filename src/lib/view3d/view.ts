@@ -9,6 +9,7 @@ import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import type { CourseData } from "../course";
 import type { Sample } from "../live/source";
 import type { Details } from "../details";
+import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
 import { DRAG_PX, createFollowGesture } from "./gesture";
@@ -391,8 +392,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
 
   // Not visible or tab in the background: no frames at all.
   let onScreen = true;
-  const seen = new IntersectionObserver(([e]) => (onScreen = e.isIntersecting));
-  seen.observe(canvas);
+  const seen = watchOnScreen(canvas, (on) => (onScreen = on));
   renderer.setAnimationLoop((now) => {
     if (onScreen) frame(now);
   });

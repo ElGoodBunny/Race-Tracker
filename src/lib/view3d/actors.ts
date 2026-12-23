@@ -2,7 +2,7 @@
 // A layer like the others: view.ts hands it the frame, it places the figures. It decides nothing about the race:
 // where the runner is and which spots are passed comes in with the frame.
 
-import { Group, Mesh, type Material, type Object3D, type Texture } from "three";
+import { Group, InstancedMesh, Mesh, type Material, type Object3D, type Texture } from "three";
 import { createConfetti, createPin, createRunner, createSpectator, figurePalette, type Confetti, type FigurePalette, type Runner, type Spectator } from "../figures";
 import { bibTexture } from "./bib";
 import { ease, pinOffset, type Mode } from "./camera";
@@ -135,6 +135,8 @@ function disposeTree(o: Object3D) {
     if (!(c instanceof Mesh)) return;
     c.geometry.dispose();
     for (const m of ([] as Material[]).concat(c.material)) m.dispose();
+    // The matrices and colours of the instances are not part of the geometry.
+    if (c instanceof InstancedMesh) c.dispose();
   });
 }
 

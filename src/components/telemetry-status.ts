@@ -10,6 +10,7 @@ import {
 } from "../lib/live/telemetry-status";
 import type { TelemetryRow } from "../lib/live/telemetry";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { watchOnScreen } from "../lib/on-screen";
 import { loadSupabase } from "../lib/supabase";
 
 const POLL_MS = 30000;
@@ -72,7 +73,7 @@ export function startTelemetryStatus(root: HTMLElement): void {
   });
 
   // Hidden (no admin, settings closed) or scrolled away: no queries.
-  new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop())).observe(root);
+  watchOnScreen(root, (on) => (on ? start() : stop()));
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && poll) void load();
   });
