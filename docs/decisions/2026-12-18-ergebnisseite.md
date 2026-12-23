@@ -35,3 +35,13 @@ Gemessen am 23.12. mit einem kleinen Skript (WCAG 2, OKLCH):
 
 ## Bilder
 In `2026-12-18-ergebnisseite/`, der ganze Abschnitt bei 1280 × 900 und 390 × 844, je `hell` und `dunkel`: `puls-1280-…`, `puls-390-…`, `pace-1280-…`, `pace-390-…`. Navigation und Sprunglink sind für die Aufnahme ausgeblendet, sie lägen sonst quer über dem Bild.
+
+## Nachtrag 23.12.: Zwischenzeiten aus derselben Aufzeichnung
+Die Tabelle über der Karte zeigte alle 5 km "geschätzt" mit gleichmäßig 5:05, die Karte darunter die gemessene Pace. Jetzt kommen beide aus `replay.json`, unter derselben Bedingung (`result` und eigene Aufzeichnung, `src/lib/recording.ts`).
+- Vorrang: offizieller Split, dann "gemessen", dann "geschätzt". Das Ziel bleibt die offizielle Nettozeit. Vor dem Zieleinlauf ändert sich nichts
+- Gerechnet beim Build (`splitTimes` in `src/lib/result.ts`), der Browser bekommt eine Zahl pro Punkt und lädt nichts nach. Bei einem Rennen mit Ergebnis stehen die Zeilen schon in der Seite, auch ohne JavaScript. Vorher standen dort Punkte
+- Liegt im Umkreis von 100 m um einen Punkt keine Messung oder endet die Aufzeichnung mehr als 50 m vor dem Ziel, bleibt es bei "geschätzt"
+
+**Uhr gegen offizielle Zeit:** Die Uhr lief 6429 s, offiziell sind es 6425 s netto. Ungeändert neben der offiziellen Zielzeit bekäme die letzte Teilstrecke die ganzen 4 s gutgeschrieben und zeigte 5:14, die Karte für dasselbe Stück (km 21) 5:18. Ob die 4 s am Start oder im Ziel liegen, sagt die Aufzeichnung nicht. Deshalb werden alle Zeiten mit demselben Faktor (6425 / 6429) an die offizielle Zeit angepasst, so wie die km schon an die offizielle Distanz angepasst sind. Keine Zeit verschiebt sich um mehr als 4 s, keine Pace um mehr als 0,2 s pro km, und die letzte Teilstrecke hat 5:18 wie auf der Karte.
+- Die 3D-Ansicht läuft weiter auf der Zeit der Uhr und steht bei km 20 deshalb knapp 4 s später als die Tabelle
+- Das passt nur bei wenigen Sekunden Unterschied. `tests/result.test.ts` wird rot, wenn Uhr und offizielle Zeit bei einem Rennen mehr als 10 s auseinanderliegen. Dann neu entscheiden
