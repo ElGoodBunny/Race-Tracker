@@ -179,6 +179,13 @@ describe("official splits", () => {
     expect(rows).toEqual([{ fresh: true }]);
   });
 
+  it("without a session, as in the SQL editor or with the service role, a row keeps its time, so a backup can come back", async () => {
+    await db.exec(`reset request.jwt.claim.sub;
+      insert into public.messages (race_slug, body, created_by, created_at) values ('hamburg-2026', 'Aus der Sicherung', '${GUEST}', '2026-10-25T10:00:00Z')`);
+    const { rows } = await db.query<{ ok: boolean }>("delete from public.messages where body = 'Aus der Sicherung' returning created_at = '2026-10-25T10:00:00Z' ok");
+    expect(rows).toEqual([{ ok: true }]);
+  });
+
   it("blocks a second official split per km on direct insert", async () => {
     expect(await as("authenticated", ADMIN, "insert into public.checkpoints(race_slug, km, src, net_sec) values ('hamburg-2026', 10, 'official', 2000)")).toMatch(/duplicate|unique/);
   });
@@ -349,7 +356,7 @@ describe("function privileges", () => {
     (await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', '${fn}', 'execute') ok`)).rows[0].ok;
   const rpc = ["public.set_livetrack_link(text, text)", "public.livetrack_link_status(text)", "public.set_official_split(text, numeric, integer)", "public.set_race_times(text, timestamptz, timestamptz)"];
   const helpers = ["public.is_admin()", "public.is_crew(text)"];
-  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.touch_updated_at()"];
+  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.stamp_created_at()", "public.touch_updated_at()"];
 
   it("Gäste ohne Login rufen keine Funktion auf", async () => {
     for (const fn of [...rpc, ...helpers, ...triggers]) expect(await can("anon", fn), fn).toBe(false);
@@ -566,6 +573,27 @@ describe("what a guest can never do, whatever the last migration says", () => {
     for (let i = 0; i < 11; i++) results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row(`rules-${"abcd"[i % 4]}`, i)}`));
     expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
     expect(results[10]).toMatch(/rate limit/);
+  });
+
+  // The limit counts created_at of the rows, and a guest may send that column along.
+  it.each([
+    ["spots", (slug: string, i: number, at: string) => `(race_slug, name, km, created_at) values ('${slug}', 'x', ${i + 1}, '${at}')`],
+    ["messages", (slug: string, _i: number, at: string) => `(race_slug, body, created_at) values ('${slug}', 'x', '${at}')`],
+    ["checkpoints", (slug: string, i: number, at: string) => `(race_slug, km, src, created_at) values ('${slug}', ${i + 1}, 'seen', '${at}')`],
+  ])("gets around the limit of %s with no time of its own, neither an old one nor one in the future", async (table, row) => {
+    await db.query(`delete from public.${table} where created_by = $1`, [STRANGER]);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row(`rules-${"abcd"[i % 4]}`, i, i % 2 ? "2099-01-01" : "2000-01-01")}`));
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(results[10]).toMatch(/rate limit/);
+    const { rows } = await db.query<{ off: number }>(`select count(*)::int off from public.${table} where created_by = $1 and abs(extract(epoch from now() - created_at)) > 60`, [STRANGER]);
+    expect(rows[0].off).toBe(0);
+  });
+
+  it("sends 30 messages in one statement no more than one by one", async () => {
+    await db.query("delete from public.messages where created_by = $1", [STRANGER]);
+    const many = Array(30).fill("('rules-a', 'x', '2000-01-01')").join(", ");
+    expect(await as("authenticated", STRANGER, `insert into public.messages (race_slug, body, created_at) values ${many}`)).toMatch(/rate limit/);
   });
 
   it("calls only the functions listed here, a new one is open to everybody until its migration revokes it", async () => {
