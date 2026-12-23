@@ -1,6 +1,6 @@
 # 078 Neues Rennen anlegen
 Besitzer: claude
-Status: offen
+Status: review
 Branch: claude/078-neues-rennen (von `phase-2`)
 Roadmap: Phase 3, "Neues Rennen in 10 Minuten". Klasse Daten, Risiko hoch
 
@@ -221,6 +221,108 @@ Keine hält dieses Paket auf.
    - Empfehlung: a, als Ausnahme im jeweiligen Rennen-Paket
 
 ## Ergebnis
+Gebaut am 23.12. in der Cloud (Branch `nacht/rennen`, Basis `30da327`, Node 22.24.0), nicht auf Dimas Mac. Erst die roten Tests (`tests/add-race.test.ts`, Modul fehlte), dann der Code.
+
+**Offen: der grüne Basislauf (Prüfpunkt 3).** Er braucht den OSM-Cache, den es nur auf dem Mac gibt. Auf dem Mac im Repo-Root, mit `.cache/courses/barcelona-strava.gpx` und `.cache/osm/barcelona-2027/`:
+```bash
+export NODE_OPTIONS='--import=data:text/javascript,globalThis.fetch=(f=>(u,o)=>/interpreter/.test(String(u))?Promise.reject(Error(`Overpass%20gesperrt`)):f(u,o))(globalThis.fetch)'
+node scripts/add-race.ts scripts/races/barcelona-2027.json; echo "exit $?"
+git status --short -- . ':!public/og'
+unset NODE_OPTIONS
+```
+Erwartet: `exit 0`, sieben Schritte `bestanden`, `git status` leer. Bis dahin ist nicht belegt, dass `szene` mit dem echten Cache bytegleich schreibt und `meer` die drei Abschnitte der Konfig misst.
+
+### Prüfpunkte
+| Nr. | Stand | Gelaufen |
+|---|---|---|
+| Sperre | ja | Probe ergibt `Overpass gesperrt`, gesetzt bei 2, 4, 5, 6 und 7 |
+| 1 | ja | 65 Tests in `tests/add-race.test.ts` grün. Stadt weiter 378.236 und 201.256 Dreiecke |
+| 2 | ja | `exit 1`, 0 und 0. `--offline` vor dem Slug: auch 0 |
+| 3 | **offen** | siehe oben |
+| 4 | ja | `exit 1`, `konfig` rot mit Skalierung `0,4937`, dazu `waterKm` und `seaKm`, sechs Schritte `ausgelassen`, "kein SQL: konfig rot", `git status` leer |
+| 5 | ja | `exit 1`, `konfig` rot nennt `race.slug`, sechs `ausgelassen`, "Erzeugt" leer, `git status` leer |
+| 6 | ja | `exit 1`, `szene` und `meer` rot, die anderen fünf `bestanden`, SQL da, `git status` leer. Bericht unten |
+| 7 | ja | `exit 1`, `strecke` rot mit Sagrada Família 9035 m, fünf `ausgelassen`, "kein SQL: strecke rot", genau eine geänderte Datei, nach `git checkout` leer |
+| 8 | ja | `routes.ts` 1 dazu, 1 weg (gegen `30da327`, einen lokalen Branch `phase-2` gibt es hier nicht) |
+| 9 | ja | `geometry.ts` genau die eine Zeile, `1 1` (ebenso) |
+| 10 | ja | 1, und Exit 1 mit Meldung bei `nix-2027`. Bilder bytegleich, kein `git checkout` nötig |
+| 11 | teils | `bundle` 0, `privacy` 0, `race-page` 2, siehe Abweichungen. Die drei geänderten Dateien: 15 von 15 bestanden. Die ganze Suite (heute 35 Tests in 15 Dateien) lief hier nicht |
+| 12 | ja | `npm run check` 0 Fehler, `npm run build` grün, `npm test` 827 Tests in 59 Dateien grün (ohne dieses Paket 762 in 58) |
+| 13 | offen | Tore laufen beim Lead |
+
+Dazu eine Probe mit einem **künstlichen** Cache (eine erfundene Küstenlinie, ein erfundenes Haus), nur für die Logik und danach gelöscht. Kein Ersatz für Prüfpunkt 3. Gesehen: `szene` läuft bis zum Schreiben durch, `meer` meldet die Zeile `seaKm`, `meer` meldet eine Konfig ohne gemessene Küste, und ein Lauf ohne roten Schritt endet mit `exit 0`.
+
+### Bericht aus Prüfpunkt 6 (leerer Cache)
+````markdown
+## Bericht barcelona-2027
+
+überschreibt vorhandenes Rennen
+
+### Schritte
+
+- konfig: bestanden (scripts/races/barcelona-2027.json)
+- strecke: bestanden (773 auf 200 Punkte, Skalierung 0,9873, neben der Strecke: Sagrada Família 59 m, Fòrum am Meer 146 m)
+- szene: rot
+```
+scripts/fetch-osm.ts barcelona-2027 --offline endete mit 1
+missing:    buildings-tile-1, buildings-tile-2, buildings-tile-3, buildings-tile-4, parks, water, trees, coastline
+Not all parts loaded, scene.json not written. Run again later, cached parts are kept.
+Cache: .cache/leer/barcelona-2027, ohne --fetch wird nichts nachgeladen
+```
+- meer: rot
+```
+Datei fehlt: .cache/leer/barcelona-2027/coastline.json
+```
+- handy: bestanden (unverändert)
+- bild: bestanden (public/og/barcelona-2027.png)
+- budget: bestanden (alle Grenzen eingehalten)
+
+### Erzeugt
+
+- `scripts/races/barcelona-2027.json`
+- `src/content/races/barcelona-2027.json`
+- `public/data/barcelona-2027/scene.json`
+- `public/data/barcelona-2027/trees.json`
+- `public/og/barcelona-2027.png`
+- `supabase/functions/phone/routes.ts`
+
+### Budgets
+
+- scene.json (gzip): 432,8 kB (höchstens 800 kB), in Ordnung
+- trees.json (gzip): 135,3 kB (höchstens 200 kB), in Ordnung
+- Vorschaubild: 76,6 kB (unter 300 kB), in Ordnung
+- Stadt, Dreiecke: 378.236 (unter 380.000), in Ordnung
+
+### Für Dima
+
+- Zeile in `public.races` anlegen. Die zweite Anweisung braucht die Migration `20261125000000_weather.sql`:
+```sql
+insert into public.races (slug, runner_name, planned_start, target_sec, bib, start_block, distance_km)
+values ('barcelona-2027', 'Dima', '2027-03-14T07:30:00Z', 13500, null, null, 42.195)
+on conflict (slug) do nothing;
+update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug = 'barcelona-2027';
+```
+- Der Receiver Endpoint in Overland muss auf `?race=barcelona-2027` enden (`docs/decisions/2026-12-02-handy-quelle.md`, Einrichten, Schritt 5)
+
+### Nicht geprüft
+
+- Dreiecke im Folgemodus (Grenze 120.000, `e2e/follow-budget.e2e.ts` kennt nur Barcelona)
+- 60 Bilder pro Sekunde auf Dimas Handy
+- Sichtprüfung von `/dev/scene` und der Rennseite
+- Vorschau in WhatsApp nach dem Deploy
+````
+
+### Abweichungen
+- **Zweite Kopie der Strecke, neu seit dem 22.12.:** Die Function `milestones` importiert `phone/routes.ts` und hat dazu `supabase/functions/milestones/races.ts` mit `timezone` und `course.km`, von Hand gepflegt. Die Datei steht nicht in der Liste, also nicht angefasst. `tests/milestones.test.ts` nennt nur Barcelona und Hamburg fest, ein neues Rennen würde dort still fehlen. Der Bericht sagt es jetzt in einer eigenen Zeile, sobald sich die Streckenkopie ändert. Vorschlag für ein Folgepaket: `races.ts` im Schritt `handy` mit erzeugen und den Test über alle Rennen laufen lassen
+- `routesChanged` vergleicht `routes.ts` auch mit dem letzten Commit, nicht nur mit dem Stand vor dem Lauf. Sonst fehlte die Zeile zum Deploy im zweiten Lauf eines Rennens am Meer, und dessen Bericht zählt
+- Prüfpunkt 11: `e2e/race-page.e2e.ts` hat seit dem 22.12. (`8ab7ac4`) einen eigenen Mausrad-Test nur für Barcelona, daher 2 statt 0. Die Schleife über die Rennen nennt keins mehr fest, den Test habe ich wegen "Sonst keine Änderung an den Checks" gelassen
+- Die gzip-Größen liegen 1 bis 2 % unter denen vom 18.12. (432,8 statt 439,4 kB). `scene.json` ist bytegleich zu `f1f469e`, der Unterschied kommt also vom Packen auf diesem Rechner. Das Vorschaubild ist heute 76,6 kB groß
+- `overwrites` gilt erst, wenn `konfig` bestanden ist. Vorher überschreibt der Lauf nichts
+- Falscher Aufruf (keine oder zwei Konfigs) endet mit Exit 2 wie bei `scripts/gate.ts`
+- `checkConfig` meldet auch eine fehlende Liste `landmarks`, sonst bräche `new-race.ts` mit einem Stacktrace ab
+
+### Nicht geprüft
+- `--fetch` mit echtem Overpass (nicht erlaubt), nur die Argumente im Test
 
 ## Tore
 

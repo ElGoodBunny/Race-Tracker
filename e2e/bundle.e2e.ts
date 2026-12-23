@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { expect, test, type Response } from "@playwright/test";
 
@@ -34,7 +35,11 @@ async function measureScripts(responses: Response[]): Promise<Script[]> {
 const kb = (scripts: Script[]) => scripts.reduce((sum, script) => sum + script.gzipBytes, 0) / BYTES_PER_KB;
 const isSupabase = (script: Script) => script.source.includes(SUPABASE_MARKER);
 
-for (const slug of ["barcelona-2027", "hamburg-2026"]) {
+const slugs = readdirSync("src/content/races")
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => (JSON.parse(readFileSync(`src/content/races/${f}`, "utf8")) as { slug: string }).slug);
+
+for (const slug of slugs) {
   test(`${slug}: JavaScript-Bundles bleiben im Budget`, async ({ page }) => {
     const scriptResponses: Response[] = [];
     page.on("response", (response) => {
