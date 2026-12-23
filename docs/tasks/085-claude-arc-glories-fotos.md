@@ -1,6 +1,6 @@
 # 085 Arc de Triomf und Torre Glòries nach Fotos
 Besitzer: claude
-Status: in Arbeit
+Status: review
 Branch: claude/085-arc-glories-fotos
 Roadmap: Phase 2, Schritt 14 (Wahrzeichen)
 Klasse: Oberfläche
@@ -87,6 +87,54 @@ Die Silhouette stimmt auf 2 % und bleibt. Nur die Farbe, das Muster und die Kupp
 ## Rückfragen
 
 ## Ergebnis
+**Erledigt**
+- Arc de Triomf neu gebaut (`arc`): acht achteckige Türme vom Boden bis zum Kranz, ausgestellter Fuß, Ringe, Streifen, Kämpferband mit Sternen, grauer Wappenkranz mit Blattzacken, Zwickel, Friese, Gesims, Ziegelkuppeln mit dunklen Fenstern, rote Kronen, zwölf Famen, Königswappen mit zwei Löwen. 6.764 Dreiecke (vorher 6.940), ein Zeichenaufruf. Ringe, Streifen, Sterne, Wappen und die Figuren im Fries sind Muster im Shader
+- Torre Glòries: ein glatter Körper mit 2.576 Dreiecken (vorher 2.752), Wasserring weg. Platten 1,2 × 2,2 m und 92,5 cm, Ring alle 4,4 m bis in die Kuppel, zwei dunkle Fensterreihen, Flammen und einzelne Flecken, Silberglanz auf der Sonnenseite
+- Neue Token `--landmark-arc`, `--landmark-sheet-red`, `--landmark-sheet-blue`. `--landmark-green` ist weg, `--flag-1` und `--flag-3` sind aus `SHEETS` raus
+- Zufall ohne Sinus für alle Muster. Streifen und Linien rechnen mit der Fläche eines Bildpunkts und gehen von selbst in ihren Mittelwert über
+- Muster zählen ab der Mitte des Bauteils statt ab dem Nullpunkt der Szene, sonst zitterten die Linien rund 1 km vom Nullpunkt entfernt
+- Kopfkommentar von `sights.ts`, `docs/DESIGN.md` und beide Bilder erneuert
+
+**Geprüft**
+- `npm run check`: 0 Fehler. `npm test`: 64 Dateien, 1.072 Tests grün (vorher 1.068). `npm run build`: grün
+- Tests zuerst rot: 9 von 26 Fällen in `tests/sights.test.ts`, jetzt alle grün
+- Runden: Arc sieben, Torre Glòries neun, jeweils neben Fotos
+- Dreiecke alle 10 m, höchster Wert je Lauf:
+
+| | km 25,1 bis 25,5 und 32,5 bis 32,9 | km 32,9 bis 33,3 und 41,7 bis 42,19 |
+|---|---|---|
+| Desktop, ganz heraus | 117.218 (km 25,29) | 98.565 (km 32,97) |
+| Desktop, normal | 109.192 (km 32,73) | 109.625 (km 32,97) |
+| Handy, ganz heraus | 71.022 (km 25,26) | 67.879 (km 41,92) |
+| Handy, normal | 81.585 (km 32,78) | 92.172 (km 32,95) |
+
+- Danach haben sich nur noch Farbwerte im Shader geändert, keine Dreiecke
+- Rennseite bei allen sieben km, Handy und Desktop, hell und dunkel angesehen. Bilder mit 2 m Abstand (km 32,85 und 42,1 am Handy, 32,85 und 42,05 am Desktop): Platten, Ringe und Streifen bleiben an ihrem Platz
+- Die anderen zwölf Wahrzeichen vorher und nachher gerendert (hell, eine Richtung je Bau): gleiche Dreiecke, mittlere Farbe auf 0,2 von 255 gleich, nur das Steinmuster ist verschoben
+- Farbe des Arc neben Foto 73: Türme `#A97C61` (Foto `#AB7E66`), Wappenkranz `#B5A995` (`#B5AFA2`), Fries `#CCBFA9` (`#BDB09C`)
+- Rot an der Torre Glòries aus drei Richtungen: bis 32 m 23 bis 29 %, 32 bis 45 m 5 bis 11 %, 45 bis 60 m 0 bis 7 %
+- Vergleichsbilder: `/tmp/k85/vergleich-arc-73.jpg`, `/tmp/k85/vergleich-arc-97.jpg`, `/tmp/k85/vergleich-arc-schraeg.jpg`, `/tmp/k85/vergleich-glories.jpg`
+
+**Eigene Messungen, wo sie von der Tabelle abweichen** (Fotos 73, 119, 97, 12, 36)
+- Öffnung: halbe Breite 5,3 m (Tabelle 5,75), Kämpfer 11,2 m (11,05), Scheitel 16,5 m (16,8). Die 5,75 m passen zur Innenkante der Wappen
+- Türme bei u = ±13,0 und ±9,1 (±13,1 und ±9,3)
+- Stein bis 0,45 m (0,6), Schräge bis 2,2 m (2,4), Ringe 3,0 bis 3,65 m (3,1 bis 3,9), Kante 4,1 m (4,3)
+- Die Quadrate in den Zwickeln stehen gerade, schräg sind nur die Linien dazwischen
+- Königswappen mit Löwen 3,6 m breit (3,9)
+
+**Abweichungen vom Auftrag**
+- Rot zwischen 32 und 45 m liegt mit 5 bis 11 % unter den 14 %, die Flammen sind je nach Richtung verschieden dicht
+- Die Kuppel ist im Schatten rund 13 % dunkler als die Wand, auf der Sonnenseite gleich hell, weil sie sich zur Sonne neigt
+- Der Test auf geschlossene Flächen ist strenger als verlangt: Strahlen aus acht Richtungen müssen immer eine Außenseite treffen
+
+**Annahmen**
+- Wo die Flammen und Flecken rund um den Turm sitzen, ist geraten. Kein Foto zeigt ihn sicher aus Dimas Richtung
+- Zahl und Haltung der Figuren im Fries und die Felder der Wappen sind angenähert
+
+**Nicht geprüft**
+- Kein echtes Handy und keine echte Grafikkarte, nur Software-Rendering. Flimmern habe ich an Standbildern verglichen, nicht in Bewegung
+- `npm run e2e` nicht gestartet
+- `docs/decisions/2026-12-23-wahrzeichen-detail.md` beschreibt noch den Stand aus Paket 083 (Dreiecke, grüne Kacheln, Farben der Bleche)
 
 ## Tore
 
