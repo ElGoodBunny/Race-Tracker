@@ -259,7 +259,8 @@ export const MOMENT_REACH_M = 100;
 const MOMENT_DEPTH_M = 145;
 const MOMENT_BEHIND_M = 80;
 const MOMENT_MIN_DEPTH_M = 95;
-/** The depth gets there at a quarter of the weight, before the camera is flat enough to see far over the roofs. */
+/** The depth gets there at an eighth of the weight, before the camera is flat enough to see far over the roofs. At a quarter the
+ * way into the moment, zoomed out, came to 122,971 triangles (km 13.48). */
 const DEPTH_FIRST = 8;
 /** `far` metres from the camera to the landmark, `dist` to the point it looks at. */
 export function momentDepth(far: number, dist = FOLLOW_DIST_M): number {
