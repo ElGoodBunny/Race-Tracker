@@ -107,9 +107,17 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
 </section>
 
 <script>
-  import { startSettings } from "./settings";
+  import { loadSupabase } from "../lib/supabase";
   const root = document.getElementById("einstellungen");
-  if (root) startSettings(root);
+  if (root) {
+    // Coming back from the mail link: the token is in the hash until supabase-js has read it, so read it before loading.
+    const fromLink = /access_token=|type=magiclink/.test(location.hash);
+    // After the load event like supabase-js: hardly any visitor signs in. Without a backend there is nothing to sign in to,
+    // the footer link then leads nowhere visible, which is fine.
+    loadSupabase().then(async (db) => {
+      if (db) (await import("./settings")).startSettings(root, db, fromLink);
+    });
+  }
 </script>
 
 <style>

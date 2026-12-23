@@ -1,5 +1,5 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
-import type { Session } from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { fmtClock, fmtDur, fmtKm } from "../lib/format";
 import {
   canFinish,
@@ -22,7 +22,6 @@ import {
 import { captchaHint, loadGuest } from "../lib/live/guest";
 import { guestStore, watchRace } from "../lib/live/page";
 import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
-import { loadSupabase } from "../lib/supabase";
 import { fieldErr } from "./guest-prompt";
 import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
@@ -42,13 +41,8 @@ interface Defaults {
   block: string;
 }
 
-export async function startSettings(root: HTMLElement): Promise<void> {
-  // Coming back from the mail link: the token is in the hash until supabase-js has read it, so read it before loading.
-  const fromLink = /access_token=|type=magiclink/.test(location.hash);
-  const client = await loadSupabase();
-  // Without a backend there is nothing to sign in to. The footer link then leads nowhere visible, which is fine.
-  if (!client) return;
-  const db = client;
+/** fromLink: the page was opened from the mail link. */
+export async function startSettings(root: HTMLElement, db: SupabaseClient, fromLink: boolean): Promise<void> {
   const slug = root.dataset.slug!;
   const tz = root.dataset.tz || "Europe/Berlin";
   const defaults = JSON.parse(root.dataset.defaults!) as Defaults;
