@@ -282,6 +282,18 @@ export function ribbonSections(xy: readonly (readonly [number, number])[], km: r
   return out;
 }
 
+/**
+ * The route with every turn that is too sharp for a mitre (more than 120°) as two points on the same spot. There left and
+ * right change places, so the way in and the way back each need a cross-section of their own: with one for both, the band
+ * runs to a point along the whole stretch, and straight back one of its triangles faces down and is not drawn.
+ */
+export function openHairpins(xy: readonly (readonly [number, number])[], km: readonly number[]): [(readonly [number, number])[], number[]] {
+  const heading = (i: number) => Math.atan2(xy[i + 1][1] - xy[i][1], xy[i + 1][0] - xy[i][0]);
+  const twice = (i: number) => i > 0 && i < xy.length - 1 && Math.cos(heading(i) - heading(i - 1)) < 2 / MITER_MAX ** 2 - 1 - 1e-9;
+  const at = xy.flatMap((_, i) => (twice(i) ? [i, i] : [i]));
+  return [at.map((i) => xy[i]), at.map((i) => km[i])];
+}
+
 /** Left and right vertex per section, flat on the ground, in three.js axes. Cheap enough to call when the width changes. */
 export function ribbonPositions(sections: readonly RibbonSection[], width: number, out: Float32Array = new Float32Array(sections.length * 6)): Float32Array {
   const h = width / 2;

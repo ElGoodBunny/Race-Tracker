@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raceJson from "../src/content/races/hamburg-2026.json";
 import type { CourseData } from "../src/lib/course";
-import { ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs } from "../src/lib/view3d/geometry";
+import { openHairpins, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs } from "../src/lib/view3d/geometry";
 import { makeLocal, makeTrack } from "../src/lib/view3d/world";
 
 const course = raceJson.course as unknown as CourseData;
@@ -33,6 +33,57 @@ describe("ribbonSections", () => {
       expect(s.miter).toBeLessThanOrEqual(2);
       expect(Math.hypot(s.nx, s.ny)).toBeCloseTo(1, 9);
     }
+  });
+});
+
+describe("openHairpins", () => {
+  const W = 12;
+  /** Areas of the two triangles of every stretch seen from above, negative when a triangle faces down (three.js culls it). */
+  const areas = (s: ReturnType<typeof ribbonSections>) => {
+    const p = ribbonPositions(s, W);
+    const idx = ribbonIndices(s.length);
+    const at = (i: number) => [p[3 * idx[i]], -p[3 * idx[i] + 2]];
+    return Array.from({ length: idx.length / 3 }, (_, t) => {
+      const [[ax, ay], [bx, by], [cx, cy]] = [at(3 * t), at(3 * t + 1), at(3 * t + 2)];
+      return ((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2;
+    });
+  };
+
+  it("an exact hairpin turns no triangle over, and the way back is as wide as the way in", () => {
+    const s = ribbonSections(...openHairpins(xy, [0, 0.1, 0.15, 0.2]));
+    const a = areas(s);
+    expect(Math.min(...a)).toBeGreaterThanOrEqual(0);
+    // The way back is the last stretch: 50 m long.
+    expect(a.slice(-2)).toEqual([(50 * W) / 2, (50 * W) / 2]);
+    expect(s.map((x) => x.km)).toEqual([0, 0.1, 0.15, 0.15, 0.2]);
+    expect(s.map((x) => x.m)).toEqual([0, 100, 150, 150, 200]);
+  });
+
+  it("a turn too sharp for the mitre does not narrow the long stretch before it", () => {
+    // 2 km out, 176° round, 20 m on: like the turn at km 33 in Barcelona.
+    const r = (176 * Math.PI) / 180;
+    const s = ribbonSections(...openHairpins([[0, 0], [2000, 0], [2000 + 20 * Math.cos(r), 20 * Math.sin(r)]], [0, 2, 2.02]));
+    expect(s).toHaveLength(4);
+    const across = (x: (typeof s)[number]) => Math.abs(x.ny) * x.miter;
+    expect(across(s[0])).toBeCloseTo(1, 9);
+    expect(across(s[1])).toBeCloseTo(1, 9);
+    expect(areas(s).slice(-2).every((x) => Math.abs(x - (20 * W) / 2) < 0.01)).toBe(true);
+  });
+
+  it("leaves every other bend and the rest of the course as it is", () => {
+    expect(openHairpins(xy.slice(0, 3), [0, 0.1, 0.15])).toEqual([xy.slice(0, 3), [0, 0.1, 0.15]]);
+    const [pts, km] = openHairpins(track.xy, course.km);
+    expect(pts.filter((p, i) => !i || p !== pts[i - 1])).toEqual(track.xy);
+    expect(km.filter((k, i) => !i || k !== km[i - 1])).toEqual(course.km);
+  });
+
+  it("the run part ends at the turn on the side of the way in and goes on along the way back", () => {
+    const s = ribbonSections(...openHairpins(xy, [0, 0.1, 0.15, 0.2]));
+    const back = ribbonSplit(s, 0.17, { x: 100, y: 30 }, W, 25);
+    expect(back.whole).toBe(3);
+    // Heading south the left edge is east, at the turn as well as at the runner.
+    expect([back.positions[0], back.positions[6]]).toEqual([106, 106]);
+    expect([...back.uvs]).toEqual([0, 6, 1, 6, 0, 170 / 25, 1, 170 / 25].map(Math.fround));
   });
 });
 

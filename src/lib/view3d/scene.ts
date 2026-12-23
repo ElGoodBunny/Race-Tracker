@@ -8,7 +8,7 @@ import {
 import type { SceneData } from "../osm";
 import { metresForPixels } from "./camera";
 import {
-  areaMesh, cellMesh, groupTiles, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches,
+  areaMesh, cellMesh, groupTiles, openHairpins, railIndices, railPositions, rangeSphere, ribbonIndices, ribbonPositions, ribbonSections, ribbonSplit, ribbonUVs, seaStretches,
   type Mesh as MeshData,
 } from "./geometry";
 import type { Frame, Layer } from "./layer";
@@ -204,7 +204,7 @@ function arrowTexture(band: string, arrow: string): CanvasTexture {
  * and before the buildings, without depth writes, like the other flat layers.
  */
 export function createRibbon(track: Track, km: readonly number[]): Layer {
-  const sections = ribbonSections(track.xy, km);
+  const sections = ribbonSections(...openHairpins(track.xy, km));
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(ribbonPositions(sections, RIBBON_M), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
@@ -316,7 +316,7 @@ export function railsOuter(f: Frame): number {
  * least width on screen and go over the houses from far away. Without seaKm the layer has no geometry.
  */
 export function createSeaRails(track: Track, km: readonly number[], seaKm: readonly (readonly [number, number])[]): Layer {
-  const stretches = seaStretches(ribbonSections(track.xy, km), seaKm);
+  const stretches = seaStretches(ribbonSections(...openHairpins(track.xy, km)), seaKm);
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(stretches.reduce((a, s) => a + s.length, 0) * 12), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
