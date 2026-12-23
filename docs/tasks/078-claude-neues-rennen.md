@@ -1,6 +1,6 @@
 # 078 Neues Rennen anlegen
 Besitzer: claude
-Status: offen
+Status: in Arbeit
 Branch: claude/078-neues-rennen (von `phase-2`)
 Roadmap: Phase 3, "Neues Rennen in 10 Minuten". Klasse Daten, Risiko hoch
 
