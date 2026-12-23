@@ -2,7 +2,7 @@
 // and checks the row level security rules. No Supabase account needed.
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fromOpenMeteo, toRows } from "../src/lib/live/weather";
 
 const ADMIN = "11111111-1111-1111-1111-111111111111";
@@ -469,6 +469,112 @@ describe("push subscriptions", () => {
     expect(await as("authenticated", NOPROFILE, save(apple("n10")))).toMatch(/push limit/);
     await db.exec(`delete from auth.users where id = '${NOPROFILE}'`);
     expect(await count("push_subscriptions")).toBe(0);
+  });
+});
+
+// The gate only asks for some new case next to a migration (scripts/gate.ts, rls). These tests read the tables and functions
+// from the database, so a rule that a new migration loosens turns red here without a case of its own (077, Probealarm).
+describe("what a guest can never do, whatever the last migration says", () => {
+  const VICTIM = "88888888-8888-8888-8888-888888888888";
+  const STRANGER = "99999999-9999-9999-9999-999999999999"; // has a name, but no row in any other table
+  const NAMELESS = "99999999-9999-9999-9999-000000000000";
+  // One row of someone else per table. Never all rows at once: a single row that a policy refuses fails the whole statement
+  // and hides that the others were open.
+  const inRace = "race_slug = 'rules-a'";
+  const PUBLIC = { checkpoints: inRace, messages: inRace, profiles: `id = '${VICTIM}'`, races: "slug = 'rules-a'", spots: inRace, telemetry: inRace, weather: inRace };
+  const HIDDEN = { admins: `user_id = '${ADMIN}'`, push_sent: "milestone = 'rules'", push_subscriptions: inRace, race_crew: inRace, race_secrets: inRace };
+  const visitors = [["anon", null], ["authenticated", STRANGER]] as const;
+
+  /** Runs one statement and takes it back. Returns the number of rows it hit, or the error message. */
+  const attempt = async (role: "anon" | "authenticated", uid: string | null, sql: string): Promise<number | string> => {
+    let result: number | string = "";
+    await db.transaction(async (tx) => {
+      await tx.exec(`set local request.jwt.claim.sub='${uid ?? ""}'; set local role ${role}`);
+      try {
+        const r = await tx.query(sql);
+        result = r.affectedRows || r.rows.length;
+      } catch (e) {
+        result = `denied: ${(e as Error).message.split("\n")[0]}`;
+      }
+      await tx.rollback();
+    });
+    return result;
+  };
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id) values ('${VICTIM}'), ('${STRANGER}'), ('${NAMELESS}');
+      insert into public.profiles (id, display_name) values ('${VICTIM}', 'Vera'), ('${STRANGER}', 'Fremd');
+      insert into public.races (slug, distance_km) values ('rules-a', 42.195), ('rules-b', 42.195), ('rules-c', 42.195), ('rules-d', 42.195);
+      insert into public.race_crew values ('rules-a', '${VICTIM}');
+      insert into public.race_secrets (race_slug, livetrack_url) values ('rules-a', 'https://livetrack.garmin.com/session/rules');
+      insert into public.telemetry (race_slug, recorded_at, source, km) values ('rules-a', now(), 'phone', 5);
+      insert into public.weather (race_slug, valid_at, model) values ('rules-a', now(), 'best_match');
+      insert into public.spots (race_slug, name, km, created_by) values ('rules-a', 'Ecke', 5, '${VICTIM}');
+      insert into public.messages (race_slug, body, created_by) values ('rules-a', 'Hopp', '${VICTIM}');
+      insert into public.checkpoints (race_slug, km, src, created_by) values ('rules-a', 5, 'seen', '${VICTIM}');
+      insert into public.push_subscriptions (race_slug, user_id, endpoint, p256dh, auth)
+        values ('rules-a', '${VICTIM}', 'https://web.push.apple.com/rules', '${"B".padEnd(87, "x")}', '${"a".repeat(22)}');
+      insert into public.push_sent (subscription_id, start_at, milestone) select id, now(), 'rules' from public.push_subscriptions where race_slug = 'rules-a';`);
+  });
+  afterAll(async () => {
+    await db.exec(`delete from public.races where slug like 'rules-%'; delete from auth.users where id in ('${VICTIM}', '${STRANGER}', '${NAMELESS}')`);
+  });
+
+  it("every table is either public to read or hidden, a new one has to be sorted in here", async () => {
+    const { rows } = await db.query<{ t: string }>("select tablename t from pg_tables where schemaname = 'public' order by 1");
+    expect(rows.map((r) => r.t)).toEqual(Object.keys({ ...PUBLIC, ...HIDDEN }).sort());
+    for (const [role, uid] of visitors) for (const t of Object.keys(HIDDEN)) expect(await attempt(role, uid, `select * from public.${t}`), `${role} ${t}`).toBe(0);
+  });
+
+  it.each(Object.entries({ ...PUBLIC, ...HIDDEN }))("changes or deletes no row of others in %s", async (table, where) => {
+    expect((await db.query(`select 1 from public.${table} where ${where}`)).rows, "without a row this proves nothing").toHaveLength(1);
+    // Every column on its own and set to itself, so that no trigger or check constraint steps in for an open policy.
+    const cols = (await db.query<{ c: string }>("select column_name c from information_schema.columns where table_schema = 'public' and table_name = $1 and is_identity = 'NO'", [table])).rows;
+    for (const [role, uid] of visitors) {
+      for (const { c } of cols) expect(await attempt(role, uid, `update public.${table} set ${c} = ${c} where ${where}`), `${role} update ${c}`).toBe(0);
+      expect(await attempt(role, uid, `delete from public.${table} where ${where}`), `${role} delete`).toBe(0);
+    }
+  });
+
+  // created_by is a real account with a name, so the author trigger is satisfied and only the policy is left to refuse.
+  it.each([
+    ["spots", `(race_slug, name, km, created_by) values ('rules-b', 'x', 5, '${VICTIM}')`],
+    ["messages", `(race_slug, body, created_by) values ('rules-b', 'x', '${VICTIM}')`],
+    ["checkpoints", `(race_slug, km, src, created_by) values ('rules-b', 6, 'seen', '${VICTIM}')`],
+    ["profiles", `(id, display_name) values ('${NAMELESS}', 'x')`],
+    ["races", "(slug, distance_km) values ('rules-x', 10)"],
+  ])("adds nothing to %s for someone else", async (table, row) => {
+    for (const [role, uid] of visitors) expect(await attempt(role, uid, `insert into public.${table} ${row}`), role).toMatch(/row-level security/);
+  });
+
+  it.each([
+    ["spots", "(race_slug, name, km, author_name) values ('rules-b', 'x', 5, 'Dima') returning author_name"],
+    ["messages", "(race_slug, body, author_name) values ('rules-b', 'x', 'Dima') returning author_name"],
+    ["checkpoints", "(race_slug, km, src, author_name) values ('rules-b', 6, 'seen', 'Dima') returning author_name"],
+  ])("signs an entry in %s only with the name from the profile", async (table, row) => {
+    expect(await rowsAs("authenticated", STRANGER, `insert into public.${table} ${row}`)).toEqual([{ author_name: "Fremd" }]);
+  });
+
+  // Spread over four races, because a race takes only 3 spots per guest.
+  it.each([
+    ["spots", (slug: string, i: number) => `(race_slug, name, km) values ('${slug}', 'x', ${i + 1})`],
+    ["messages", (slug: string) => `(race_slug, body) values ('${slug}', 'x')`],
+    ["checkpoints", (slug: string, i: number) => `(race_slug, km, src) values ('${slug}', ${i + 1}, 'seen')`],
+  ])("adds at most 10 rows to %s in 10 minutes", async (table, row) => {
+    await db.query(`delete from public.${table} where created_by = $1`, [STRANGER]);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) results.push(await as("authenticated", STRANGER, `insert into public.${table} ${row(`rules-${"abcd"[i % 4]}`, i)}`));
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(results[10]).toMatch(/rate limit/);
+  });
+
+  it("calls only the functions listed here, a new one is open to everybody until its migration revokes it", async () => {
+    // Postgres grants EXECUTE to PUBLIC on every new function. "revoke ... from anon" in the default privileges does not undo that.
+    const open = async (role: string) =>
+      (await db.query<{ f: string }>(`select p.proname::text f from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.f);
+    const withoutLogin = ["has_push", "remove_push"];
+    expect(await open("anon")).toEqual(withoutLogin);
+    expect(await open("authenticated")).toEqual([...withoutLogin, "is_admin", "is_crew", "livetrack_link_status", "save_push", "set_livetrack_link", "set_official_split", "set_race_times"].sort());
   });
 });
 
