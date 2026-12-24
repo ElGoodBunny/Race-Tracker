@@ -8,6 +8,8 @@ export interface StatusView {
   /** "live" blinks, "done" is green, "" is neutral. */
   tone: "live" | "done" | "";
   phaseText: string;
+  /** Heading of the card. After the finish nobody asks where the runner is. */
+  title: string;
   big: string;
   unit: string;
   stats: [label: string, value: string][];
@@ -26,11 +28,15 @@ interface Options {
   runner: string;
 }
 
+/** Whose race it is: "Dimas", "Jonas’". */
+export const ownerOf = (runner: string) => (/[sßxz]$/.test(runner) ? `${runner}’` : `${runner}s`);
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, runner }: Options): StatusView {
   const clock = (ms: number) => fmtClock(ms, tz);
   const pace = (s: number) => `${fmtPace(s)} /km`;
+  const title = `Wo ist ${runner}?`;
 
   if (est.phase === "pre") {
     const u = Math.max(0, est.untilMs ?? est.t0 - now);
@@ -42,6 +48,7 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
     return {
       tone: "",
       phaseText: d > 0 ? `Start in ${d} T ${h} Std` : `Start in ${countdown}`,
+      title,
       big: d > 0 ? String(d) : countdown,
       unit: d > 0 ? (d === 1 ? "Tag" : "Tage") : "bis Start",
       stats: [["Start", clock(est.t0)], ["Pace (Plan)", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
@@ -55,6 +62,7 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
     return {
       tone: "done",
       phaseText: "Im Ziel",
+      title: `${ownerOf(runner)} Ergebnis`,
       big: fmtDur(est.netSec),
       unit: "netto",
       stats: [["Zieleinlauf", clock(est.finishAt)], ["Ø Pace", pace(est.pace)], ["Distanz", `${fmtKm(distanceKm)} km`]],
@@ -69,6 +77,7 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
     return {
       tone: "",
       phaseText: "Keine Daten",
+      title,
       big: "k. A.",
       unit: "",
       stats: [["Start am", fmtDay(est.t0, tz)], ["Startzeit", clock(est.t0)], ["Zielzeit", fmtDur(targetSec)]],
@@ -84,6 +93,7 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
     return {
       tone: "live",
       phaseText: est.phase === "arriving" ? "Gleich im Ziel" : measured ? "Live · gemessen" : "Live · geschätzt",
+      title,
       big: fmtKm(est.km),
       unit: "km",
       stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Ø Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
@@ -99,6 +109,7 @@ export function statusView(est: LiveEstimate, { now, tz, targetSec, distanceKm, 
   return {
     tone: "live",
     phaseText: est.phase === "arriving" ? "Gleich im Ziel" : "Live · geschätzt",
+    title,
     big: fmtKm(est.km),
     unit: "km",
     stats: [["Laufzeit", fmtDur(est.elapsedSec ?? 0)], ["Pace", pace(est.pace)], ["Ziel ca.", clock(est.finishAt)]],
@@ -117,9 +128,9 @@ export function heroAction(phase: Phase): { label: string; href: string } {
   return { label: "Spot setzen", href: "#spots" };
 }
 
-/** Title and line of the closing section per phase, word for word from the legacy page (docs/tasks/033-claude-navigation.md). */
+/** Title and line of the closing section per phase, from the legacy page (docs/tasks/033-claude-navigation.md). Live without "geschätzte": the position can be measured. */
 export function finalText(phase: Phase): { title: string; sub: string } {
-  if (phase === "run" || phase === "arriving") return { title: "Ich bin gerade unterwegs", sub: "Meine geschätzte Position und die Zeit bis zu deinem Spot stehen ganz oben." };
+  if (phase === "run" || phase === "arriving") return { title: "Ich bin gerade unterwegs", sub: "Meine Position und die Zeit bis zu deinem Spot stehen ganz oben." };
   if (phase === "done") return { title: "Danke fürs Anfeuern", sub: "Alle Zwischenzeiten und die Strecke findest du weiter oben." };
   return { title: "Wir sehen uns an der Strecke", sub: "Setz deinen Spot, dann weißt du auf die Minute, wann ich bei dir bin." };
 }

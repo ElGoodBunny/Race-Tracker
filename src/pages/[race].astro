@@ -18,7 +18,7 @@ import Settings from "../components/Settings.astro";
 import Nav from "../components/Nav.astro";
 import Faq from "../components/Faq.astro";
 import { fmtDur, fmtKm, fmtPace } from "../lib/format";
-import { heroAction } from "../lib/live/status";
+import { heroAction, ownerOf } from "../lib/live/status";
 
 export async function getStaticPaths() {
   const races = await getCollection("races");
@@ -56,16 +56,15 @@ const live: LiveRace | null = existsSync(`public/data/${race.slug}/scene.json`)
 // Link preview leads with the runner. Assumes race names that take "beim" (Marathon, Halbmarathon, Lauf).
 const ogTitle = done ? `${race.runner} im Ziel beim ${race.title}` : `${race.runner} läuft beim ${race.title}`;
 const description = `${race.runner} beim ${race.title} am ${dateFmt.format(planned)}. Sieh, wo ${race.runner} gerade ist und wann es bei dir so weit ist.`;
-// Whose race it is, phase-neutral: "Dimas Rennen", "Jonas’ Rennen".
 // Link preview image from scripts/og-images.ts. tests/og.test.ts makes sure every race has one.
 const ogImage = existsSync(`public/og/${race.slug}.png`) ? `/og/${race.slug}.png` : undefined;
-const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner}s`;
+const owner = ownerOf(race.runner);
 ---
 
 <Base title={race.title} ogTitle={ogTitle} description={description} source={race.course.source} image={ogImage} manifest={`/${race.slug}/app.webmanifest`}>
   <Nav slot="nav" brand={race.title} cta={cta} />
 
-  <section class="wrap hero live-sec" id="hero" data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
+  <section class="wrap hero live-sec" id="hero" data-phase={done ? "done" : "pre"} data-slug={race.slug} data-tz={race.timezone} data-plan={JSON.stringify(plan)}>
     <span class={`pill caption-4${done ? " done" : ""}`}><span class="dot"></span><span id="hero-phase">{done ? "Im Ziel" : "Vor dem Start"}</span></span>
     <h1 class="heading-1">{race.title}</h1>
     <p class="heading-6 sub">{owner} Rennen am {dateFmt.format(planned).replace(". ", ".\u00a0")}, Start {startFmt.format(planned)} Uhr.</p>
@@ -79,14 +78,23 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
       <div id="hero-bib" hidden={!race.bib}><dt class="body-6">Startnummer</dt><dd class="heading-3 mono">{race.bib}</dd></div>
       {net ? (
         <>
-          <div><dt class="body-6">Netto</dt><dd class="heading-3 mono">{fmtDur(net)}</dd></div>
-          <div><dt class="body-6">Pace</dt><dd class="heading-3 mono">{fmtPace(net / race.distanceKm)} /km</dd></div>
+          <div class="in-card"><dt class="body-6">Netto</dt><dd class="heading-3 mono">{fmtDur(net)}</dd></div>
+          <div class="in-card"><dt class="body-6">Pace</dt><dd class="heading-3 mono">{fmtPace(net / race.distanceKm)} /km</dd></div>
         </>
       ) : (
         <div><dt class="body-6">Zielzeit</dt><dd class="heading-3 mono" id="hero-target">{fmtDur(race.targetSec)}</dd></div>
       )}
     </dl>
   </section>
+  <!-- Race day: the small hero from the first paint on, by the plan. hero.ts takes over with the real phase. -->
+  <script is:inline>
+    (() => {
+      const hero = document.getElementById("hero");
+      const plan = JSON.parse(hero.dataset.plan);
+      const sec = (Date.now() - Date.parse(plan.plannedStart)) / 1000;
+      if (!plan.netSec && sec >= 0 && sec < plan.targetSec) hero.dataset.phase = "run";
+    })();
+  </script>
 
   <section id="live" aria-labelledby="live-h">
     <h2 id="live-h" class="sr-only">Die Strecke</h2>
@@ -99,7 +107,7 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
     ) : (
       <div class="wrap map-wrap"><CourseMap race={race} live /></div>
     )}
-    <div class="wrap status-wrap"><Status slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} netSec={net} /></div>
+    <div class="wrap status-wrap"><Status slug={race.slug} timezone={race.timezone} plannedStart={race.plannedStart} targetSec={race.targetSec} distanceKm={race.distanceKm} netSec={net} runner={race.runner} /></div>
   </section>
 
   <div class="band">
@@ -167,6 +175,8 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
   .facts [hidden] { display: none; }
+  /* While he runs the forecast counts, the planned time next to it would be a second finish time (docs/decisions/2026-12-24-taste-engine.md). */
+  .hero:is([data-phase="run"], [data-phase="arriving"]) .facts { display: none; }
   #live > .live { display: flex; flex-direction: column; gap: var(--s300); }
   /* The 3D view is the product picture: edge to edge, its cards stay in line with the page column (1220px with 24px inside). */
   #live > .live > :global(.stage) { --edge: max(var(--s300), calc(50% - 586px)); aspect-ratio: auto; height: clamp(560px, 80svh, 880px); border-radius: 0; }
@@ -183,10 +193,16 @@ const owner =/[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runner
   @media (max-width: 900px) {
     #live > .status-wrap { order: 1; }
     #live > .live, #live > .map-wrap { order: 2; }
+    /* On race day the blue tile is the answer, so it comes up into the first screen. The button would only jump to it. */
+    .hero:is([data-phase="run"], [data-phase="arriving"]) { padding-block: calc(52px + var(--s300)) var(--s300); }
+    .hero:is([data-phase="run"], [data-phase="arriving"]) :is(.pill, .actions, .proof) { display: none; }
+    .hero:is([data-phase="run"], [data-phase="arriving"]) h1 { margin-top: 0; font-size: 24px; line-height: 32px; letter-spacing: -0.02em; }
+    .hero:is([data-phase="run"], [data-phase="arriving"]) .sub { margin-top: 0; font-size: 14px; line-height: 20px; }
+    /* The tile right below has both. */
+    .facts .in-card { display: none; }
   }
   @media (max-width: 640px) {
     .facts { gap: var(--s200) var(--s500); }
-    .facts:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, auto); }
     .facts dd { font-size: 24px; line-height: 32px; }
     #live { gap: var(--s300); padding-bottom: var(--s700); }
     #live > .live > :global(.stage) { --edge: var(--s200); aspect-ratio: 9 / 16; height: auto; max-height: 720px; }

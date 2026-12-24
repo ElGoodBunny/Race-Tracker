@@ -33,6 +33,7 @@ export function startHero(root: HTMLElement): void {
     const v = statusView(est, { now, tz, targetSec: state.race?.target_sec || plan.targetSec, distanceKm: state.race?.distance_km || plan.distanceKm, runner: state.race?.runner_name || "Dima" });
     pill.className = `pill caption-4 ${v.tone}`.trim();
     phase.textContent = v.phaseText;
+    root.dataset.phase = est.phase;
     const a = heroAction(est.phase);
     for (const c of ctas) c.href = a.href;
     for (const l of labels) l.textContent = a.label;

@@ -23,6 +23,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const plan = JSON.parse(root.dataset.plan!) as RacePlan;
   const landmarks = JSON.parse(root.dataset.landmarks!) as Pick<CourseData, "km" | "landmarks">;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
+  const mineCard = root.querySelector<HTMLElement>(".myspot")!;
   const mineView = $("mine-view");
   const form = $<HTMLFormElement>("spot-form");
   const nameInput = $<HTMLInputElement>("spot-name");
@@ -134,9 +135,14 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     const me = guests.get()?.id ?? null;
     const est = live.at(now);
     const spots = state.spots;
-    renderMine(spots.filter((s) => isMine(s, me)), now, est);
+    const mine = spots.filter((s) => isMine(s, me));
+    renderMine(mine, now, est);
+    // After the finish there is no spot to set any more.
+    form.hidden = est.phase === "done";
+    if (form.hidden) prompt.close();
+    mineCard.hidden = est.phase === "done" && !mine.length;
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
     drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 
@@ -196,9 +202,9 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   });
 
   showKm();
-  form.hidden = false;
   guests.on(render);
   guests.load().catch(() => {});
+  render();
   live.watch(db, (s) => {
     state = s;
     render();

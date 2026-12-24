@@ -1,7 +1,7 @@
 // Status card (docs/tasks/027-claude-statuskarte.md): what it says in each phase, texts as in legacy/hamburg-2026.html.
 import { describe, expect, it } from "vitest";
 import { estimate, type Checkpoint } from "../src/lib/estimate";
-import { finalText, heroAction, statusView } from "../src/lib/live/status";
+import { finalText, heroAction, ownerOf, statusView } from "../src/lib/live/status";
 
 const START = Date.parse("2027-03-14T07:30:00Z"); // 8:30 in Barcelona
 const DIST = 42.195;
@@ -33,7 +33,7 @@ describe("statusView", () => {
   it("running without a confirmation: km, time, pace, forecast from the target", () => {
     const t = START + 3600_000;
     const v = statusView(est(t), { ...opts, now: t });
-    expect(v).toMatchObject({ tone: "live", phaseText: "Live · geschätzt", unit: "km" });
+    expect(v).toMatchObject({ tone: "live", phaseText: "Live · geschätzt", title: "Wo ist Dima?", unit: "km" });
     expect(v.big).toBe("11,3");
     expect(v.stats).toEqual([["Laufzeit", "1:00:00"], ["Pace", "5:20 /km"], ["Ziel ca.", "12:15"]]);
     expect(v.chip.kind).toBe("plan");
@@ -70,7 +70,7 @@ describe("statusView", () => {
   it("at the finish: net time, finish clock, average pace, distance", () => {
     const fin = START + (3 * 3600 + 40 * 60) * 1000;
     const v = statusView(est(fin + 1, [], fin), { ...opts, now: fin + 1 });
-    expect(v).toMatchObject({ tone: "done", phaseText: "Im Ziel", big: "3:40:00", unit: "netto", progress: 1 });
+    expect(v).toMatchObject({ tone: "done", phaseText: "Im Ziel", title: "Dimas Ergebnis", big: "3:40:00", unit: "netto", progress: 1 });
     expect(v.stats).toEqual([["Zieleinlauf", "12:10"], ["Ø Pace", "5:13 /km"], ["Distanz", "42,2 km"]]);
     expect(v.chip).toEqual({ kind: "official", text: "Ziel" });
     expect(text(v)).toBe("Geschafft. Glückwunsch an Dima.");
@@ -97,4 +97,8 @@ describe("finalText", () => {
     expect(finalText("arriving")).toEqual(finalText("run"));
     expect(finalText("done")).toEqual({ title: "Danke fürs Anfeuern", sub: "Alle Zwischenzeiten und die Strecke findest du weiter oben." });
   });
+});
+
+it("ownerOf: apostrophe after s, ß, x and z", () => {
+  expect([ownerOf("Dima"), ownerOf("Jonas")]).toEqual(["Dimas", "Jonas’"]);
 });
