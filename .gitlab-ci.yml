@@ -1,0 +1,67 @@
+image: node:22.23.4
+
+stages:
+  - quality
+  - build
+
+variables:
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  GIT_DEPTH: "0"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+
+before_script:
+  - npm ci
+
+code_check:
+  stage: quality
+  script:
+    - npm run check
+
+unit_tests:
+  stage: quality
+  script:
+    - npm test
+
+dependency_audit:
+  stage: quality
+  script:
+    - npm audit --audit-level=high
+
+production_build:
+  stage: build
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+secret_detection:
+  stage: quality
+  image:
+    name: zricethezav/gitleaks:v8.30.1
+    entrypoint: [""]
+  before_script: []
+  script:
+    # --redact: a found secret must not be readable in the job log
+    - gitleaks git . --no-banner --redact
+sast:
+  stage: quality
+  image:
+    name: semgrep/semgrep:1.190.0
+    entrypoint: [""]
+  before_script: []
+  script:
+    # Semgrep skips the scripts in .astro files, so it gets them as .ts with the same line numbers
+    - |
+      find src -name '*.astro' | while read -r f; do
+        mkdir -p "/tmp/astro/$(dirname "$f")"
+        awk -f scripts/astro-scripts.awk "$f" > "/tmp/astro/$f.ts"
+      done
+    # legacy/ is only a reference and never deployed
+    - semgrep scan --config p/default --metrics=off --exclude legacy --error . /tmp/astro

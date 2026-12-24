@@ -1,0 +1,43 @@
+---
+// Whether telemetry arrives (docs/tasks/060-claude-telemetrie-status.md). Sits in the admin block of Settings.astro
+// and reads only while it is on screen. The rows are public, so showing it only to Dima is about clutter, not secrecy.
+interface Props {
+  slug: string;
+  timezone: string;
+}
+const { slug, timezone } = Astro.props;
+---
+
+<div class="tstat" id="tstat" data-slug={slug} data-tz={timezone}>
+  <h4 class="title-3">Telemetrie</h4>
+  <p class="pill caption-4" role="status"><span class="dot" aria-hidden="true"></span><span id="tstat-head">Wird abgerufen.</span></p>
+  <dl class="vals">
+    <div><dt class="caption-4">Quelle</dt><dd class="body-5" id="tstat-source">·</dd></div>
+    <div><dt class="caption-4">Neueste Zeile</dt><dd class="body-5 mono" id="tstat-at">·</dd></div>
+    <div><dt class="caption-4">Alter</dt><dd class="body-5 mono" id="tstat-age">·</dd></div>
+    <div><dt class="caption-4">Zeilen in 10 min</dt><dd class="body-5 mono" id="tstat-recent">·</dd></div>
+  </dl>
+</div>
+
+<script>
+  import { startTelemetryStatus } from "./telemetry-status";
+  const root = document.getElementById("tstat");
+  if (root) startTelemetryStatus(root);
+</script>
+
+<style>
+  .tstat { display: flex; flex-direction: column; gap: var(--s100); padding-top: var(--s200); }
+  h4 { margin: 0; }
+  .pill { align-self: flex-start; margin: 0; }
+  .tstat .pill.ok .dot { background: var(--good); }
+  .tstat .pill.warn .dot { background: var(--warn); }
+  .tstat .pill.bad .dot { background: var(--bad); }
+  .vals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s100); margin: 0; }
+  .vals div { min-width: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) {
+    .vals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

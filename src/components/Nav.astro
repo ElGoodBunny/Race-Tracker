@@ -1,0 +1,86 @@
+---
+// Navigation bar with the current section and a full height menu below 900 px (docs/tasks/033-claude-navigation.md).
+// Markup and look from .nav-wrap and #mnav in legacy/hamburg-2026.html, glass as in docs/DESIGN.md.
+// The main action is kept current by hero.ts, like the one in the hero.
+interface Props {
+  brand: string;
+  cta: { label: string; href: string };
+}
+const { brand, cta } = Astro.props;
+const links = [
+  { id: "live", label: "Live" },
+  { id: "spots", label: "An der Strecke" },
+  { id: "pinnwand", label: "Pinnwand" },
+  { id: "ergebnis", label: "Zeiten" },
+  { id: "faq", label: "FAQ" },
+];
+---
+
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Hauptnavigation">
+    <a class="brand title-3" href="#hero" aria-label={`${brand}, zum Anfang`}>
+      <span>{brand}</span>
+    </a>
+    <ul class="nav-links">
+      {links.map((l) => <li><a class="title-4" href={`#${l.id}`} data-spy={l.id}>{l.label}</a></li>)}
+    </ul>
+    <a class="nav-cta button-sm" data-cta href={cta.href}><span data-cta-label>{cta.label}</span></a>
+    <button class="menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="mnav" aria-label="Menü öffnen"><i></i><i></i></button>
+  </nav>
+</header>
+<div class="mnav" id="mnav" hidden>
+  <ul>
+    {links.map((l) => <li><a href={`#${l.id}`}>{l.label}</a></li>)}
+  </ul>
+</div>
+
+<script>
+  import { startNav } from "./nav";
+  startNav();
+</script>
+
+<style>
+  .nav-wrap { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding-top: env(safe-area-inset-top, 0px); background: var(--nav-bg); border-bottom: 1px solid var(--glass-edge); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  .nav { display: flex; align-items: center; gap: var(--s300); max-width: 1220px; height: 52px; margin-inline: auto; padding-inline: calc(var(--s300) + env(safe-area-inset-left, 0px)) calc(var(--s300) + env(safe-area-inset-right, 0px)); }
+  .brand { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-decoration: none; white-space: nowrap; font-weight: 600; letter-spacing: -0.01em; }
+  .nav-links { display: flex; gap: var(--s300); list-style: none; margin: 0; padding: 0; }
+  .nav-links a { display: block; padding: var(--s100) 0; color: var(--glass-muted); font-weight: 400; text-decoration: none; transition: color var(--t-color) var(--ease); }
+  .nav-links a:hover, .nav-links a[aria-current="true"] { color: var(--ink); }
+  .nav-links a[aria-current="true"] { text-decoration: underline 2px var(--link); text-underline-offset: 8px; }
+  .nav-cta { display: inline-flex; align-items: center; padding: var(--s50) var(--s100); border-radius: 9999px; background: var(--accent); color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
+  .nav-cta:hover { background: color-mix(in srgb, var(--accent) 88%, #000000); }
+  .menu-toggle { display: none; flex: none; position: relative; width: 44px; height: 44px; margin-right: calc(-1 * var(--s100)); border: 0; border-radius: 9999px; background: transparent; cursor: pointer; transition: background-color var(--t-color) var(--ease); }
+  .menu-toggle:hover { background: var(--surface-2); }
+  .menu-toggle i { position: absolute; left: 13px; right: 13px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform var(--t-move) var(--ease); }
+  .menu-toggle i:first-child { top: 17px; }
+  .menu-toggle i:last-child { top: 25px; }
+  .menu-toggle[aria-expanded="true"] i:first-child { transform: translateY(4px) rotate(45deg); }
+  .menu-toggle[aria-expanded="true"] i:last-child { transform: translateY(-4px) rotate(-45deg); }
+  .mnav { position: fixed; inset: 0; z-index: 65; overflow-y: auto; background: var(--bg); padding: calc(var(--s800) + env(safe-area-inset-top, 0px)) calc(var(--s300) + env(safe-area-inset-right, 0px)) var(--s400) calc(var(--s300) + env(safe-area-inset-left, 0px)); opacity: 0; transition: opacity var(--t-move) var(--ease); }
+  .mnav[hidden] { display: none; }
+  .mnav:global(.open) { opacity: 1; }
+  .mnav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s75); }
+  .mnav a { display: block; padding: var(--s100) 0; color: var(--ink); text-decoration: none; font-size: 30px; line-height: 36px; font-weight: 600; opacity: 0; transform: translateY(24px); transition: opacity var(--t-move) var(--ease), transform var(--t-move) var(--ease); }
+  .mnav:global(.open) a { opacity: 1; transform: none; }
+  .mnav:global(.open) li:nth-child(2) a { transition-delay: 40ms; }
+  .mnav:global(.open) li:nth-child(3) a { transition-delay: 80ms; }
+  .mnav:global(.open) li:nth-child(4) a { transition-delay: 120ms; }
+  .mnav:global(.open) li:nth-child(5) a { transition-delay: 160ms; }
+  @media (max-width: 900px) {
+    .nav-links, .nav-cta { display: none; }
+    .menu-toggle { display: block; }
+    /* No blur over the full width of the phone, that is expensive above the 3D view (docs/DESIGN.md). */
+    .nav-wrap { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  /* In line with .wrap, which has 16px at the sides below 640px. */
+  @media (max-width: 639px) {
+    .nav { padding-inline: calc(var(--s200) + env(safe-area-inset-left, 0px)) calc(var(--s200) + env(safe-area-inset-right, 0px)); }
+    .mnav { padding-inline: var(--s200); }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .nav-wrap { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .menu-toggle i, .mnav, .mnav a { transition: none; }
+  }
+</style>
