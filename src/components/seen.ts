@@ -1,5 +1,7 @@
 // Browser side of Seen.astro (docs/tasks/026-claude-gesehen.md). Same guest and same connection as pinboard and spots.
+// Only for admins and crew with an own spot near the runner. That decides what is shown, the database decides who may write.
 import { fmtKm } from "../lib/format";
+import { loadRole } from "../lib/live/admin";
 import { guestStore } from "../lib/live/page";
 import { reportSeen, sightingKm } from "../lib/live/seen";
 import { isMine, type RacePlan } from "../lib/live/spots";
@@ -25,17 +27,30 @@ export async function startSeen(root: HTMLElement): Promise<void> {
   let state: LiveState = emptyState();
   const live = followRace(slug, plan);
   let busy = false;
+  /** Id of the admin or crew member signed in here. */
+  let reporter: string | null = null;
 
   /** null while the button is hidden. Computed at the moment of the report, the name prompt can take a while. */
   function currentKm(): number | null {
-    const me = guests.get()?.id ?? null;
-    const est = live.at(Date.now());
-    const mine = state.spots.filter((s) => isMine(s, me));
-    return sightingKm(est, mine, state.race?.distance_km || plan.distanceKm);
+    const me = guests.get()?.id;
+    if (!me || me !== reporter) return null;
+    return sightingKm(live.at(Date.now()), state.spots.filter((s) => isMine(s, me)));
   }
 
   function render() {
     root.hidden = state.status === "loading" || currentKm() == null;
+  }
+
+  async function checkRole() {
+    const { data } = await db.auth.getSession();
+    const user = data.session?.user;
+    // Anonymous guests are never crew, so most visitors cost no request.
+    if (!user || user.is_anonymous) reporter = null;
+    else if (user.id !== reporter) {
+      const role = await loadRole(db, slug);
+      reporter = role.admin || role.crew ? user.id : null;
+    }
+    render();
   }
 
   function setBusy(on: boolean) {
@@ -67,7 +82,7 @@ export async function startSeen(root: HTMLElement): Promise<void> {
   const prompt = guestPrompt($<HTMLFormElement>("seen-guest"), db, setBusy);
   btn.addEventListener("click", () => report());
 
-  guests.on(render);
+  guests.on(() => void checkRole());
   guests.load().catch(() => {});
   live.watch(db, (s) => {
     state = s;

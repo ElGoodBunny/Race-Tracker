@@ -45,3 +45,31 @@ test("Vor dem Rennen: der Probelauf gibt sich nicht als Messung aus", async ({ p
   await expect(page.locator("#hud-dot")).toBeHidden();
   await expect(page.locator("#spot-form")).toBeVisible();
 });
+
+test("Ich sehe Dima gerade: nur für die Crew mit eigenem Spot in der Nähe, Gäste sehen den Knopf nicht", async ({ page, browser }) => {
+  const me = "00000000-0000-4000-9000-000000000001";
+  const open = async (p: typeof page, user: Record<string, unknown>, crew: boolean) => {
+    const project = await fakeProject(p);
+    await project.signIn(me, user);
+    project.functions.is_crew = crew;
+    project.tables.profiles = [{ id: me, display_name: "Anna" }];
+    project.tables.spots = [project.spot(1, "Weit weg", 30, me)];
+    await p.goto(`/${SLUG}`);
+    await expect(p.locator("#next-who")).toHaveText("Bei dir", { timeout: 20_000 });
+    return project;
+  };
+  const crew = await open(page, { is_anonymous: false, email: "crew@example.org" }, true);
+  await expect(page.locator("#who")).toContainText("Crew");
+  await expect(page.locator("#seen-btn")).toBeHidden();
+  crew.change("spots", "INSERT", crew.spot(2, "Hier", 13, me));
+  await expect(page.locator("#seen-btn")).toBeVisible();
+
+  for (const user of [{ is_anonymous: true }, { is_anonymous: false, email: "gast@example.org" }]) {
+    const other = await browser.newPage();
+    const guest = await open(other, user, false);
+    guest.change("spots", "INSERT", guest.spot(2, "Hier", 13, me));
+    await expect(other.locator("#next-where")).toHaveText("km 13,0");
+    await expect(other.locator("#seen-btn")).toBeHidden();
+    await other.close();
+  }
+});

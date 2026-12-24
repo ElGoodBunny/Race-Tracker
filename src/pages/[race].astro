@@ -72,7 +72,7 @@ const owner = ownerOf(race.runner);
       <a class="btn primary lg button-lg" id="hero-cta" data-cta href={cta.href}><span id="hero-cta-label" data-cta-label>{cta.label}</span></a>
       <a class="more-link button-lg" href="/">Alle Rennen<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg></a>
     </div>
-    <p class="proof body-6" id="hero-proof" hidden={done}>Geschätzt aus der Startzeit und euren Sichtungen.</p>
+    <p class="proof body-6" id="hero-proof" hidden={done}>Geschätzt aus Startzeit, Zwischenzeiten und Sichtungen.</p>
     <dl class="facts">
       <div><dt class="body-6">Distanz</dt><dd class="heading-3 mono">{fmtKm(race.distanceKm, 1)} km</dd></div>
       <div id="hero-bib" hidden={!race.bib}><dt class="body-6">Startnummer</dt><dd class="heading-3 mono">{race.bib}</dd></div>

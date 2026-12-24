@@ -40,7 +40,7 @@ export function startHero(root: HTMLElement): void {
     const f = finalText(est.phase);
     if (finalTitle) finalTitle.textContent = f.title;
     if (finalSub) finalSub.textContent = f.sub;
-    proof.textContent = est.live ? (est.live.measured ? "Live gemessen, direkt von unterwegs." : "Gerade ohne Live-Daten, geschätzt ab der letzten Messung.") : "Geschätzt aus der Startzeit und euren Sichtungen.";
+    proof.textContent = est.live ? (est.live.measured ? "Live gemessen, direkt von unterwegs." : "Gerade ohne Live-Daten, geschätzt ab der letzten Messung.") : "Geschätzt aus Startzeit, Zwischenzeiten und Sichtungen.";
     // At the finish the time is real, not estimated.
     proof.hidden = est.phase === "done";
     // The bib from the settings (docs/tasks/032-claude-einstellungen.md) wins over the content file.

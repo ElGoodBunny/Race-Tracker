@@ -39,7 +39,6 @@ Taste Engine (fünf Suchen, keine Extraktion) und Web:
 Opus 5.6 hat den Code gegengelesen, Fable 5.2 die neuen Bilder beurteilt: Hierarchie 6 auf 8, Nutzen am Renntag 5 auf 8, Layout 6 auf 7, Eigenständigkeit 6 auf 7. Typografie (8), Farbe (8) und Vertrauen (6) blieben gleich. Danach behoben: "etwa" vor der Ankunft, passierte Spots vom Balken genommen, Balken im Ziel weg, lange Namen auf schmalen Handys, "jetzt" nach überschrittener Prognose, kein Springen beim Laden am Renntag.
 
 ## Bewusst nicht gemacht
-- Knopf "Ich sehe Dima gerade" nur in der Nähe des eigenen Spots zeigen: ändert, wer melden darf. Entscheidet Dima
 - Form der Strecke als Zeichen im Hero, Zwischenzeiten im Ziel weiter nach oben: möglich, aber nicht einstimmig
 - Klebende Statusleiste am Handy: Glas über die volle Breite vor der 3D-Ansicht ist teuer
 
@@ -47,3 +46,4 @@ Opus 5.6 hat den Code gegengelesen, Fable 5.2 die neuen Bilder beurteilt: Hierar
 - "Alle Rennen" steht am Handy live nur im Menü, dort ist es neu
 - Den eigenen Spot erkennt die Seite an der Anmeldung im Browser. Auf einem anderen Gerät steht dort der nächste Spot
 - Bilder mit Testdaten: `2026-12-24-taste-engine/`, links vorher, rechts nachher
+- Wer "Ich sehe Dima gerade" tippen darf, steht in `2026-12-24-sichtungen-crew.md`.
