@@ -252,7 +252,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-km", fmtKm(s.km));
     el("hud-progress").style.transform = `scaleX(${Math.min(1, s.km / total)})`;
     const place = passedLandmark(race.course, s.km);
-    put("hud-place", [done ? "im Ziel" : s.t <= 0 ? "vor dem Start" : "läuft", !done && s.t > 0 && place ? `hinter ${place}` : ""].filter(Boolean).join(", "));
+    // On the race page the recording must not read like the race: no "läuft" and no "gemessen, vor 1 s" (docs/decisions/2026-12-24-taste-engine.md).
+    const replaying = !!stage.dataset.live && !liveOn();
+    put("hud-place", [done ? "im Ziel" : s.t <= 0 ? "vor dem Start" : replaying ? "" : "läuft", !done && s.t > 0 && place ? `hinter ${place}` : ""].filter(Boolean).join(", "));
     put("hud-pace", s.pace ? `${fmtPace(s.pace)} /km` : "k. A.");
     put("hud-avg", s.km >= 0.2 ? `${fmtPace(s.t / s.km)} /km` : "k. A.");
     put("hud-cad", s.cad ? `${Math.round(s.cad)} spm` : "k. A.");
@@ -268,7 +270,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
     // the HUD counts from the newest known point to now (048).
     const age = live && live.finishedMs == null ? (newestT == null ? undefined : Math.max(0, (Date.now() - live.startMs) / 1000 - newestT)) : s.age;
-    putMixed("hud-quality-text", measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
+    putMixed("hud-quality-text", replaying ? (ownReplay ? "Aufzeichnung" : "Probelauf") : measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
+    if (el("hud-dot").hidden !== replaying) el("hud-dot").hidden = replaying;
     el("hud-dot").classList.toggle("estimated", !measured);
     // Set only on a change, a new hidden would restart the pulse every frame.
     const dot = liveDot({ live: liveOn(), finished: live?.finishedMs != null, done, measured });

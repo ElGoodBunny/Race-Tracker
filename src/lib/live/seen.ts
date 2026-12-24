@@ -1,28 +1,24 @@
 // "Ich sehe Dima gerade" (docs/tasks/026-claude-gesehen.md): a sighting is a checkpoint with src 'seen'.
-// Time, author and owner are set by the database, never by the client. Security comes from RLS.
+// Time, author and owner are set by the database, never by the client. Security comes from RLS: only admins and the crew
+// of the race may write one (docs/decisions/2026-12-24-sichtungen-crew.md).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Estimate } from "../estimate";
 import { errorText } from "./errors";
 
 type Result = { error?: string };
-/** The legacy page took the own spot if it was closer than this to the estimate. */
-const SPOT_RADIUS_KM = 2.5;
-/** The database wants km > 0. */
-const KM_MIN = 0.1;
+/** Twice the 2.5 km of the legacy page: a sighting helps most when the estimate is off, and then the own spot is further away. */
+const SPOT_RADIUS_KM = 5;
 
 /**
- * Where the sighting goes, as in the legacy page: the nearest own spot within 2.5 km, otherwise the estimate rounded to 0.1 km.
- * null outside "run" and "arriving", the legacy page hid the button then.
+ * Where the sighting goes: the nearest own spot within 5 km of the estimate. null without one, the button is hidden then:
+ * from elsewhere a tap would only confirm the estimate with itself. Also null outside "run" and "arriving".
  */
-export function sightingKm(est: Pick<Estimate, "phase" | "km">, mySpots: { km: number }[], distanceKm: number): number | null {
+export function sightingKm(est: Pick<Estimate, "phase" | "km">, mySpots: { km: number }[]): number | null {
   if (est.phase !== "run" && est.phase !== "arriving") return null;
   const near = mySpots
     .filter((s) => Math.abs(s.km - est.km) < SPOT_RADIUS_KM)
     .sort((a, b) => Math.abs(a.km - est.km) - Math.abs(b.km - est.km))[0];
-  const km = near ? near.km : Math.round(est.km * 10) / 10;
-  // The last tenth inside the race: 42.195 rounded would be 42.2, which the database rejects.
-  const max = Math.floor(distanceKm * 10 + 1e-9) / 10;
-  return Math.min(max, Math.max(KM_MIN, km));
+  return near ? near.km : null;
 }
 
 export async function reportSeen(client: SupabaseClient, slug: string, km: number): Promise<Result> {

@@ -33,13 +33,14 @@ export function startHero(root: HTMLElement): void {
     const v = statusView(est, { now, tz, targetSec: state.race?.target_sec || plan.targetSec, distanceKm: state.race?.distance_km || plan.distanceKm, runner: state.race?.runner_name || "Dima" });
     pill.className = `pill caption-4 ${v.tone}`.trim();
     phase.textContent = v.phaseText;
+    root.dataset.phase = est.phase;
     const a = heroAction(est.phase);
     for (const c of ctas) c.href = a.href;
     for (const l of labels) l.textContent = a.label;
     const f = finalText(est.phase);
     if (finalTitle) finalTitle.textContent = f.title;
     if (finalSub) finalSub.textContent = f.sub;
-    proof.textContent = est.live ? (est.live.measured ? "Live gemessen, direkt von unterwegs." : "Gerade ohne Live-Daten, geschätzt ab der letzten Messung.") : "Geschätzt aus der Startzeit und euren Sichtungen.";
+    proof.textContent = est.live ? (est.live.measured ? "Live gemessen, direkt von unterwegs." : "Gerade ohne Live-Daten, geschätzt ab der letzten Messung.") : "Geschätzt aus Startzeit, Zwischenzeiten und Sichtungen.";
     // At the finish the time is real, not estimated.
     proof.hidden = est.phase === "done";
     // The bib from the settings (docs/tasks/032-claude-einstellungen.md) wins over the content file.
