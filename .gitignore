@@ -14,3 +14,9 @@ supabase/.temp/
 test-results/
 playwright-report/
 .wrangler/
+
+# Connect IQ data field: build output, URL and token, developer key
+watch/bin/
+watch/secrets/Config.mc
+*.der
+*.pem

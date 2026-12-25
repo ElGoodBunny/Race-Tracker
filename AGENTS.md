@@ -144,6 +144,7 @@ Roadmap: <Phase und Schritt>
 - 067 Elbphilharmonie (Hamburg-Wahrzeichen): claude, erledigt, `docs/tasks/067-claude-elbphilharmonie.md`
 - 071 Revision vor der Beta: claude, erledigt, `docs/decisions/2026-12-02-revision.md`
 - 072 Handy als Quelle, Backup zu LiveTrack (Phase 2b): claude, erledigt, `docs/tasks/072-claude-handy-quelle.md`
+- 073 Connect-IQ-Datenfeld, Uhr als Quelle mit Puls (Phase 2b): claude, blockiert, `docs/tasks/073-claude-connectiq-datenfeld.md`
 - 074 Puls und Splits über einen Quellenwechsel behalten (Phase 2b): claude, erledigt, `docs/tasks/074-claude-quellenwahl.md`
 - 075 Tor-Skript (Arbeitsweise, `docs/decisions/2026-12-18-agentensystem.md`): claude, erledigt, `docs/tasks/075-claude-tor-skript.md`
 - 076 Rollen und Vorlage (Arbeitsweise): claude, erledigt, `docs/tasks/076-claude-rollen.md`
