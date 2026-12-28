@@ -7,7 +7,7 @@ const NOW_S = 13_860;
 const ARRIVED_S = 42.195 * 300;
 
 /** Signed in as admin, with the watch over the whole race and what the page sends to set_race_times. */
-async function openSettings(page: Page, race: object, rowsTo = NOW_S) {
+async function openSettings(page: Page, race: object, rowsTo = NOW_S, rowsLoaded?: Promise<void>) {
   const project = await fakeProject(page);
   const mat = Date.now() - NOW_S * 1000;
   const iso = (sec: number) => new Date(mat + sec * 1000).toISOString();
@@ -25,10 +25,14 @@ async function openSettings(page: Page, race: object, rowsTo = NOW_S) {
     // Like the database, the page hears of it through Realtime.
     project.change("races", "UPDATE", { ...project.tables.races[0], actual_start: b.start_at, finished_at: b.finish_at });
   });
+  if (rowsLoaded) await page.route(/\/rest\/v1\/telemetry/, async (route) => {
+    await rowsLoaded;
+    await route.fallback();
+  });
   await page.goto(`/${SLUG}#einstellungen`);
-  await expect(page.locator("#go-btn")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#go-btn")).toBeEnabled({ timeout: 20_000 });
   // Card and buttons share the rows: once the card counts from them, they are there.
-  await expect(page.locator("#status-basis")).toContainText(/Letzte Messung|Zuletzt gemessen/, { timeout: 20_000 });
+  if (!rowsLoaded) await expect(page.locator("#status-basis")).toContainText(/Letzte Messung|Zuletzt gemessen/, { timeout: 20_000 });
   const clock = (s: number) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(mat + s * 1000);
   return { project, sent, iso, clock };
 }
@@ -47,6 +51,48 @@ test("Startknopf auf einer Seite, die den Start vom Server noch nicht kennt: er 
   await page.locator("#go-btn").click();
   await expect(page.locator("#run-hint")).toHaveText(`Die Startzeit stand schon fest: ${clock(12)} Uhr.`);
   expect(sent).toEqual([{ start: 12, finish: null }]);
+});
+
+test("Zielknopf auf einer Seite, die Start und Ziel vom Server noch nicht kennt: beides bleibt, wie es ist", async ({ page }) => {
+  const { project, sent, iso, clock } = await openSettings(page, {}, 9000);
+  project.tables.races = [{ ...project.tables.races[0], actual_start: iso(12), finished_at: iso(12_660) }];
+  await page.locator("#fin-btn").click();
+  await page.locator("#fin-btn").click();
+  await expect(page.locator("#run-hint")).toHaveText(`Das Ziel stand schon fest: ${clock(12_660)} Uhr.`);
+  expect(sent).toEqual([{ start: 12, finish: 12_660 }]);
+});
+
+test("Zielknopf, bevor die Messdaten geladen sind: der zweite Tipp fragt noch einmal, jetzt mit der gemessenen Ankunft", async ({ page }) => {
+  let release = () => {};
+  const loaded = new Promise<void>((r) => (release = r));
+  const { sent } = await openSettings(page, {}, NOW_S, loaded);
+  const finish = page.locator("#fin-btn");
+  const hint = page.locator("#run-hint");
+  await finish.click();
+  await expect(hint).toHaveText("Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
+  release();
+  await expect(page.locator("#status-basis")).toContainText("Letzte Messung", { timeout: 10_000 });
+  await finish.click();
+  await expect(hint).toContainText("Nach den Messdaten warst du um");
+  expect(sent).toEqual([]);
+  await finish.click();
+  await expect(hint).toHaveText("Im Ziel eingetragen.");
+  expect(Math.abs(sent[0].finish! - ARRIVED_S)).toBeLessThan(5);
+});
+
+test("Offene Frage am Zielknopf: ein anderer Knopf oder ein Ziel von woanders schließt sie", async ({ page }) => {
+  const { project, iso, clock } = await openSettings(page, {}, 1680);
+  const finish = page.locator("#fin-btn");
+  const hint = page.locator("#run-hint");
+  await finish.click();
+  await page.locator("#go-btn").click();
+  await expect(hint).toHaveText(`Startzeit aus den Messdaten übernommen: ${clock(0)} Uhr.`);
+  await expect(finish).toHaveText("Ich bin im Ziel");
+  await finish.click();
+  await expect(finish).toHaveText("Wirklich im Ziel?");
+  project.change("races", "UPDATE", { ...project.tables.races[0], finished_at: iso(12_660) });
+  await expect(finish).toHaveText("Ich bin im Ziel");
+  await expect(hint).toHaveText("");
 });
 
 test("Zielknopf zwanzig Minuten nach der Linie: fragt nach, trägt die gemessene Ankunft ein und lässt sich zurücknehmen", async ({ page }) => {

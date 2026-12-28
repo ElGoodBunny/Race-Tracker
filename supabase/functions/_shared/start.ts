@@ -18,7 +18,7 @@ export const SOURCES = ["livetrack", "connectiq", "phone"];
 const LINE_KM = 0.05;
 /** Without a point at the line the way since the mat is only extrapolated, so the first one may be this far (km) at most. */
 const JOIN_KM = 1;
-/** Only this part of the course is searched. No later part comes near it, so the block next to km 19 in Barcelona is no trap. */
+/** Only this part of the course is searched. In Barcelona no later part comes near it, so the block next to km 19 is no trap. */
 const HEAD_KM = 2.5;
 /** Further off the course (m) nobody is running the race. */
 const NEAR_M = 50;
@@ -27,7 +27,7 @@ const WALK_PACE = 600;
 
 /**
  * Wall time (ms) of the start mat, null while the positions do not show it. The runner has to have run runKm along the
- * first stretch since. The last such way counts: before it may come a warm-up. Rows before fromMs do not count.
+ * first stretch since. Back at the line it starts anew: that was a warm-up. Rows before fromMs do not count.
  */
 export function startPass(rows: readonly PositionRow[], course: CourseLine, fromMs: number, runKm: number): number | null {
   for (const source of SOURCES) {
@@ -71,6 +71,8 @@ function passOf(rows: readonly PositionRow[], course: CourseLine, fromMs: number
     if (p.km <= LINE_KM) {
       line = { at, km: p.km };
       first = null;
+      // Anywhere behind the line is km 0 too, for example later in the race the street next to the start.
+      if (p.off <= NEAR_M) mat = null;
       continue;
     }
     first ??= { at, km: p.km, counts: !!line || p.km <= JOIN_KM };

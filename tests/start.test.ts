@@ -70,6 +70,19 @@ describe("startPass", () => {
     expect(off(startPass(gps(warm, at(1.5), km), barcelona, FROM, 1))).toBeLessThan(15);
   });
 
+  it("a warm-up and back does not count at the line either: the tap on the mat stays the start, and the race still gives the mat", () => {
+    for (const far of [0.2, 0.4, 1.2, 2.7]) {
+      const turn = PLANNED + far * 390_000;
+      // Out at 6:30, back at 6:30, then 100 m behind the line until the wave goes.
+      const km = (ms: number) => (ms < turn ? (ms - PLANNED) / 390_000 : ms < MAT - 60_000 ? Math.max(-0.1, far - (ms - turn) / 390_000) : ms < MAT ? -0.1 + (ms - MAT + 60_000) / 600_000 : running(ms));
+      const rows = gps(PLANNED, at(1.5), km);
+      const known = (ms: number) => rows.filter((r) => Date.parse(r.recorded_at) <= ms);
+      for (const ms of [MAT - 300_000, MAT, MAT + 5000]) expect(startPass(known(ms), barcelona, FROM, 0.1), `${far} km out`).toBeNull();
+      expect(off(startPass(known(at(0.5)), barcelona, FROM, 0.1)), `${far} km out`).toBeLessThan(15);
+      expect(off(startPass(rows, barcelona, FROM, 1)), `${far} km out`).toBeLessThan(15);
+    }
+  });
+
   it("watch started after the mat: extrapolated within the first km, nothing after that", () => {
     expect(off(startPass(gps(at(0.6), at(2), running), barcelona, FROM, 1))).toBeLessThan(15);
     expect(startPass(gps(at(1.2), at(12), running), barcelona, FROM, 1)).toBeNull();

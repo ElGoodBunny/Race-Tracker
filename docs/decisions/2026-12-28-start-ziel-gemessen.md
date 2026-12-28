@@ -9,12 +9,13 @@ Datum: 2026-12-28. Anlass: Prüfung vor dem Renntag, drei schwere Funde. Ergänz
 ## Entscheidung
 Startmatte und Ziellinie liegen fest, und die Uhr misst, wann Dima dort ist. Diese Zeiten zählen vor dem Moment, in dem jemand tippt.
 
-- **Startmatte** (`startPass` in `supabase/functions/_shared/start.ts`, für Seite und Function): die Zeit, zu der Dima auf dem ersten Stück der Strecke km 0 passiert hat, zurückgerechnet aus Uhr oder Handy, nie aus einem Replay. Geprüft werden nur die ersten 2,5 km, höchstens 50 m neben der Strecke und schneller als 10:00 pro km. Das hält den Startblock neben km 19 heraus. Punkte zählen ab 10 min vor dem geplanten Start. Wer mehrmals losläuft, für den gilt das letzte Mal.
-- **Ohne Druck** setzt die Function `milestones` den Start, sobald 1 km gemessen ist. Er steht dann in `races` wie ein gedrückter, also stimmen auch Laufzeit und Prognose auf der Seite, und die Meldungen laufen los. Ein Druck oder ein Ziel dazwischen gewinnt.
+- **Startmatte** (`startPass` in `supabase/functions/_shared/start.ts`, für Seite und Function): die Zeit, zu der Dima auf dem ersten Stück der Strecke km 0 passiert hat, zurückgerechnet aus Uhr oder Handy, nie aus einem Replay. Geprüft werden nur die ersten 2,5 km, höchstens 50 m neben der Strecke und schneller als 10:00 pro km. Das hält den Startblock neben km 19 heraus. Punkte zählen ab 10 min vor dem geplanten Start. Wer zurück an der Linie ist, für den beginnt alles neu, das war dann Warmlaufen.
+- **Ohne Druck** setzt die Function `milestones` den Start, sobald 1 km gemessen ist. Er steht dann in `races` wie ein gedrückter, also stimmen auch Laufzeit und Prognose auf der Seite, und die Meldungen laufen los. Ein Druck oder ein Ziel dazwischen gewinnt. Ist der neueste Punkt älter als 2 min, setzt sie nichts, damit ein Zurücksetzen nach dem Lauf hält.
 - **Startknopf:** übernimmt die gemessene Matte, wenn schon 100 m gelaufen sind, sonst den Moment des Tippens. Steht in der Datenbank schon ein Start, bleibt er.
-- **Zielknopf:** fragt nach, wie das Zurücksetzen, und zeigt dabei die gemessene Ankunft. Der zweite Tipp trägt sie ein. Gibt es keine, zählt der Moment des Tippens. Fehlen nur die letzten 500 m, wird die Ankunft mit dem gemessenen Tempo hochgerechnet. Fehlt der Start, kommt die gemessene Matte dazu.
-- **"Ziel zurücknehmen"** löscht nur das Ziel. Bisher ging das nur zusammen mit dem Start.
-- **3D-Ansicht:** Der erste Punkt zählt sofort, wenn davor nur aus dem geplanten Start geschätzt wurde. Nach Sichtungen, offiziellen Zeiten und Löchern blendet sie weiter über.
+- **Zielknopf:** fragt nach, wie das Zurücksetzen, und zeigt dabei die gemessene Ankunft. Der zweite Tipp trägt sie ein. Gibt es keine, zählt der Moment des Tippens. Fehlen nur die letzten 500 m, wird die Ankunft mit dem gemessenen Tempo hochgerechnet. Fehlt der Start, kommt die gemessene Matte dazu. Steht in der Datenbank schon ein Ziel, bleibt es. Kommen die Messdaten erst nach dem ersten Tipp an, fragt der Knopf noch einmal.
+- **Ankunft:** zählt aus Uhr und Handy zusammen, wie die Meldungen. Schläft das Handy am Ziel oder kommt danach noch eine Sichtung, bleibt es bei der Zeit der Uhr. Wer hinter der Linie steht, dessen Standzeit zählt nicht mit.
+- **"Ziel zurücknehmen"** löscht nur das Ziel. Bisher ging das nur zusammen mit dem Start. Die Zielmeldung wird dabei wieder frei, sonst käme beim echten Ziel keine.
+- **3D-Ansicht:** Der erste Punkt zählt sofort, wenn davor nur aus dem geplanten Start geschätzt wurde. Mit gedrücktem Start, nach Sichtungen, offiziellen Zeiten und Löchern blendet sie weiter über.
 - **Knöpfe lesen vorher nach:** `set_race_times` ersetzt Start und Ziel zusammen. Kennt eine offene Seite den Start vom Server noch nicht, hätte der Zielknopf ihn gelöscht.
 
 Verworfen: den Start schon nach 100 m vom Server setzen. Dann reicht ein lockeres Warmlaufen über die Linie. Am Knopf sind 100 m richtig, weil Dima dort selbst sagt, dass er gestartet ist.
@@ -24,7 +25,11 @@ Erst die Function `milestones` und der neue Zeitplan, dann die Seite. SQL in `do
 
 ## Grenzen
 - Bis zum ersten Punkt der Uhr hilft nur der geplante Start. Steht dort der erste Start des Rennens statt der eigenen Welle, zeigt die Seite bis dahin Kilometer, die niemand läuft. Unter dem Feld steht jetzt, welche Zeit gemeint ist.
-- Läuft sich Dima mit laufender Uhr über 1 km auf der Strecke warm, gilt das als Start. "Start und Ziel zurücksetzen" behebt es: Eine Minute später setzt der Server den richtigen.
-- Startet die Uhr erst nach km 1, gibt es keine gemessene Matte. Ein später Druck setzt dann weiter den Moment des Tippens.
+- Läuft sich Dima mit Uhr oder Handy über 1 km am Stück auf der Strecke warm, gilt das als Start, und die Startmeldung geht raus. Zurücksetzen hilft, sobald er wieder an der Linie ist. Den richtigen Start setzt dann der Knopf oder der Server nach dem ersten Kilometer des Rennens.
+- Endet die Aufzeichnung beim Warmlaufen draußen auf der Strecke und beginnt an der Matte neu, sieht der Knopf in den ersten Sekunden noch das Warmlaufen. Nach etwa 25 s stimmt er.
+- **Nach einer Probe auf der Strecke zuerst den geplanten Start zurückstellen, dann Start und Ziel zurücksetzen.** Andersherum setzt der Server den Start der Probe womöglich gleich wieder, und am Renntag verwirft er dann alle Punkte.
+- Wurde der Start gedrückt und wird mitten im Rennen zurückgesetzt, kommt die letzte Meldung ein zweites Mal. Der gemessene Start weicht um ein paar Sekunden ab und zählt als neuer.
+- Startet die Uhr erst nach km 1, gibt es keine gemessene Matte. Ein später Druck setzt dann weiter den Moment des Tippens. Startet sie kurz nach der Matte und Dima geht die ersten Meter, liegt der Start bis zu gut einer Minute zu spät.
+- Steht er auf den ersten 2,5 km länger als etwa 12 min, erkennt der Server keinen Start. Dann hilft nur der Knopf.
 - Kommt die Matte erst nach einem Druck in die Daten, bleibt der gedrückte Start.
 - Fehlt das letzte Datenpaket und drückt Dima erst über 30 min nach der Ankunft, kommt keine Zielmeldung mehr. Die hochgerechnete Ankunft ist dann keine Neuigkeit.

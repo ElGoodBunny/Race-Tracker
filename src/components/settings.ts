@@ -1,5 +1,7 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { START_SLACK_MS } from "../../supabase/functions/_shared/phone.ts";
+import { startPass } from "../../supabase/functions/_shared/start.ts";
 import { fmtClock, fmtClockSec, fmtDur, fmtKm } from "../lib/format";
 import {
   canFinish,
@@ -21,11 +23,12 @@ import {
   type SettingsInput,
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
-import { guestStore } from "../lib/live/page";
-import type { RacePlan } from "../lib/live/spots";
+import { guestStore, watchRows } from "../lib/live/page";
+import { plannedMs, type RacePlan } from "../lib/live/spots";
 import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
+import type { TelemetryRow } from "../lib/live/telemetry";
 import { fieldErr } from "./guest-prompt";
-import { followRace } from "./live-estimate";
+import { followRace, pageCourse } from "./live-estimate";
 import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
 
@@ -38,6 +41,9 @@ const ARM_MS = 4000;
 const FINISH_ARM_MS = 12_000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
+
+/** So far (km) the measurements must show him on the course before the start button takes the mat from them. */
+const START_RUN_KM = 0.1;
 
 interface Defaults extends RacePlan {
   bib: string;
@@ -85,6 +91,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
 
   const live = followRace(slug, defaults);
   let state: LiveState = emptyState();
+  let rows: TelemetryRow[] = [];
   let role: Role | null = null;
   let busy = false;
   let cfgDirty = false;
@@ -222,18 +229,24 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     say(runHint, r.error ?? to.done, !!r.error);
   }
 
+  /** Wall time in ms of the start mat according to watch or phone, null while they do not show it. */
+  function startedAt(): number | null {
+    const course = pageCourse();
+    return course && startPass(rows, course, plannedMs(state.race, defaults) - START_SLACK_MS, START_RUN_KM);
+  }
+
   // Pressed late the tap would move the start behind him: what watch or phone measured at the mat wins
   // (docs/decisions/2026-12-28-start-ziel-gemessen.md).
   goBtn.addEventListener("click", () => {
     const tap = Date.now();
-    const measured = live.startedAt();
+    const measured = startedAt();
     run((now) =>
       now.start
         ? { ...now, done: `Die Startzeit stand schon fest: ${fmtClockSec(Date.parse(now.start), tz)} Uhr.` }
         : { start: iso(measured ?? tap), finish: null, done: measured ? `Startzeit aus den Messdaten übernommen: ${fmtClockSec(measured, tz)} Uhr.` : "Startzeit gesetzt. Viel Erfolg." },
     );
   });
-  /** The first tap only asks, a second one within armMs runs it. `show` draws the button, asking or not. */
+  /** The first tap only asks, a second one within armMs runs it. `show` draws the button, asking or not. Returns what asks. */
   function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void, armMs = ARM_MS) {
     let timer = 0;
     const ask = (on: boolean) => {
@@ -247,23 +260,31 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
       ask(!sure);
       if (sure) run();
     });
+    return ask;
   }
-  /** Measured arrival the first tap has shown, the second one saves it. */
+  const measuredArrival = () => live.at(Date.now()).live?.arrivedAt ?? null;
+  /** The arrival the first tap has shown, the second one saves it. */
   let arrivedAt: number | null = null;
-  askTwice(
+  const askFinish = askTwice(
     finBtn,
     (asking) => {
       finBtn.textContent = asking ? "Wirklich im Ziel?" : "Ich bin im Ziel";
       if (!asking) return say(runHint, "");
-      arrivedAt = live.at(Date.now()).live?.arrivedAt ?? null;
-      const start = state.race?.actual_start ? Date.parse(state.race.actual_start) : live.startedAt();
+      arrivedAt = measuredArrival();
+      const start = state.race?.actual_start ? Date.parse(state.race.actual_start) : startedAt();
       const net = arrivedAt && start ? `, Zeit ${fmtDur((arrivedAt - start) / 1000)}` : "";
       say(runHint, arrivedAt ? `Nach den Messdaten warst du um ${fmtClockSec(arrivedAt, tz)} Uhr im Ziel${net}. Tipp nochmal, um das einzutragen.` : "Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
     },
     () => {
+      // The rows load page by page. If they came in after the first tap, ask again with the measured time.
+      if (!arrivedAt && measuredArrival()) return askFinish(true);
       const finish = iso(arrivedAt ?? Date.now());
-      const measured = live.startedAt();
-      run((now) => ({ start: now.start ?? (measured ? iso(measured) : null), finish, done: "Im Ziel eingetragen." }));
+      const measured = startedAt();
+      run((now) =>
+        now.finish
+          ? { ...now, done: `Das Ziel stand schon fest: ${fmtClockSec(Date.parse(now.finish), tz)} Uhr.` }
+          : { start: now.start ?? (measured ? iso(measured) : null), finish, done: "Im Ziel eingetragen." },
+      );
     },
     FINISH_ARM_MS,
   );
@@ -388,12 +409,13 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   function showByClock() {
     runOld.hidden = !startExpired(state.race, Date.now());
     finBtn.disabled = busy || !canFinish(state.race, Date.now());
+    // Another button was pressed, or the finish came from elsewhere.
+    if (finBtn.disabled && finBtn.hasAttribute("data-armed")) askFinish(false);
   }
 
   function render() {
     const race = state.race;
     showByClock();
-    // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
     goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
     undoBtn.hidden = !race?.finished_at;
@@ -408,6 +430,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     state = s;
     render();
   });
+  watchRows(db, slug, (r) => (rows = r));
   render();
   window.setInterval(showByClock, CLOCK_MS);
 }

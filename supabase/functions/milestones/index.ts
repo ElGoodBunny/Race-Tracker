@@ -15,6 +15,8 @@ import { RACES } from "./races.ts";
 const WINDOW_MS = 7 * 3600_000 + STALE_S * 1000;
 /** So far (km) the watch must have shown him on the course before the start is set without the button. */
 const START_RUN_KM = 1;
+/** Without a row this fresh he is no longer running: a reset after a rehearsal or the finish has to last. */
+const START_FRESH_MS = 2 * 60_000;
 const PAGE = 1000;
 const PARALLEL = 10;
 
@@ -68,7 +70,9 @@ Deno.serve(async (req) => {
   /** Sets the start the watch measured, as if the button had been pressed on the mat. Null: not over it yet. */
   async function setStart(race: OpenRace): Promise<MilestoneRace | null> {
     const fromMs = Date.parse(race.planned_start) - START_SLACK_MS;
-    const at = startPass(await telemetry(race.slug, new Date(fromMs).toISOString()), lineOf(race.slug), fromMs, START_RUN_KM);
+    const rows = await telemetry(race.slug, new Date(fromMs).toISOString());
+    if (!rows.length || now - Date.parse(rows[rows.length - 1].recorded_at) > START_FRESH_MS) return null;
+    const at = startPass(rows, lineOf(race.slug), fromMs, START_RUN_KM);
     if (at == null) return null;
     // Only while it is still open: a button pressed in the meantime wins.
     const { data, error: e } = await db.from("races").update({ actual_start: new Date(at).toISOString() }).eq("slug", race.slug).is("actual_start", null).is("finished_at", null).select(COLUMNS);
@@ -86,6 +90,8 @@ Deno.serve(async (req) => {
     const points = racePoints(rows, Date.parse(race.actual_start), line, now);
     const m = newestMilestone(race, points, splits.map((s: Split) => ({ ...s, km: Number(s.km) })), now);
     if (!m) return { slug: race.slug, milestone: null };
+    // A finish entered by mistake and taken back again: the real one must still go out.
+    if (m.id !== "finish") await db.from("push_sent").delete().eq("start_at", race.actual_start).eq("milestone", "finish");
 
     // Claims the message for each device first, so two runs at the same time never send it twice.
     const passedAt = new Date(Date.parse(race.actual_start) + m.t * 1000).toISOString();

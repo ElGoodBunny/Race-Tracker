@@ -21,7 +21,7 @@ In dieser Reihenfolge:
 - [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` und `phone` neu deployen, sonst fehlen dort Live-Punkte
 - [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit Uhr und Overland, ausgewertet wie im Januar über Anzeige und Log
 - [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
-- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon

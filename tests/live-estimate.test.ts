@@ -164,6 +164,28 @@ describe("live estimate", () => {
     for (const sec of [12900, 13900, 16000]) expect(Math.abs(arrived(rows, sec)! - finish) / 1000, String(sec)).toBeLessThan(5);
     // Interrupted at km 30: nothing to go by.
     expect(arrived(watch(0, 9000, 300), 13900)).toBeNull();
+    // Nor at km 41: too far from the line to count on.
+    expect(arrived(watch(0, 12300, 300), 13900)).toBeNull();
+  });
+
+  it("the arrival the watch has measured stays when it is stopped: neither the phone nor a sighting from behind the line moves it", () => {
+    const finish = at(300 * DIST);
+    const rows = watch(0, 12720, 300); // stopped a minute after the line
+    const phone = [...watch(0, 6000, 300, "phone"), ...watch(13140, 13380, 300, "phone")]; // asleep from km 20 to 8 min after the line
+    for (const [name, known, cps] of [["phone", [...rows, ...phone], []], ["sighting", rows, [cp(42.1, 12840, "seen")]]] as const) {
+      const est = estimator()(race(), [...cps], known, at(13380));
+      expect(est.phase, name).toBe("arriving");
+      expect(Math.abs(est.finishAt - finish) / 1000, name).toBeLessThan(5);
+      expect(Math.abs(est.live!.arrivedAt! - finish) / 1000, name).toBeLessThan(5);
+    }
+  });
+
+  it("the finish line lies 100 m before the end of the course: standing behind it does not count", () => {
+    const line = DIST - 0.1;
+    const rows = watch(0, 13000, 300).map((r) => ({ ...r, km: Math.min(line, r.km!) }));
+    const est = estimator()(race(), [], rows, at(13300));
+    // The rest of the way is counted on at his pace, not the minutes he stood there.
+    expect(Math.abs(est.live!.arrivedAt! - at(300 * DIST)) / 1000).toBeLessThan(10);
   });
 
   it("the watch was saved before its last batch went out: finish time and arrival stand still", () => {
@@ -314,6 +336,14 @@ describe("wave 50 min after the planned start, nothing pressed (docs/decisions/2
       src.setPoints(rowsToPoints(known(sec), at(0), course, at(sec)), t);
       if (t > WAVE) expect(Math.abs(src.sampleAt(t).km - (t - WAVE) / 320), `${sec} s`).toBeLessThan(0.02);
     }
+  });
+
+  it("with a pressed start the view still fades over to a late first measurement", () => {
+    // 5:40 /km, the first row after five minutes.
+    const rows = watch(300, 1200, 340);
+    const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(race(), [], plan, at(300)), leadS: LIVE_DELAY_S } });
+    src.setPoints(rowsToPoints(rows, at(0), course, at(1200)), 290);
+    for (let t = 290; t < 900; t++) expect(src.sampleAt(t + 1).km - src.sampleAt(t).km, `${t} s`).toBeGreaterThanOrEqual(-1e-9);
   });
 
   it("card and view agree after opening the page in the middle", () => {
