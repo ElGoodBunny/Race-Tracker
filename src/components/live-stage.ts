@@ -23,6 +23,7 @@ import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
 import { headLine, lastOfficialSplit, liveDot, splitText, startText } from "../lib/live/hud";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
+import { rangeFill } from "./range-fill";
 
 type Race = { slug: string; city: string; note: string; targetSec: number; netSec?: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
 const el = (id: string) => document.getElementById(id)!;
@@ -244,6 +245,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     el("scrub-km").textContent = text;
     scrub.setAttribute("aria-valuetext", text);
     if (!scrubbing) scrub.value = km.toFixed(1);
+    rangeFill(scrub);
   }
 
   function showHud(s: Sample) {
@@ -260,8 +262,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-cad", s.cad ? `${Math.round(s.cad)} spm` : "k. A.");
     put("hud-alt", s.alt != null ? `${Math.round(s.alt)} m` : "k. A.");
     put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
+    // The shown pulse runs between two measurements, so it can be ahead of the highest one so far. "80 bpm, max 77" would be a contradiction.
     const hr = stats.hr(s.t);
-    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${hr.max}` : "");
+    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
     const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);
@@ -558,7 +561,6 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (on) clock.play(now);
     else clock.pause(now);
     play.textContent = on ? "Pause" : clock.time(now) >= source.duration ? "Noch einmal" : "Weiter";
-    play.setAttribute("aria-pressed", String(on));
   }
   play.addEventListener("click", () => setPlaying(!clock.playing));
   /** Jump to race time t (seconds), spots behind count as passed without an event. */
@@ -569,6 +571,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (!clock.playing) setPlaying(false);
   };
   scrub.addEventListener("input", () => {
+    rangeFill(scrub);
     if (!liveOn()) seekTo(timeAtKm(source, Number(scrub.value)));
   });
   for (const type of ["pointerdown", "touchstart"]) scrub.addEventListener(type, () => (scrubbing = true), { passive: true });
