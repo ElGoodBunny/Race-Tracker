@@ -25,7 +25,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
         <h3 id="status-h" class="title-1">{netSec ? `${ownerOf(runner)} Ergebnis` : `Wo ist ${runner}?`}</h3>
         <span class="caption-4 muted mono" id="status-clock"></span>
       </div>
-      <span class="pill caption-4" id="status-pill"><span class="dot"></span><span id="status-phase">Lädt</span></span>
+      <span class="pill caption-4" id="status-pill" hidden={!netSec}><span class="dot"></span><span id="status-phase">Lädt</span></span>
       <p class="bignum heading-1"><span class="mono" id="status-big">·</span><small id="status-unit"></small></p>
       <div class="strip" id="status-strip" aria-hidden="true">
         <div class="bar"><div class="fill" id="status-fill"></div></div>
@@ -110,6 +110,9 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
     .bignum { font-size: 60px; line-height: 60px; }
     .stats :global(dd) { font-size: 20px; line-height: 28px; }
     .stats :global(div) { padding-block: var(--s100); }
+  }
+  @media (max-width: 359px) {
+    .now .card-head { flex-wrap: wrap; row-gap: 0; }
   }
   @media (max-width: 400px) {
     .bignum { font-size: 48px; line-height: 48px; }

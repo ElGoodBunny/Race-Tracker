@@ -108,4 +108,8 @@ const imageUrl = site && image && new URL(image, site).href;
   @media (min-width: 641px) { .foot { grid-template-columns: minmax(0, 1fr) auto; } }
   .foot-links { display: flex; flex-wrap: wrap; column-gap: var(--s300); }
   .foot-links a { padding-block: var(--s100); }
+  /* Four links in two even rows instead of one left over. */
+  @media (max-width: 479px) {
+    .foot-links { display: grid; grid-template-columns: repeat(2, max-content); }
+  }
 </style>

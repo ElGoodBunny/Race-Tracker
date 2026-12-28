@@ -242,7 +242,7 @@ describe("live estimate", () => {
     const rows = [...watch(0, 2700, 300), ...watch(3300, 13000, 300)]; // nothing around km 10
     const texts = (r: RaceRow, sec: number) => splitRows(estimator()(r, [], rows.filter((x) => Date.parse(x.recorded_at) <= at(sec)), at(sec)), splitPoints(DIST), "Europe/Madrid").map((s) => s.src?.text);
     expect(texts(race(), 5000).slice(0, 4)).toEqual(["gemessen", "geschätzt", "gemessen", "Prognose"]);
-    expect(texts(race({ finished_at: iso(12660) }), 13000)).toEqual(["gemessen", "geschätzt", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "Ziel"]);
+    expect(texts(race({ finished_at: iso(12660) }), 13000)).toEqual(["gemessen", "geschätzt", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "Ergebnis"]);
     // Before the first row nothing is measured.
     const late = splitRows(estimator()(race(), [], watch(3600, 4600, 300), at(4600)), splitPoints(DIST), "Europe/Madrid");
     expect(late.slice(0, 3).map((s) => s.src?.text)).toEqual(["geschätzt", "geschätzt", "gemessen"]);

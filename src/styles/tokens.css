@@ -10,7 +10,7 @@
   /* tiles and the fields in them, on --bg. On a .band they swap, see global.css */
   --tile:#F5F5F7; --field:#FFFFFF; --field-line:#86868B; --thumb:#FFFFFF;
   /* the one action colour, same in both themes. --link is the readable version for text */
-  --accent:#1238E8; --accent-ink:#FFFFFF; --link:#1238E8;
+  --accent:#1238E8; --accent-hover:#1031CC; --accent-ink:#FFFFFF; --link:#1238E8;
   --pressed:#1D1D1F; --pressed-ink:#FFFFFF; --toast:#1D1D1F; --toast-ink:#FFFFFF;
   --nav-bg:rgba(255,255,255,.80);
   /* grey text on glass and on the bar: darker (dark mode: lighter), route and house walls shine through */

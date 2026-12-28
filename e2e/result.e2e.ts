@@ -19,7 +19,7 @@ const SPLITS = [
   ["15 km", "1:14:59", "10:59", "4:59", "gemessen"],
   ["Wende", "1:25:24", "11:10", "5:12", "gemessen"],
   ["20 km", "1:41:16", "11:26", "5:17", "gemessen"],
-  ["Ziel", "1:47:05", "11:32", "5:18", "Ziel"],
+  ["Ziel", "1:47:05", "11:32", "5:18", "Ergebnis"],
 ];
 const splits = (page: Page) => page.locator("#split-body tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent!.trim())));
 const theme = (page: Page, t: "light" | "dark") => page.evaluate((v) => (document.documentElement.dataset.theme = v), t);
