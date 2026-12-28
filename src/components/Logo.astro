@@ -1,0 +1,20 @@
+---
+// The logo as an inline SVG, colours from `--logo-bg` and `--logo-fg` (src/lib/logo.ts).
+import { LOGO_PATHS } from "../lib/logo";
+
+interface Props {
+  /** Edge length in px. */
+  size: number;
+}
+const { size } = Astro.props;
+---
+
+<svg class="logo" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden="true">
+  <rect width="1024" height="1024" rx="230" /><path d={size < 48 ? LOGO_PATHS.twoLanes : LOGO_PATHS.threeLanes} />
+</svg>
+
+<style>
+  .logo { flex: none; display: block; }
+  .logo rect { fill: var(--logo-bg); }
+  .logo path { fill: var(--logo-fg); }
+</style>

@@ -15,7 +15,7 @@ Lehre aus dem 02.11.: Nur Regeln auf ein altes Layout legen reicht nicht. Neues 
 8. FAQ (7 Fragen)
 9. Abschluss mit derselben Hauptaktion
 10. Einstellungen (nur Dima)
-11. Footer mit Quellen, Impressum und Datenschutz
+11. Footer mit Quellen, Impressum, Datenschutz und der Wahl des Logos
 
 Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen" (#live), im Ziel "Zeiten ansehen" (#ergebnis).
 
@@ -40,6 +40,7 @@ Hauptaktion je Phase: vor dem Start "Spot setzen" (#spots), live "Live verfolgen
 - Hintergründe flach, keine Verläufe, auch nicht im Text
 - Bewegung: cubic-bezier(0.22,1,0.36,1), 500 ms für Position, 300 ms für Farbe, nur transform und opacity
 - Icons: Phosphor als Inline-SVG
+- Logo: das R aus Laufbahnen (`Logo.astro`), immer als Kachel mit 22 % Radius. Ab 48 px drei Bahnen, darunter zwei. Farben nur über `--logo-bg` und `--logo-fg` in Blau, Hell oder Schwarz, Blau ist Standard. Es steht in der Navigation, über der H1 der Startseite und in der Auswahl im Footer, nie in der 3D-Ansicht. Begründung: `docs/decisions/2026-12-28-logo.md`
 - Texte ohne Bindestriche als Satzzeichen, Systemmeldungen ohne Ausrufezeichen, Formularfehler direkt am Feld
 
 ## Ergänzung 12.11.: Video als Zielbild
