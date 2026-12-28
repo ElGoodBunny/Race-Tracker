@@ -66,13 +66,19 @@ Stand 23.12.2026: Meldungen 1 bis 7 sind erledigt. Die Startmeldung ging an drei
        headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'MILESTONE_CRON_SECRET')),
        timeout_milliseconds := 30000
      )
-     where exists (select 1 from public.races where actual_start between now() - interval '7 hours 30 minutes' and now())
+     where exists (
+       select 1 from public.races
+       where actual_start between now() - interval '7 hours 30 minutes' and now()
+          or (actual_start is null and finished_at is null
+              and planned_start between now() - interval '7 hours 30 minutes' and now() + interval '10 minutes')
+     )
    $$);
    ```
+   Der zweite Teil der Bedingung kam am 28.12. dazu: Hat niemand den Start gedrückt, setzt ihn die Function aus den Messdaten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Derselbe Name überschreibt den alten Zeitplan
 6. Cloudflare, Build-Variable `PUBLIC_VAPID_KEY` mit dem öffentlichen Schlüssel, neu bauen. Jede Vorschau hat bei Cloudflare eine eigene Kopie der Build-Variablen, spätere Änderungen an den allgemeinen Einstellungen gelten nur für neue Vorschauen. Für `phase-2` die Variable deshalb auch direkt bei dieser Vorschau eintragen
-7. Probe auf dem iPhone: Seite auf den Home-Bildschirm, Meldungen einschalten, in den Einstellungen Start drücken. Die Meldung zum Start kommt binnen einer Minute. Danach Start zurücksetzen
+7. Probe auf dem iPhone: Seite auf den Home-Bildschirm, Meldungen einschalten, in den Einstellungen Start drücken. Die Meldung zum Start kommt binnen einer Minute. Danach Start zurücksetzen. Wurde für die Probe der geplante Start geändert, den zuerst zurückstellen
 
-**Vorsicht:** Jeder gedrückte Start schickt eine echte Meldung an alle, die eingeschaltet haben. Proben also, bevor der Link herumgeht.
+**Vorsicht:** Jeder gedrückte Start schickt eine echte Meldung an alle, die eingeschaltet haben. Dasselbe gilt für einen Lauf von über einem Kilometer auf der Strecke rund um den geplanten Start. Proben also, bevor der Link herumgeht.
 
 ### Google
 1. In der Google Cloud Console einen OAuth-Client vom Typ Webanwendung anlegen, Weiterleitungs-URI `https://msgwsxheifvxxatepxeo.supabase.co/auth/v1/callback`
