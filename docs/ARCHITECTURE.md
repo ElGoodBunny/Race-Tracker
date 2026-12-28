@@ -22,7 +22,7 @@ Statisch, was statisch ist. Live, was sich am Renntag ändert.
 
 ## Rollen
 - **Besuch ohne Login**: liest alles.
-- **Gast** (anonymer Supabase-Account mit Anzeigenamen): setzt bis zu 3 Spots pro Rennen, schreibt auf die Pinnwand, löscht nur Eigenes. Max. 10 Einträge pro Tabelle in 10 Minuten. Ohne Anzeigenamen ist kein Schreiben möglich.
+- **Gast** (anonymer Supabase-Account mit Anzeigenamen, über den Einladungslink des Rennens gekommen, sobald es einen gibt): setzt bis zu 3 Spots pro Rennen, schreibt auf die Pinnwand, löscht nur Eigenes. Max. 10 Einträge pro Tabelle in 10 Minuten. Ohne Anzeigenamen ist kein Schreiben möglich.
 - **Crew** (pro Rennen, in `race_crew`): setzt offizielle Splits (`set_official_split`) sowie Start und Ziel (`set_race_times`) für ihr Rennen, meldet Sichtungen ("Ich sehe Dima gerade"), ändert keine Renneinstellungen. Kein Rate Limit.
 - **Dima** (Magic Link, in `admins`): alles, inklusive offizieller Splits und Renneinstellungen.
 
