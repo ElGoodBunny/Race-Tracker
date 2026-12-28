@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 const icons = (page: Page) =>
   page.evaluate(() => ["icon", "apple-touch-icon", "manifest"].map((rel) => document.querySelector(`link[rel="${rel}"]`)?.getAttribute("href")));
 const tile = (page: Page) => page.locator(".nav .logo rect").evaluate((n) => getComputedStyle(n).fill);
-const DEFAULT = ["/favicon.svg", "/icon-512.png", "/barcelona-2027/app.webmanifest"];
+const DEFAULT = ["/favicon.svg", "/apple-touch-icon.png", "/barcelona-2027/app.webmanifest"];
 
 test("Logo wählen: Navigation, Tab und Home-Bildschirm, auch nach dem Neuladen und auf anderen Seiten", async ({ page }) => {
   await page.goto("/barcelona-2027");
@@ -15,7 +15,7 @@ test("Logo wählen: Navigation, Tab und Home-Bildschirm, auch nach dem Neuladen 
 
   for (const [label, name, color] of [["Hell", "hell", "rgb(245, 245, 247)"], ["Schwarz", "schwarz", "rgb(29, 29, 31)"]]) {
     await page.locator(".logo-picker").getByText(label).click();
-    const chosen = [`/favicon-${name}.svg`, `/icon-512-${name}.png`, `/barcelona-2027/app-${name}.webmanifest`];
+    const chosen = [`/favicon-${name}.svg`, `/apple-touch-icon-${name}.png`, `/barcelona-2027/app-${name}.webmanifest`];
     expect(await icons(page)).toEqual(chosen);
     await page.reload();
     expect(await icons(page)).toEqual(chosen);
@@ -23,7 +23,7 @@ test("Logo wählen: Navigation, Tab und Home-Bildschirm, auch nach dem Neuladen 
     await expect(page.getByRole("radio", { name: label })).toBeChecked();
     for (const href of chosen) expect((await page.request.get(href)).status(), href).toBe(200);
     const manifest = await (await page.request.get(chosen[2])).json();
-    expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual([chosen[1], chosen[1]]);
+    expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual([`/icon-512-${name}.png`, `/icon-512-${name}.png`]);
   }
 
   await page.goto("/");
