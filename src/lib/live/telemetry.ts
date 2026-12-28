@@ -190,7 +190,10 @@ export function createLiveSource(options: MixOptions): LiveSource {
     },
     setPoints(next, t, fadeIn = false) {
       const before = measured || fadeIn ? sampleAt(t).km : null;
-      points = next;
+      // Another source takes over and its first point lies ahead of the shown time, for example the watch started on the
+      // mat while the phone was already sending: until then the points before it carry the view, not a guess.
+      const from = next[0]?.t ?? 0;
+      points = measured && from > t ? [...points.filter((p) => p.t < from), ...next] : next;
       measured = points.length > 0;
       newest = points.reduce<ReplaySample | null>((a, p) => (!a || p.t > a.t ? p : a), null);
       rebuild(t, before);

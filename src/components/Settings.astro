@@ -127,6 +127,8 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .stack { display: flex; flex-direction: column; gap: var(--s200); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s75); align-items: center; }
   .row .hint:empty { display: none; }
+  /* As wide as "Wirklich zurücknehmen?": otherwise the button jumps to the next line and the second tap misses it. */
+  #undo-btn { min-width: 14rem; }
   .who { justify-content: space-between; }
   .who p { margin: 0; }
   .block { display: flex; flex-direction: column; gap: var(--s200); padding-top: var(--s300); border-top: 1px solid var(--line); }

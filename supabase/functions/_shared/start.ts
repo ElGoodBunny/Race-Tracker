@@ -22,6 +22,8 @@ const JOIN_KM = 1;
 const HEAD_KM = 2.5;
 /** Further off the course (m) nobody is running the race. */
 const NEAR_M = 50;
+/** Not this far (km) out yet, everything behind the line is the way back into the block. */
+const BACK_KM = 2;
 /** Slower than this (seconds per km) is walking around, not the race. Same as MAX_PACE in course.ts. */
 const WALK_PACE = 600;
 
@@ -65,6 +67,8 @@ function passOf(rows: readonly PositionRow[], course: CourseLine, fromMs: number
   /** Last point at the line or behind it, and the first one after it. */
   let line: { at: number; km: number } | null = null;
   let first: { at: number; km: number; counts: boolean } | null = null;
+  /** As far out as he has been. */
+  let far = 0;
   for (const { at, r } of points) {
     const p = place(r);
     if (!p || (p.km > 0 && p.off > NEAR_M)) continue;
@@ -72,9 +76,10 @@ function passOf(rows: readonly PositionRow[], course: CourseLine, fromMs: number
       line = { at, km: p.km };
       first = null;
       // Anywhere behind the line is km 0 too, for example later in the race the street next to the start.
-      if (p.off <= NEAR_M) mat = null;
+      if (p.off <= NEAR_M || far < BACK_KM) mat = null;
       continue;
     }
+    far = Math.max(far, p.km);
     first ??= { at, km: p.km, counts: !!line || p.km <= JOIN_KM };
     const run = p.km - first.km;
     const pace = (at - first.at) / 1000 / run;

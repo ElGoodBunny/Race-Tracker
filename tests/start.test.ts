@@ -83,6 +83,20 @@ describe("startPass", () => {
     }
   });
 
+  it("back into the block on a street beside the course: the warm-up does not count either", () => {
+    // 500 m out at 6:30, back 80 m beside it to 200 m behind the line. The phone sends every 100 s, the last batch is 60 s old.
+    const turn = PLANNED + 0.5 * 390_000;
+    const km = (ms: number) => (ms < turn ? (ms - PLANNED) / 390_000 : Math.max(-0.2, 0.5 - (ms - turn) / 390_000));
+    const [a, b] = [latLngAt(barcelona, 0), latLngAt(barcelona, 0.05)];
+    const cos = Math.cos((a[0] * Math.PI) / 180);
+    const len = Math.hypot(b[0] - a[0], (b[1] - a[1]) * cos);
+    /** 80 m to the left of the start. */
+    const side = [((b[1] - a[1]) * cos * 80) / len / 111_195, (-(b[0] - a[0]) * 80) / len / 111_195 / cos];
+    const rows = gps(PLANNED, MAT - 60_000, km, "phone").map((r) => (Date.parse(r.recorded_at) < turn ? r : { ...r, lat: r.lat! + side[0], lng: r.lng! + side[1] }));
+    expect(startPass(rows, barcelona, FROM, 0.1)).toBeNull();
+    expect(off(startPass([...rows, ...gps(MAT - 60_000, at(0.5), running, "phone")], barcelona, FROM, 0.1))).toBeLessThan(15);
+  });
+
   it("watch started after the mat: extrapolated within the first km, nothing after that", () => {
     expect(off(startPass(gps(at(0.6), at(2), running), barcelona, FROM, 1))).toBeLessThan(15);
     expect(startPass(gps(at(1.2), at(12), running), barcelona, FROM, 1)).toBeNull();

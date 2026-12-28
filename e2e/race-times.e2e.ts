@@ -15,7 +15,8 @@ async function openSettings(page: Page, race: object, rowsTo = NOW_S, rowsLoaded
   project.functions.is_admin = true;
   const row = { ...project.tables.races[0], planned_start: iso(-3000), actual_start: null, ...race };
   project.tables.races = [row];
-  project.tables.telemetry = Array.from({ length: Math.floor(rowsTo / 5) + 1 }, (_, i) => ({ recorded_at: iso(i * 5), source: "connectiq", km: Math.min(42.195, (i * 5) / 300), lat: null, lng: null, hr: 150, cadence: 170, altitude: 12, distance_m: null }));
+  const watch = (to: number) => Array.from({ length: Math.floor(to / 5) + 1 }, (_, i) => ({ recorded_at: iso(i * 5), source: "connectiq", km: Math.min(42.195, (i * 5) / 300), lat: null, lng: null, hr: 150, cadence: 170, altitude: 12, distance_m: null }));
+  project.tables.telemetry = watch(rowsTo);
   const sent: { start: number | null; finish: number | null }[] = [];
   const sec = (v: string | null) => (v ? (Date.parse(v) - mat) / 1000 : null);
   page.on("request", (r) => {
@@ -34,7 +35,7 @@ async function openSettings(page: Page, race: object, rowsTo = NOW_S, rowsLoaded
   // Card and buttons share the rows: once the card counts from them, they are there.
   if (!rowsLoaded) await expect(page.locator("#status-basis")).toContainText(/Letzte Messung|Zuletzt gemessen/, { timeout: 20_000 });
   const clock = (s: number) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(mat + s * 1000);
-  return { project, sent, iso, clock };
+  return { project, sent, iso, clock, watch };
 }
 
 test("Startknopf spät gedrückt: die gemessene Startmatte zählt, nicht der Moment des Tippens", async ({ page }) => {
@@ -43,6 +44,36 @@ test("Startknopf spät gedrückt: die gemessene Startmatte zählt, nicht der Mom
   await expect(page.locator("#run-hint")).toHaveText(`Startzeit aus den Messdaten übernommen: ${clock(0)} Uhr.`);
   expect(sent).toEqual([{ start: expect.closeTo(0, 0), finish: null }]);
   await expect(page.locator("#go-btn")).toBeDisabled();
+});
+
+test("Startknopf auf einer Seite, die gerade aufwacht: die Matte zählt, auch wenn ihre Punkte beim Tippen noch laden", async ({ page }) => {
+  const { project, sent, clock, watch } = await openSettings(page, {}, 0);
+  project.tables.telemetry = watch(1680);
+  const slow = (table: string, ms: number) => page.route(`**/rest/v1/${table}*`, async (route) => {
+    await new Promise((r) => setTimeout(r, ms));
+    await route.fallback();
+  });
+  await slow("telemetry", 500);
+  await slow("races", 800);
+  // In one step: the click of Playwright waits until the page is quiet, by then the rows are there.
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.getElementById("go-btn")!.click();
+  });
+  await expect(page.locator("#run-hint")).toHaveText("Wird gespeichert.");
+  await expect(page.locator("#run-hint")).toHaveText(`Startzeit aus den Messdaten übernommen: ${clock(0)} Uhr.`);
+  expect(sent).toEqual([{ start: expect.closeTo(0, 0), finish: null }]);
+});
+
+test("Lassen sich Start und Ziel nicht nachlesen, wird nichts gespeichert: sonst ginge der Start verloren", async ({ page }) => {
+  const { project, sent, iso } = await openSettings(page, {}, 9000);
+  project.tables.races = [{ ...project.tables.races[0], actual_start: iso(12) }];
+  project.down = true;
+  await page.locator("#fin-btn").click();
+  await page.locator("#fin-btn").click();
+  await expect(page.locator("#run-hint")).toHaveClass(/err/, { timeout: 15_000 });
+  expect(sent).toEqual([]);
+  await expect(page.locator("#fin-btn")).toBeEnabled();
 });
 
 test("Startknopf auf einer Seite, die den Start vom Server noch nicht kennt: er bleibt, wie er ist", async ({ page }) => {
@@ -69,7 +100,7 @@ test("Zielknopf, bevor die Messdaten geladen sind: der zweite Tipp fragt noch ei
   const finish = page.locator("#fin-btn");
   const hint = page.locator("#run-hint");
   await finish.click();
-  await expect(hint).toHaveText("Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
+  await expect(hint).toHaveText("Deine Ankunft ist noch nicht gemessen, oder die Messdaten laden noch. Tippst du nochmal, zählt dieser Moment.");
   release();
   await expect(page.locator("#status-basis")).toContainText("Letzte Messung", { timeout: 10_000 });
   await finish.click();
@@ -113,8 +144,11 @@ test("Zielknopf zwanzig Minuten nach der Linie: fragt nach, trägt die gemessene
   await expect(finish).toBeDisabled();
 
   const undo = page.locator("#undo-btn");
+  const box = await undo.boundingBox();
   await undo.click();
   await expect(undo).toHaveText("Wirklich zurücknehmen?");
+  // The second tap lands where the first one did.
+  expect(await undo.boundingBox()).toEqual(box);
   await undo.click();
   await expect(hint).toHaveText("Ziel zurückgenommen.");
   expect(sent[1]).toEqual({ start: sent[0].start, finish: null });
@@ -127,14 +161,16 @@ test("Zielknopf ohne Messung am Ziel: der Moment des zweiten Tippens zählt, ein
   const { sent, iso } = await openSettings(page, {}, 9000);
   const finish = page.locator("#fin-btn");
   await finish.click();
-  await expect(page.locator("#run-hint")).toHaveText("Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
+  await expect(page.locator("#run-hint")).toHaveText("Deine Ankunft ist noch nicht gemessen, oder die Messdaten laden noch. Tippst du nochmal, zählt dieser Moment.");
   await page.clock.fastForward(13_000);
   await expect(finish).toHaveText("Ich bin im Ziel");
   await expect(page.locator("#run-hint")).toHaveText("");
   expect(sent).toEqual([]);
   await finish.click();
+  await page.clock.fastForward(5000);
+  const second = await page.evaluate(() => Date.now());
   await finish.click();
   await expect(page.locator("#run-hint")).toHaveText("Im Ziel eingetragen.");
-  expect(sent[0].finish).toBeGreaterThan(NOW_S);
+  expect(Date.parse(iso(sent[0].finish!))).toBeGreaterThanOrEqual(second);
   expect(iso(sent[0].start!).slice(0, 16)).toBe(iso(0).slice(0, 16));
 });

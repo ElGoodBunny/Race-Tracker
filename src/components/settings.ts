@@ -222,6 +222,8 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   async function run(next: (now: Omit<Times, "done">) => Times) {
     if (busy) return;
     setBusy(true);
+    // Without a network the error takes some seconds: supabase-js tries the read again first.
+    say(runHint, "Wird gespeichert.");
     const now = await loadRaceTimes(db, slug);
     const to = next(now);
     const r = now.error ? now : await setRaceTimes(db, slug, to.start, to.finish);
@@ -239,12 +241,12 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   // (docs/decisions/2026-12-28-start-ziel-gemessen.md).
   goBtn.addEventListener("click", () => {
     const tap = Date.now();
-    const measured = startedAt();
-    run((now) =>
-      now.start
-        ? { ...now, done: `Die Startzeit stand schon fest: ${fmtClockSec(Date.parse(now.start), tz)} Uhr.` }
-        : { start: iso(measured ?? tap), finish: null, done: measured ? `Startzeit aus den Messdaten übernommen: ${fmtClockSec(measured, tz)} Uhr.` : "Startzeit gesetzt. Viel Erfolg." },
-    );
+    run((now) => {
+      if (now.start) return { ...now, done: `Die Startzeit stand schon fest: ${fmtClockSec(Date.parse(now.start), tz)} Uhr.` };
+      // Not before the read: a page that has just woken up is still loading the rows that show the mat.
+      const measured = startedAt();
+      return { start: iso(measured ?? tap), finish: null, done: measured ? `Startzeit aus den Messdaten übernommen: ${fmtClockSec(measured, tz)} Uhr.` : "Startzeit gesetzt. Viel Erfolg." };
+    });
   });
   /** The first tap only asks, a second one within armMs runs it. `show` draws the button, asking or not. Returns what asks. */
   function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void, armMs = ARM_MS) {
@@ -273,7 +275,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
       arrivedAt = measuredArrival();
       const start = state.race?.actual_start ? Date.parse(state.race.actual_start) : startedAt();
       const net = arrivedAt && start ? `, Zeit ${fmtDur((arrivedAt - start) / 1000)}` : "";
-      say(runHint, arrivedAt ? `Nach den Messdaten warst du um ${fmtClockSec(arrivedAt, tz)} Uhr im Ziel${net}. Tipp nochmal, um das einzutragen.` : "Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
+      say(runHint, arrivedAt ? `Nach den Messdaten warst du um ${fmtClockSec(arrivedAt, tz)} Uhr im Ziel${net}. Tipp nochmal, um das einzutragen.` : "Deine Ankunft ist noch nicht gemessen, oder die Messdaten laden noch. Tippst du nochmal, zählt dieser Moment.");
     },
     () => {
       // The rows load page by page. If they came in after the first tap, ask again with the measured time.
