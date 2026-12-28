@@ -21,6 +21,16 @@ So gehst du damit um:
 ## Einträge
 Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
 
+### 28.12.2026 Start aus den Messdaten: Function und Zeitplan
+- Was: Dein Go für zwei Schritte am echten Supabase-Projekt, in dieser Reihenfolge
+  1. Function `milestones` mit dem neuen Stand deployen: `supabase functions deploy milestones --no-verify-jwt`
+  2. Den Zeitplan im SQL-Editor neu setzen. Das SQL steht in `docs/tasks/081-claude-gaeste-push.md`, Abschnitt "Meldungen", Schritt 5
+- Warum: Das ändert das echte Projekt. Ohne beides kommen ohne gedrückten Start weiter keine Meldungen, und der Hinweis neben dem Startknopf stimmt nicht. Deshalb vor dem Merge nach `main`
+- Optionen mit Empfehlung: A, Claude macht beides nach deinem Go und prüft es. B, du machst es im Dashboard. Empfehlung: A
+- Dazu ein Handgriff, sobald deine Startwelle feststeht: "Geplanter Start" in den Einstellungen auf ihre Uhrzeit stellen. Bis die Uhr die ersten Punkte schickt, rechnet die Seite damit
+- Hängt an Paket: keins, `docs/decisions/2026-12-28-start-ziel-gemessen.md`
+- Antwort:
+
 ### 23.12.2026 Regel: Fotos vor dem Nachbau
 - Was: Eine Zeile für `CLAUDE.md`, Abschnitt "Arbeitsregeln": "Baut ein Paket ein echtes Bauwerk nach, liegen vor dem Bau Fotos davon vor, und das Paket nennt ihre Quelle. Ohne Fotos wird nicht gebaut, sondern gefragt."
 - Warum: Regeldateien gibst du frei. Die Pakete 082 und 083 sind nach Texten gebaut und mussten nach der Gegenprüfung mit Fotos zum Teil neu gebaut werden (085 und 086)

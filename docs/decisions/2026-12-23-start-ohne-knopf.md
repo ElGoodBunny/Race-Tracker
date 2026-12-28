@@ -1,5 +1,5 @@
 # Vergessener oder später Start
-Datum: 2026-12-23. Auftrag: Lead, mit dem Advisor entschieden. Ergänzt `2026-12-22-live-kachel-spots.md` und `2026-12-02-handy-quelle.md`.
+Datum: 2026-12-23. Auftrag: Lead, mit dem Advisor entschieden. Ergänzt `2026-12-22-live-kachel-spots.md` und `2026-12-02-handy-quelle.md`. Startzeit, Zielzeit und Meldungen ohne Druck gelten seit dem 28.12. nach `2026-12-28-start-ziel-gemessen.md`.
 
 ## Problem
 Drückt am Renntag niemand "Start", rechnete die Kachel ab dem geplanten Start, die 3D-Ansicht zeigte weiter den Probelauf aus Hamburg. Telemetrie zählte gar nicht, und der Server verwarf ab 10 Minuten nach dem geplanten Start jeden Punkt.

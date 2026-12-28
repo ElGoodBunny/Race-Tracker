@@ -2,6 +2,7 @@
 // Lives here so the Edge Function bundles it, tests/milestones.test.ts tests it.
 
 import { LIVE_LINE_S, forecastPace, projectOnCourse, type CourseLine, type ReplaySample } from "./course.ts";
+import { SOURCES } from "./start.ts";
 
 export interface MilestoneRace {
   slug: string;
@@ -45,8 +46,6 @@ export const STALE_S = 30 * 60;
 const FINISH_GAP_KM = 0.05;
 /** Same as in src/lib/live/splits.ts: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
-/** Best source first, like SOURCE_RANK on the page. A test replay counts only when no real source wrote. */
-const SOURCES = ["livetrack", "connectiq", "phone"];
 /** Same as FRESH_MS in src/lib/live/telemetry.ts: in a longer gap of the better source the next one counts. */
 const GAP_S = 90;
 /** A split outside this pace (seconds per km) is a typo. */
@@ -64,7 +63,7 @@ export function milestones(distanceKm: number): Milestone[] {
 
 /**
  * Points in race time from the start line on. The best source counts, the next one fills its gaps, like statsPoints on
- * the page: when the watch dies the phone goes on.
+ * the page: when the watch dies the phone goes on. A test replay counts only when no real source wrote.
  */
 export function racePoints(rows: readonly MilestoneRow[], startMs: number, course: CourseLine, nowMs: number): ReplaySample[] {
   const end = (nowMs - startMs) / 1000;
