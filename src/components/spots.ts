@@ -2,7 +2,7 @@
 import type { CourseData } from "../lib/course";
 import { landmarkNear } from "../lib/course";
 import { fmtClock, fmtIn, fmtKm } from "../lib/format";
-import { guestStore } from "../lib/live/page";
+import { guestStore, mayWrite } from "../lib/live/page";
 import type { LiveEstimate } from "../lib/live/live-estimate";
 import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, spotEta, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
@@ -56,6 +56,8 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   let state: LiveState = emptyState();
   const live = followRace(slug, plan);
   let busy = false;
+  /** Came with the invite link, or the race needs none. null until the database has answered. */
+  let invited: boolean | null = null;
 
   /** Time and the line under it, like the legacy list: "vorbei" or the arrival, by plan before the start. */
   function when(km: number, now: number, est: LiveEstimate) {
@@ -67,7 +69,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
 
   function renderMine(mine: SpotRow[], now: number, est: LiveEstimate) {
     if (state.status === "loading" && !state.spots.length) return mineView.replaceChildren(text("p", "hint body-6", "Spots laden."));
-    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann Dima bei dir ist."));
+    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", invited === false ? "Zum Eintragen brauchst du den Einladungslink von Dima." : "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann Dima bei dir ist."));
     // The next own spot ahead, after the last one passed the last.
     const s = mine.find((m) => !spotEta(est, m.km).passed) ?? mine[mine.length - 1];
     const w = when(s.km, now, est);
@@ -139,7 +141,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     const mine = spots.filter((s) => isMine(s, me));
     renderMine(mine, now, est);
     // After the finish there is no spot to set any more.
-    form.hidden = est.phase === "done";
+    form.hidden = est.phase === "done" || !invited;
     if (form.hidden) prompt.close();
     mineCard.hidden = est.phase === "done" && !mine.length;
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
@@ -204,6 +206,10 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   });
 
   showKm();
+  void mayWrite(db, slug).then((ok) => {
+    invited = ok;
+    render();
+  });
   guests.on(render);
   guests.load().catch(() => {});
   render();

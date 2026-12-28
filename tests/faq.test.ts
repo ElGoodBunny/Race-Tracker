@@ -21,7 +21,7 @@ describe("faqItems", () => {
   });
   it("promises nothing the page no longer does", () => {
     const text = faqItems([1]).map((i) => i.q + i.a).join(" ");
-    expect(text).not.toMatch(/Claude|LiveTrack|Simulation|Einladung/);
+    expect(text).not.toMatch(/Claude|LiveTrack|Simulation/);
   });
   it("names the stretches by the sea from the content file, after the water stations (Paket 035)", () => {
     const items = faqItems([5], [[23.38, 24.75], [26.93, 30.1], [38.57, 39.12]]);
