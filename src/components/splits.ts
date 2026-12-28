@@ -27,6 +27,7 @@ export function startSplits(root: HTMLElement): void {
     body.replaceChildren(
       ...splitRows(est, points, tz).map((r) => {
         const tr = document.createElement("tr");
+        if (r.src?.kind === "plan" && est.phase !== "pre") tr.className = "ahead";
         const src = document.createElement("td");
         if (r.src) {
           const chip = document.createElement("span");

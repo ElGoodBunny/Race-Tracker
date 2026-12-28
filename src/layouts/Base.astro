@@ -68,7 +68,10 @@ const imageUrl = site && image && new URL(image, site).href;
 </html>
 
 <style is:global>
-  .foot { padding-block: var(--s900) var(--s400); }
+  /* On short pages the footer stays at the bottom of the window instead of in the middle. */
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  main { flex: 1 0 auto; }
+  .foot { width: 100%; padding-block: var(--s900) var(--s400); }
   .foot-links { display: flex; flex-wrap: wrap; column-gap: var(--s300); }
   .foot-links a { padding-block: var(--s100); }
 </style>

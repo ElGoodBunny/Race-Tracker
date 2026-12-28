@@ -58,6 +58,8 @@ const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
 </script>
 
 <style>
+  /* Same white as the pinboard above, so one section space is enough. The scroll margin keeps the heading below the navigation. */
+  .wrap.follow { padding-top: 0; scroll-margin-top: var(--s600); }
   .tiles { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; }
   .part { display: flex; flex-direction: column; gap: var(--s200); }
   .part h3, .part p { margin: 0; }

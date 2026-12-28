@@ -9,6 +9,7 @@ import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 import { followRace } from "./live-estimate";
+import { rangeFill } from "./range-fill";
 import { rowList, setText, type Row } from "./row-list";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
@@ -23,6 +24,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const plan = JSON.parse(root.dataset.plan!) as RacePlan;
   const landmarks = JSON.parse(root.dataset.landmarks!) as Pick<CourseData, "km" | "landmarks">;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
+  const mineCard = root.querySelector<HTMLElement>(".myspot")!;
   const mineView = $("mine-view");
   const form = $<HTMLFormElement>("spot-form");
   const nameInput = $<HTMLInputElement>("spot-name");
@@ -134,14 +136,20 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     const me = guests.get()?.id ?? null;
     const est = live.at(now);
     const spots = state.spots;
-    renderMine(spots.filter((s) => isMine(s, me)), now, est);
+    const mine = spots.filter((s) => isMine(s, me));
+    renderMine(mine, now, est);
+    // After the finish there is no spot to set any more.
+    form.hidden = est.phase === "done";
+    if (form.hidden) prompt.close();
+    mineCard.hidden = est.phase === "done" && !mine.length;
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
     drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 
   /** "km 9,0 · Landmark", only the number in Geist Mono. */
   const showKm = () => {
+    rangeFill(kmInput);
     const k = checkSpotKm(kmInput.value, plan.distanceKm);
     if (!("km" in k)) return kmLabel.replaceChildren();
     const lm = landmarkNear(landmarks as CourseData, k.km);
@@ -196,9 +204,9 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   });
 
   showKm();
-  form.hidden = false;
   guests.on(render);
   guests.load().catch(() => {});
+  render();
   live.watch(db, (s) => {
     state = s;
     render();

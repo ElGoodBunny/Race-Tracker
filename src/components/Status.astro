@@ -2,6 +2,7 @@
 // Status card "Wo ist Dima?" (docs/tasks/027-claude-statuskarte.md). Markup and look from the status card in
 // legacy/hamburg-2026.html, the numbers from the estimate on Supabase data. Holds the sighting button like the legacy card.
 // It sits under the 3D view, not next to it (docs/decisions/2026-11-25-statuskarte.md).
+import { ownerOf } from "../lib/live/status";
 import Seen from "./Seen.astro";
 
 interface Props {
@@ -11,21 +12,31 @@ interface Props {
   targetSec: number;
   distanceKm: number;
   netSec?: number;
+  runner: string;
 }
-const { slug, timezone, plannedStart, targetSec, distanceKm, netSec } = Astro.props;
+const { slug, timezone, plannedStart, targetSec, distanceKm, netSec, runner } = Astro.props;
 const plan = { plannedStart, targetSec, distanceKm, netSec };
 ---
 
-<section class="live-sec status" id="status" aria-labelledby="status-h" data-slug={slug} data-tz={timezone} data-plan={JSON.stringify(plan)}>
+<section class="live-sec status" id="status" aria-labelledby="status-h" data-slug={slug} data-tz={timezone} data-plan={JSON.stringify(plan)} data-runner={runner}>
   <div class="card status-card">
     <div class="now on-accent">
       <div class="card-head">
-        <h3 id="status-h" class="title-1">Wo ist Dima?</h3>
+        <h3 id="status-h" class="title-1">{netSec ? `${ownerOf(runner)} Ergebnis` : `Wo ist ${runner}?`}</h3>
         <span class="caption-4 muted mono" id="status-clock"></span>
       </div>
       <span class="pill caption-4" id="status-pill"><span class="dot"></span><span id="status-phase">Lädt</span></span>
       <p class="bignum heading-1"><span class="mono" id="status-big">·</span><small id="status-unit"></small></p>
-      <div class="bar" aria-hidden="true"><div class="fill" id="status-fill"></div></div>
+      <div class="strip" id="status-strip" aria-hidden="true">
+        <div class="bar"><div class="fill" id="status-fill"></div></div>
+        <div class="marks" id="status-marks"></div>
+        <div class="goal"></div>
+        <div class="runner" id="status-runner"><span></span></div>
+      </div>
+      <div class="next" id="status-next" hidden>
+        <div class="next-text"><span class="title-1" id="next-who"></span><span class="body-6 mono" id="next-where"></span></div>
+        <div class="next-text next-when"><span class="heading-5 mono" id="next-big"></span><span class="body-6 mono" id="next-small"></span></div>
+      </div>
     </div>
     <div class="more">
       <dl class="stats" id="status-stats"></dl>
@@ -46,6 +57,8 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   /* Two tiles: the number on the left, what it rests on on the right. */
   .status .status-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); padding: 0; border-radius: 0; background: none; }
   .now, .more { display: flex; flex-direction: column; gap: var(--s200); min-width: 0; padding: var(--s400); border-radius: 24px; }
+  /* The runner's layer is as wide as the strip and moves by transform, at the finish it would widen the page. */
+  .now { overflow: hidden; }
   .more { background: var(--tile); }
   .more { justify-content: space-between; gap: var(--s300); }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s100); }
@@ -55,7 +68,21 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .bignum { margin: auto 0 0; font-size: 96px; line-height: 96px; letter-spacing: -0.04em; }
   .bignum .mono { font-variant-numeric: tabular-nums; }
   .bignum small { display: inline-block; font-size: 24px; line-height: 32px; font-weight: 500; margin-left: var(--s75); color: var(--muted); letter-spacing: 0; }
-  .bar { position: relative; height: 4px; border-radius: 9999px; background: var(--route-todo); overflow: hidden; }
+  /* The course as a strip: spots as dots, the own one as a ring, the runner as the big dot (docs/decisions/2026-12-24-taste-engine.md). */
+  .strip { position: relative; height: 20px; margin-inline: 10px; }
+  .strip .goal { position: absolute; right: -10px; top: 2px; width: 4px; height: 16px; border-radius: 9999px; background: var(--ink); }
+  .marks :global(i) { position: absolute; top: 5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 9999px; background: var(--ink); border: 2px solid var(--accent); }
+  .marks :global(i.mine) { top: 2px; width: 16px; height: 16px; margin-left: -8px; background: var(--accent); border: 3px solid var(--ink); }
+  .runner { position: absolute; inset: 0; transition: transform var(--t-move) var(--ease); }
+  .runner span { position: absolute; left: -10px; top: 0; width: 20px; height: 20px; border-radius: 9999px; background: var(--ink); border: 3px solid var(--accent); }
+  /* Next to each other while the name has room, below each other on a narrow phone. */
+  .next { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s75) var(--s200); }
+  .next.wait { visibility: hidden; }
+  .next-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+  .next-text:first-child { flex: 1 1 120px; }
+  .next-text .title-1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .next-when { flex: none; margin-left: auto; text-align: right; }
+  .bar { position: absolute; inset: 7px -10px; height: 6px; border-radius: 9999px; background: var(--route-todo); overflow: hidden; }
   .bar .fill { position: absolute; inset: 0; background: var(--route); transform: scaleX(0); transform-origin: left center; transition: transform var(--t-move) var(--ease); }
   /* Data rows with hairlines, name on the left, value on the right. */
   .stats { margin: 0; }
@@ -70,7 +97,7 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
   .basis :global(.chip.live), .basis :global(.chip.seen), .basis :global(.chip.plan) { color: var(--ink); }
   /* The unit gets its own line where "23:59:59 bis Start" does not fit, always, so the tile keeps its height. */
   @media (max-width: 1250px) {
-    .bignum small { display: block; margin-left: 0; }
+    .bignum:not(.short) small { display: block; margin-left: 0; }
   }
   @media (max-width: 1100px) {
     .bignum { font-size: 72px; line-height: 72px; }

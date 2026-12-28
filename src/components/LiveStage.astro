@@ -96,11 +96,14 @@ const placeholder = Astro.slots.has("placeholder");
       <button type="button" class="button-sm" data-mode="overview" aria-pressed="true">Übersicht</button>
     </div>
     {dev && <button type="button" class="button-sm solo" id="outage">Ausfall 60 s</button>}
-    <div class="seg" role="group" aria-label="Uhr" data-replay>
-      <button type="button" class="button-sm" id="play" aria-pressed="true">Pause</button>
-      <button type="button" class="button-sm" data-speed="1" aria-pressed="false">1×</button>
-      <button type="button" class="button-sm" data-speed="10" aria-pressed="true">10×</button>
-      <button type="button" class="button-sm" data-speed="60" aria-pressed="false">60×</button>
+    <!-- "Pause" is an action, the speed a choice. In one group both looked selected. -->
+    <div class="clock" role="group" aria-label="Uhr" data-replay>
+      <button type="button" class="button-sm solo" id="play">Pause</button>
+      <div class="seg" role="group" aria-label="Tempo">
+        <button type="button" class="button-sm" data-speed="1" aria-pressed="false">1×</button>
+        <button type="button" class="button-sm" data-speed="10" aria-pressed="true">10×</button>
+        <button type="button" class="button-sm" data-speed="60" aria-pressed="false">60×</button>
+      </div>
     </div>
     <div class="scrub" data-replay>
       <label class="body-6 muted" for="scrub">Spulen</label>
@@ -178,10 +181,13 @@ const placeholder = Astro.slots.has("placeholder");
   .seg button, .seg a, .solo { height: 44px; padding-inline: var(--s200); border: 0; border-radius: 9999px; cursor: pointer; background: transparent; color: var(--muted); transition: background-color var(--t-color) var(--ease), color var(--t-color) var(--ease); }
   .seg a { display: inline-flex; align-items: center; text-decoration: none; }
   .seg button[aria-pressed="true"], .seg a[aria-current="page"] { background: var(--thumb); color: var(--ink); }
-  .seg[hidden], .scrub[hidden], .controls p[hidden] { display: none; }
+  .clock { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s75); }
+  .clock .solo { height: 48px; color: var(--ink); }
+  .clock .solo:hover { background: color-mix(in srgb, var(--surface-2) 92%, var(--ink)); }
+  .seg[hidden], .clock[hidden], .scrub[hidden], .controls p[hidden] { display: none; }
   /* A row of its own, so a finger has the full width to find one of 42 km. */
   .scrub { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: var(--s100); }
-  .scrub input { flex: 1; min-width: 0; max-width: 640px; height: 44px; margin: 0; accent-color: var(--route); cursor: pointer; }
+  .scrub input { flex: 1; min-width: 0; max-width: 640px; }
   .scrub output { min-width: 56px; text-align: right; }
   .solo { background: var(--surface-2); }
   /* Race page: the 2D map fills the stage until the 3D view fades in over it. Only opacity moves. */
