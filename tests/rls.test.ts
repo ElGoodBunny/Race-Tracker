@@ -514,6 +514,85 @@ describe("push subscriptions", () => {
   });
 });
 
+describe("invite link", () => {
+  const SLUG = "invite-a";
+  const post = "insert into public.messages (race_slug, body) values ('invite-a', 'Hopp')";
+  const spot = "insert into public.spots (race_slug, name, km) values ('invite-a', 'Ecke', 5)";
+  const redeem = async (role: "anon" | "authenticated", uid: string | null, code: string | null) => {
+    const r = await rowsAs<{ ok: boolean }>(role, uid, `select public.redeem_invite('${SLUG}', ${code ? `'${code}'` : "null"}) ok`);
+    return typeof r === "string" ? r : r[0].ok;
+  };
+  const create = async (uid = ADMIN) => {
+    const r = await rowsAs<{ c: string }>("authenticated", uid, `select public.new_invite('${SLUG}') c`);
+    return typeof r === "string" ? r : r[0].c;
+  };
+  let code = "";
+  beforeAll(async () => {
+    await db.exec(`insert into public.races (slug, distance_km) values ('${SLUG}', 42.195), ('invite-b', 42.195);
+      insert into public.race_crew values ('${SLUG}', '${CREW}');
+      delete from public.guest_writes`);
+  });
+  afterAll(async () => {
+    await db.exec("delete from public.races where slug like 'invite-%'; delete from public.guest_writes");
+  });
+
+  it("leaves a race without a link open, nothing changes before the admin creates one", async () => {
+    expect(await redeem("anon", null, null)).toBe(true);
+    expect(await as("authenticated", GUEST, post)).toBe("ok");
+  });
+
+  it("only the admin creates and reads the code", async () => {
+    for (const uid of [GUEST, CREW]) {
+      expect(await create(uid)).toMatch(/permission denied/);
+      expect(await rowsAs("authenticated", uid, `select public.invite_code('${SLUG}')`)).toMatch(/permission denied/);
+    }
+    for (const f of ["new_invite", "invite_code"]) expect(await rowsAs("anon", null, `select public.${f}('${SLUG}')`)).toMatch(/permission denied/);
+    code = await create();
+    expect(code).toMatch(/^[0-9a-f]{32}$/);
+    expect(await rowsAs("authenticated", ADMIN, `select public.invite_code('${SLUG}') c`)).toEqual([{ c: code }]);
+  });
+
+  it("without the code a guest neither writes nor sets spots, past the page either, but still reads", async () => {
+    for (const sql of [post, spot]) expect(await as("authenticated", GUEST, sql)).toMatch(/only invited guests/);
+    for (const wrong of [null, "", "0".repeat(32), code.slice(0, 31)]) expect(await redeem("authenticated", GUEST, wrong), String(wrong)).toBe(false);
+    expect(await as("authenticated", GUEST, post)).toMatch(/only invited guests/);
+    expect(await as("authenticated", GUEST, `insert into public.race_guests values ('${SLUG}', '${GUEST}')`)).toMatch(/permission denied/);
+    expect(await rowsAs("anon", null, `select body from public.messages where race_slug = '${SLUG}'`)).toEqual([{ body: "Hopp" }]);
+  });
+
+  it("a visitor without a session gets the answer, but joins only with the account", async () => {
+    expect(await redeem("anon", null, code)).toBe(true);
+    expect(await redeem("anon", null, null)).toBe(false);
+    expect((await db.query("select 1 from public.race_guests")).rows).toEqual([]);
+  });
+
+  it("with the code the guest writes from then on, in this race only, and nobody else does", async () => {
+    expect(await redeem("authenticated", GUEST, code)).toBe(true);
+    for (const sql of [post, spot]) expect(await as("authenticated", GUEST, sql)).toBe("ok");
+    expect(await redeem("authenticated", GUEST, null)).toBe(true);
+    expect(await as("authenticated", OTHER, post)).toMatch(/only invited guests/);
+    await db.exec("insert into public.race_invites values ('invite-b', repeat('b', 32))");
+    expect(await as("authenticated", GUEST, "insert into public.messages (race_slug, body) values ('invite-b', 'x')")).toMatch(/only invited guests/);
+    expect(await as("authenticated", GUEST, `insert into public.messages (race_slug, body, created_by) values ('${SLUG}', 'x', '${OTHER}')`)).toMatch(/row-level security/);
+  });
+
+  it("admin and crew of the race need no link", async () => {
+    for (const uid of [ADMIN, CREW]) expect(await as("authenticated", uid, post), uid).toBe("ok");
+  });
+
+  it("a new link ends the old one, entries stay and their owner still deletes them", async () => {
+    const before = (await db.query(`select 1 from public.messages where race_slug = '${SLUG}'`)).rows.length;
+    const next = await create();
+    expect(next).not.toBe(code);
+    expect(await as("authenticated", GUEST, post)).toMatch(/only invited guests/);
+    expect(await redeem("authenticated", GUEST, code)).toBe(false);
+    expect((await db.query(`select 1 from public.messages where race_slug = '${SLUG}'`)).rows).toHaveLength(before);
+    expect(await rowsAs("authenticated", GUEST, `delete from public.spots where race_slug = '${SLUG}' returning name`)).toEqual([{ name: "Ecke" }]);
+    expect(await redeem("authenticated", GUEST, next)).toBe(true);
+    expect(await as("authenticated", GUEST, post)).toBe("ok");
+  });
+});
+
 // The gate only asks for some new case next to a migration (scripts/gate.ts, rls). These tests read the tables and functions
 // from the database, so a rule that a new migration loosens turns red here without a case of its own (077, Probealarm).
 describe("what a guest can never do, whatever the last migration says", () => {
@@ -526,7 +605,7 @@ describe("what a guest can never do, whatever the last migration says", () => {
   const PUBLIC = { checkpoints: inRace, messages: inRace, profiles: `id = '${VICTIM}'`, races: "slug = 'rules-a'", spots: inRace, telemetry: inRace, weather: inRace };
   const HIDDEN = { admins: `user_id = '${ADMIN}'`, push_sent: "milestone = 'rules'", push_subscriptions: inRace, race_crew: inRace, race_secrets: inRace };
   // Not even the rights that Supabase gives to every new table.
-  const LOCKED = ["guest_writes"];
+  const LOCKED = ["guest_writes", "race_guests", "race_invites"];
   const visitors = [["anon", null], ["authenticated", STRANGER]] as const;
 
   /** Runs one statement and takes it back. Returns the number of rows it hit, or the error message. */
@@ -681,9 +760,9 @@ describe("what a guest can never do, whatever the last migration says", () => {
     // Postgres grants EXECUTE to PUBLIC on every new function. "revoke ... from anon" in the default privileges does not undo that.
     const open = async (role: string) =>
       (await db.query<{ f: string }>(`select p.proname::text f from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.f);
-    const withoutLogin = ["has_push", "remove_push"];
+    const withoutLogin = ["has_push", "redeem_invite", "remove_push"];
     expect(await open("anon")).toEqual(withoutLogin);
-    expect(await open("authenticated")).toEqual([...withoutLogin, "is_admin", "is_crew", "livetrack_link_status", "save_push", "set_livetrack_link", "set_official_split", "set_race_times"].sort());
+    expect(await open("authenticated")).toEqual([...withoutLogin, "invite_code", "is_admin", "is_crew", "is_invited", "livetrack_link_status", "new_invite", "save_push", "set_livetrack_link", "set_official_split", "set_race_times"].sort());
   });
 });
 

@@ -2,7 +2,7 @@
 // (docs/tasks/024-claude-pinnwand-gast.md). Pinboard and spots each have one, the guest is shared through guestStore.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { becomeGuest, captchaHint, checkName, type Guest } from "../lib/live/guest";
-import { guestStore } from "../lib/live/page";
+import { guestStore, mayWrite } from "../lib/live/page";
 import { turnstileWidget } from "./turnstile";
 
 /** Shows an error under a field and marks it, or clears both. */
@@ -71,6 +71,8 @@ export function guestPrompt(form: HTMLFormElement, db: SupabaseClient, setBusy: 
     busy = true;
     setBusy(true);
     const r = await becomeGuest(db, checked.name, captcha.token());
+    // The new account joins with the code of the invite link before the entry goes out.
+    if ("guest" in r) await mayWrite(db, form.closest<HTMLElement>("[data-slug]")!.dataset.slug!);
     busy = false;
     setBusy(false);
     if ("error" in r) {

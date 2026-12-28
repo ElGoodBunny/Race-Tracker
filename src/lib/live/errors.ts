@@ -18,6 +18,7 @@ const KNOWN: [code: string, message: RegExp, text: string][] = [
   ["anonymous_provider_disabled", /./, "Mitschreiben ist gerade abgeschaltet."],
   // Limit for anonymous sign-ins per IP, set in the Supabase dashboard (docs/tasks/051-claude-turnstile.md).
   ["over_request_rate_limit", /./, "Zu viele Anmeldungen aus deinem Netz. Versuch es später nochmal."],
+  ["42501", /only invited guests/, "Dafür brauchst du den aktuellen Einladungslink."],
   // Functions that refuse and RLS that rejects a row both report 42501.
   ["42501", /./, "Du hast hier nur Leserechte."],
 ];
