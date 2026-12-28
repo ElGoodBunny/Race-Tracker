@@ -1,7 +1,7 @@
 // Browser side of the pinboard (docs/tasks/024-claude-pinnwand-gast.md). Everything users write goes out via textContent.
 import { loadSupabase } from "../lib/supabase";
 import { emptyState, type LiveState } from "../lib/live/supabase";
-import { QUICK, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
+import { QUICK, QUICK_DONE, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
 import { deleteSighting } from "../lib/live/seen";
 import { guestStore, mayWrite, watchRace } from "../lib/live/page";
 import { fmtClock, fmtDay } from "../lib/format";
@@ -78,8 +78,8 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     const offline = state.status === "offline";
     const down = offline && items.length > 0;
     hint.hidden = !down && !locked;
-    setText(hint, down ? "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast." : "Zum Schreiben brauchst du den Einladungslink von Dima.");
-    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : locked ? "Noch ruhig hier." : "Noch ruhig hier. Schreib Dima was Motivierendes.");
+    setText(hint, down ? "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast." : "Zum Schreiben brauchst du den Einladungslink von mir.");
+    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : locked ? "Noch ruhig hier." : "Noch ruhig hier. Schreib mir was.");
     drawBoard(items);
   }
 
@@ -111,7 +111,7 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     send(msgText.value);
   });
 
-  for (const q of QUICK) {
+  for (const q of root.dataset.done === undefined ? QUICK : QUICK_DONE) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn small button-sm";

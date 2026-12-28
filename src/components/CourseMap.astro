@@ -69,7 +69,7 @@ const finish = project(c.route[c.route.length - 1] as LatLng);
     {live && <g class="spots"></g>}
     {live && <g class="runner" visibility="hidden"><circle r="12" fill="var(--signal)" stroke="var(--surface)" stroke-width="3" /></g>}
     {labels.map((l) => (
-      <text class:list={{ "wide-only": !l.mobile }} x={l.xy[0] + (l.dx ?? 0)} y={l.xy[1] + (l.dy ?? 0)} text-anchor={l.anchor ?? "start"} font-size="13" font-weight="500" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="4">{l.label}</text>
+      <text class:list={{ "wide-only": !l.mobile }} x={l.xy[0] + (l.dx ?? 0)} y={l.xy[1] + (l.dy ?? 0)} text-anchor={l.anchor ?? "start"} font-size="14" font-weight="500" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="4">{l.label}</text>
     ))}
   </svg>
   {!fill && <figcaption class="body-6 muted">{c.source}</figcaption>}
@@ -93,9 +93,9 @@ const finish = project(c.route[c.route.length - 1] as LatLng);
   .fill svg { height: 100%; border: 0; border-radius: 0; }
   text { font-family: var(--f-body); }
   .mono { font-family: var(--f-mono); }
-  .map :global(.spot-name) { font-size: 12px; font-weight: 500; }
+  .map :global(.spot-name) { font-size: 14px; font-weight: 500; }
   /* Live map: text keeps its size on screen however small the map is drawn (--k from course-map.ts, like mapK in the legacy). */
-  [data-live-map] text:not(.mono) { font-size: calc(13px * var(--k, 1)); stroke-width: calc(4px * var(--k, 1)); }
+  [data-live-map] text:not(.mono) { font-size: calc(14px * var(--k, 1)); stroke-width: calc(4px * var(--k, 1)); }
   /* On the phone only the landmarks marked for it, like the legacy map. */
   @media (max-width: 640px) {
     .wide-only { display: none; }

@@ -62,7 +62,7 @@ describe("splitRows", () => {
   it("at the finish: the finish time is marked as finish", () => {
     const fin = START + 6425_000;
     const r = splitRows(est(fin + 1, [], fin), points, tz);
-    expect(r[5]).toMatchObject({ name: "Ziel", time: "1:47:05", clock: "10:32", src: { kind: "official", text: "Ziel" } });
+    expect(r[5]).toMatchObject({ name: "Ziel", time: "1:47:05", clock: "10:32", src: { kind: "official", text: "Ergebnis" } });
     expect(r[0].src?.text).toBe("geschätzt");
   });
 
@@ -73,7 +73,7 @@ describe("splitRows", () => {
     it("at the finish: measured where the recording has a time, estimated where not, the finish stays official", () => {
       const r = splitRows(est(fin + 1, [], fin), measured, tz);
       expect(r[0]).toEqual({ name: "5 km", time: "25:03", clock: "09:10", pace: "5:01", src: { kind: "seen", text: "gemessen" } });
-      expect(r.map((x) => x.src?.text)).toEqual(["gemessen", "gemessen", "geschätzt", "geschätzt", "gemessen", "Ziel"]);
+      expect(r.map((x) => x.src?.text)).toEqual(["gemessen", "gemessen", "geschätzt", "geschätzt", "gemessen", "Ergebnis"]);
       expect(r[5]).toMatchObject({ time: "1:47:05", pace: "5:18" });
     });
     it("an official split goes before the measured time", () => {
