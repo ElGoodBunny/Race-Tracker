@@ -9,7 +9,7 @@ export const LOGOS = [
 ] as const;
 export type LogoName = (typeof LOGOS)[number]["name"];
 
-/** End of the file names: favicon.svg, favicon-hell.svg, icon-512-schwarz.png, app-hell.webmanifest. */
+/** End of the file names: favicon.svg, favicon-hell.svg, icon-512-schwarz.png, apple-touch-icon-hell.png, app-hell.webmanifest. */
 export const logoSuffix = (name: LogoName) => (name === LOGOS[0].name ? "" : `-${name}`);
 
 export const LOGO_PATHS = {
