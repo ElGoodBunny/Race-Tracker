@@ -3,7 +3,7 @@ import { loadSupabase } from "../lib/supabase";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { QUICK, QUICK_DONE, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
 import { deleteSighting } from "../lib/live/seen";
-import { guestStore, watchRace } from "../lib/live/page";
+import { guestStore, mayWrite, watchRace } from "../lib/live/page";
 import { fmtClock, fmtDay } from "../lib/format";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 import { rowList, setText, type Row } from "./row-list";
@@ -33,6 +33,8 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
 
   let state: LiveState = emptyState();
   let busy = false;
+  /** Came without the invite link: reading only (docs/decisions/2026-12-28-einladungslink.md). */
+  let locked = false;
 
   function row(): Row<FeedItem> {
     let item: FeedItem;
@@ -74,9 +76,10 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
   function render() {
     const items = feed(state, guests.get()?.id ?? null);
     const offline = state.status === "offline";
-    hint.hidden = !offline || !items.length;
-    hint.textContent = "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast.";
-    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch ruhig hier. Schreib mir was.");
+    const down = offline && items.length > 0;
+    hint.hidden = !down && !locked;
+    setText(hint, down ? "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast." : "Zum Schreiben brauchst du den Einladungslink von mir.");
+    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : locked ? "Noch ruhig hier." : "Noch ruhig hier. Schreib mir was.");
     drawBoard(items);
   }
 
@@ -117,8 +120,11 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     quick.append(b);
   }
 
-  msgForm.hidden = false;
-  quick.hidden = false;
+  void mayWrite(db, slug).then((ok) => {
+    locked = !ok;
+    msgForm.hidden = quick.hidden = locked;
+    render();
+  });
   guests.on(render);
   guests.load().catch(() => {});
   watchRace(db, slug, (s) => {

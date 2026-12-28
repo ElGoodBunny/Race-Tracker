@@ -23,6 +23,7 @@ import {
   type SettingsInput,
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
+import { inviteLink, loadInvite, newInvite } from "../lib/live/invite";
 import { guestStore, watchRows } from "../lib/live/page";
 import { plannedMs, type RacePlan } from "../lib/live/spots";
 import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
@@ -183,6 +184,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     runBlock.hidden = !can;
     splitBlock.hidden = !can;
     adminBlock.hidden = !role.admin;
+    if (role.admin) void showInvite();
     render();
   }
 
@@ -403,6 +405,63 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     }
     cfgDirty = false;
     say(cfgHint, "Gespeichert.");
+  });
+
+  // ---------- invite link (docs/decisions/2026-12-28-einladungslink.md) ----------
+
+  const inviteHint = $("invite-hint");
+  const inviteInput = $<HTMLInputElement>("invite-link");
+  const inviteCopy = $<HTMLButtonElement>("invite-copy");
+  const inviteNew = $<HTMLButtonElement>("invite-new");
+  const INVITE_ON = "Nur wer diesen Link öffnet, kann auf die Pinnwand schreiben und Spots setzen. Lesen können alle.";
+  const INVITE_OFF = "Gerade kann jeder schreiben, der die Seite öffnet. Mit einem Einladungslink können es nur noch die, denen du ihn schickst.";
+  let inviteCode: string | null = null;
+
+  function drawInvite(hint: string, error = false) {
+    $("invite-field").hidden = inviteCopy.hidden = !inviteCode;
+    inviteInput.value = inviteCode ? inviteLink(location.origin, slug, inviteCode) : "";
+    say(inviteHint, hint, error);
+  }
+
+  async function showInvite() {
+    const r = await loadInvite(db, slug);
+    // Without an answer no button: a new link would end one that is already out.
+    if ("error" in r) return drawInvite(r.error, true);
+    inviteCode = r.code;
+    inviteNew.hidden = false;
+    drawNew(false);
+    drawInvite(inviteCode ? INVITE_ON : INVITE_OFF);
+  }
+
+  const drawNew = (asking: boolean) => {
+    inviteNew.textContent = !inviteCode ? "Einladungslink erstellen" : asking ? "Wirklich ersetzen?" : "Neuen Link erstellen";
+    if (inviteCode) say(inviteHint, asking ? "Der alte Link gilt dann nicht mehr. Auch wer schon schreiben konnte, braucht den neuen." : INVITE_ON);
+  };
+  async function createInvite() {
+    if (busy) return;
+    setBusy(true);
+    const r = await newInvite(db, slug);
+    setBusy(false);
+    if ("error" in r) return say(inviteHint, r.error, true);
+    inviteCode = r.code;
+    drawNew(false);
+    drawInvite(INVITE_ON);
+  }
+  const askNew = askTwice(inviteNew, drawNew, () => void createInvite());
+  // The first link ends nothing, so it needs no second tap.
+  inviteNew.addEventListener("click", () => {
+    if (inviteCode || !inviteNew.hasAttribute("data-armed")) return;
+    askNew(false);
+    void createInvite();
+  });
+  inviteCopy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(inviteInput.value);
+      say(inviteHint, "Link kopiert.");
+    } catch {
+      inviteInput.select();
+      say(inviteHint, "Kopieren ging nicht. Der Link ist markiert, kopier ihn von Hand.", true);
+    }
   });
 
   // ---------- state ----------

@@ -27,7 +27,7 @@ export function faqItems(waterKm: number[], seaKm: [number, number][] = [], done
     },
     {
       q: "Wie trage ich meinen Spot ein?",
-      a: "Im Bereich „An der Strecke“ trägst du ein, wer da steht. Mit dem Regler wählst du deinen Kilometer. Beim ersten Mal fragt die Seite nach deinem Namen, ein Konto brauchst du nicht.",
+      a: "Im Bereich „An der Strecke“ trägst du ein, wer da steht. Mit dem Regler wählst du deinen Kilometer. Dafür brauchst du den Einladungslink von mir. Beim ersten Mal fragt die Seite nach deinem Namen, ein Konto brauchst du nicht.",
     },
     {
       q: "Wer meldet, dass Dima vorbeigelaufen ist?",
@@ -35,7 +35,7 @@ export function faqItems(waterKm: number[], seaKm: [number, number][] = [], done
     },
     {
       q: "Wer sieht, was ich eintrage?",
-      a: "Alle, die diese Seite öffnen, sehen die Namen der Spots und die Nachrichten auf der Pinnwand. Löschen können du selbst und ich.",
+      a: "Alle, die diese Seite öffnen, sehen die Namen der Spots und die Nachrichten auf der Pinnwand. Schreiben können nur die, die meinen Einladungslink haben. Löschen können du selbst und ich.",
     },
   ];
   if (waterKm.length === 1) {

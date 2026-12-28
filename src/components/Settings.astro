@@ -102,6 +102,19 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
           </div>
         </form>
 
+        <div class="block">
+          <h3 class="title-2">Einladungslink</h3>
+          <p class="hint body-6" id="invite-hint" role="status"></p>
+          <div class="field" id="invite-field" hidden>
+            <label class="caption-4" for="invite-link">Link zum Weitergeben</label>
+            <input type="text" id="invite-link" class="body-5" readonly />
+          </div>
+          <div class="row">
+            <button class="btn primary button-md" type="button" id="invite-copy" hidden>Link kopieren</button>
+            <button class="btn button-md" type="button" id="invite-new" hidden>Neuen Link erstellen</button>
+          </div>
+        </div>
+
         <TelemetryStatus slug={slug} timezone={timezone} />
       </div>
     </div>

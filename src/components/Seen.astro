@@ -25,9 +25,10 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 </div>
 
 <script>
-  import { startSeen } from "./seen";
+  import { loadSupabase } from "../lib/supabase";
   const root = document.getElementById("seen");
-  if (root) startSeen(root);
+  // Only admins and crew get the button, so it is not part of the first load (bundle budget).
+  if (root) loadSupabase().then(async (db) => db && (await import("./seen")).startSeen(root));
 </script>
 
 <style>

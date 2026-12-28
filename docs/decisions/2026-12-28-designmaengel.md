@@ -36,7 +36,7 @@ Farben, Schriftgrößen, Reihenfolge der Abschnitte, 3D-Ansicht, Kacheln und Tex
 
 ## Nachtrag: zweite Prüfung am selben Tag
 Dima ließ `phase-2` noch einmal mit `unslop-audit` und `impeccable` prüfen, sah sich den Entwurf mit allen 22 Funden an und wählte "Alle außer der Schrift". Umgesetzt sind 21 Funde, darunter 9 bis 18 von oben. Entscheidungen dahinter:
-- **Nach dem Rennen ohne Spots** verschwinden Abschnitt, Menüpunkt und die Frage zum Eintragen. Kommt doch ein Spot dazu, holt `spots.ts` Abschnitt und Menüpunkt zurück.
+- **Nach dem Rennen ohne Spots** verschwinden Abschnitt, Menüpunkt und die Frage zum Eintragen. Kommt doch ein Spot dazu, holt `spots.ts` Abschnitt und Menüpunkt zurück. Wer die Seite beim Zieleinlauf schon offen hat, behält den Abschnitt, sonst springt in dem Moment der Inhalt.
 - **Erzähler:** Fließtexte sagen "ich", Fragen im FAQ "Dima", weil dort die Gäste fragen. Vorher war beides gemischt.
 - **Pinnwand nach dem Rennen** bietet eigene Schnellnachrichten an ("Glückwunsch, Dima!", "Stark gelaufen!", "Was für ein Rennen!"). "Lauf, Dima!" passt dann nicht mehr.
 - **Quelle der Zielzeit** heißt "Ergebnis" statt "Ziel", sonst steht in der Zeile zweimal Ziel.
