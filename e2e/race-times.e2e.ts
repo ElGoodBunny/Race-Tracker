@@ -144,6 +144,8 @@ test("Zielknopf zwanzig Minuten nach der Linie: fragt nach, trägt die gemessene
   await expect(finish).toBeDisabled();
 
   const undo = page.locator("#undo-btn");
+  // Otherwise the click scrolls the button into the window and moves it itself.
+  await undo.scrollIntoViewIfNeeded();
   const box = await undo.boundingBox();
   await undo.click();
   await expect(undo).toHaveText("Wirklich zurücknehmen?");

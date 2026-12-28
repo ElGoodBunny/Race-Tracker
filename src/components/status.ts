@@ -67,6 +67,8 @@ export function startStatus(root: HTMLElement): void {
     clock.textContent = `${fmtDay(now, tz)} ${fmtClock(now, tz)}`;
     pill.className = `pill caption-4 ${v.tone}`.trim();
     phase.textContent = v.phaseText;
+    // Before the start the big number is the countdown already.
+    pill.hidden = est.phase === "pre";
     title.textContent = v.title;
     big.textContent = v.big;
     unit.textContent = v.unit;

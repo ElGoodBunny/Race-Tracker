@@ -8,8 +8,8 @@ test("Ohne Einladungslink: lesen ja, schreiben und Spot setzen nein", async ({ p
   const project = await fakeProject(page);
   project.functions.redeem_invite = false;
   await page.goto(`/${SLUG}`);
-  await expect(page.locator("#board-hint")).toHaveText("Zum Schreiben brauchst du den Einladungslink von Dima.", { timeout: 20_000 });
-  await expect(page.locator("#mine-view")).toHaveText("Zum Eintragen brauchst du den Einladungslink von Dima.");
+  await expect(page.locator("#board-hint")).toHaveText("Zum Schreiben brauchst du den Einladungslink von mir.", { timeout: 20_000 });
+  await expect(page.locator("#mine-view")).toHaveText("Zum Eintragen brauchst du den Einladungslink von mir.");
   for (const id of ["#msg-form", "#quick", "#spot-form"]) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator("#spot-list .name")).toHaveText("Anna und Ben");
 });

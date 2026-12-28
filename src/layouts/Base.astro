@@ -47,7 +47,7 @@ const imageUrl = site && image && new URL(image, site).href;
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {manifest && <link rel="manifest" href={manifest} />}
     <!-- Chosen logo (LogoPicker.astro) before the first paint, so it does not flash in blue. -->
     <script is:inline>
@@ -108,4 +108,8 @@ const imageUrl = site && image && new URL(image, site).href;
   @media (min-width: 641px) { .foot { grid-template-columns: minmax(0, 1fr) auto; } }
   .foot-links { display: flex; flex-wrap: wrap; column-gap: var(--s300); }
   .foot-links a { padding-block: var(--s100); }
+  /* Four links in two even rows instead of one left over. */
+  @media (max-width: 479px) {
+    .foot-links { display: grid; grid-template-columns: repeat(2, max-content); }
+  }
 </style>

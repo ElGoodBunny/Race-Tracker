@@ -33,6 +33,9 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const kmLabel = $("spot-km-label");
   const list = $("spot-list");
   const count = $("spot-count");
+  const band = document.getElementById("spots-band");
+  const navItems = document.querySelectorAll<HTMLElement>("[data-nav=\"spots\"]");
+  let bandShown = false;
   const listErr = $("list-err");
 
   const text = (tag: string, cls: string, value: string) => {
@@ -69,7 +72,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
 
   function renderMine(mine: SpotRow[], now: number, est: LiveEstimate) {
     if (state.status === "loading" && !state.spots.length) return mineView.replaceChildren(text("p", "hint body-6", "Spots laden."));
-    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", invited === false ? "Zum Eintragen brauchst du den Einladungslink von Dima." : "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann Dima bei dir ist."));
+    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", invited === false ? "Zum Eintragen brauchst du den Einladungslink von mir." : "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann ich bei dir bin."));
     // The next own spot ahead, after the last one passed the last.
     const s = mine.find((m) => !spotEta(est, m.km).passed) ?? mine[mine.length - 1];
     const w = when(s.km, now, est);
@@ -120,7 +123,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
         li.className = [s.mine && "mine", s.when.passed && "passed"].filter(Boolean).join(" ");
         sw.style.background = spotColor(i);
         setText(name, s.name);
-        setText(sub, `${where(s.km)} · ${s.mine ? "dein Spot" : `von ${s.author_name}`}`);
+        setText(sub, [where(s.km), s.mine ? "dein Spot" : s.author_name !== s.name && `von ${s.author_name}`].filter(Boolean).join(" · "));
         setText(big, s.when.big);
         setText(small, s.when.small);
         x.hidden = !s.mine;
@@ -144,8 +147,13 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     form.hidden = est.phase === "done" || !invited;
     if (form.hidden) prompt.close();
     mineCard.hidden = est.phase === "done" && !mine.length;
+    // Only for those who come after the finish: with the finish itself nothing jumps under the finger.
+    const gone = est.phase === "done" && !spots.length && !bandShown;
+    if (state.status !== "loading" && !gone) bandShown = true;
+    if (band) band.hidden = gone;
+    navItems.forEach((n) => (n.hidden = gone));
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann ich vorbeikomme.");
     drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 

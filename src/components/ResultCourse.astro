@@ -54,7 +54,7 @@ const labels = c.landmarks
     // On the small map the start is only "Start", the street would run into the km marks.
     const [, name, rest] = l.label!.match(/^(Start)( .+)$/) ?? [null, l.label!, ""];
     const dy = l.dy ?? 0;
-    return { ...l, name, rest, dx: out(l.dx ?? 0, 4), dy: l.anchor === "middle" ? out(dy, 10) : dy, xy: project(c.route[l.idx] as LatLng) };
+    return { ...l, name, rest, dx: out(l.dx ?? 0, 4), dy: l.anchor === "middle" ? out(dy, 18) : dy, xy: project(c.route[l.idx] as LatLng) };
   })
   .filter((l) => {
     const width = 7 * l.label!.length;
@@ -98,7 +98,7 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
         {kmMarks.map(({ k, xy }) => (
           <g class="km-mark" style={at(xy)}>
             <circle r="11" fill="var(--surface)" stroke="var(--line)" />
-            <text class="mono" text-anchor="middle" dy="4">{k}</text>
+            <text class="mono" text-anchor="middle" dy="5">{k}</text>
           </g>
         ))}
         <circle style={at(start)} r="7" fill="var(--signal)" />
@@ -122,7 +122,7 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
     <p class="caption-4 muted">Gemessen mit {owner} Uhr, ein Wert pro km.</p>
 
     <details>
-      <summary class="body-5">Alle km als Tabelle</summary>
+      <summary class="title-3"><span>Alle km als Tabelle</span><span class="tog"><svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></span></summary>
       <table class="body-6">
         <thead><tr><th class="caption-4" scope="col">km</th><th class="caption-4" scope="col">Pace pro km</th><th class="caption-4" scope="col">Puls in bpm</th></tr></thead>
         <tbody>
@@ -166,8 +166,8 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
   /* Keeps the scale at 3:1 where the course runs over water and park. */
   .under { stroke: var(--land); stroke-width: 10px; }
   .seg { stroke: var(--step); stroke-width: 6px; }
-  .km-mark text { font-size: 12px; font-weight: 600; fill: var(--ink); }
-  .name { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: var(--land); stroke-width: 4px; }
+  .km-mark text { font-size: 14px; font-weight: 600; fill: var(--ink); }
+  .name { font-family: var(--f-body); font-size: 14px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: var(--land); stroke-width: 4px; }
 
   .legend { display: flex; flex-direction: column; gap: var(--s75); }
   .legend ul { display: flex; flex-wrap: wrap; gap: var(--s75) var(--s200); margin: 0; padding: 0; list-style: none; }
@@ -183,7 +183,12 @@ const owner = /[sßxz]$/.test(race.runner) ? `${race.runner}’` : `${race.runne
   [data-metric="hr"] .seg[data-hr="none"], [data-metric="pace"] .seg[data-pace="none"] { --step: var(--route-todo); stroke-dasharray: 6 6; }
   .sw[data-step="none"] { background: none; }
 
-  summary { cursor: pointer; padding-block: var(--s100); }
+  /* Same plus as in the FAQ (Faq.astro). */
+  summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: var(--s200); padding-block: var(--s100); }
+  summary::-webkit-details-marker { display: none; }
+  .tog { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9999px; color: var(--muted); transition: transform var(--t-move) var(--ease); }
+  summary:hover .tog { background: var(--surface-2); }
+  details[open] > summary .tog { transform: rotate(45deg); }
   table { width: 100%; border-collapse: collapse; }
   table th, table td { padding: var(--s75) 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
   table thead th { border-top: 0; }

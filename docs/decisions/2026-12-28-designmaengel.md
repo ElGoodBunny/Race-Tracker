@@ -16,7 +16,9 @@ Bilder in `2026-12-28-designmaengel/`.
 7. Hamburg bei 768 px: Die Pace steht allein in einer zweiten Zeile.
 8. Blaue Kachel bis 768 px: "Tage" rutscht unter die Zahl, der Balken darunter ist leer.
 
-## Offen, vom auffälligsten zum unauffälligsten
+## Weitere Mängel, vom auffälligsten zum unauffälligsten
+9 bis 18 sind mit dem Nachtrag unten erledigt, 19 bleibt mit Absicht.
+
 9. Hamburg: Der Abschnitt "So findest du mich unterwegs" steht nach dem Rennen noch da und enthält nur "Niemand eingetragen."
 10. Desktop: Die Kachel "Cheering Spots" ist halb so hoch wie das Formular daneben, darunter bleibt ein Loch.
 11. Der Countdown steht dreimal auf der Seite: im Hero, in der Kachel als Zeile und als große Zahl.
@@ -31,3 +33,16 @@ Bilder in `2026-12-28-designmaengel/`.
 
 ## Nicht geändert
 Farben, Schriftgrößen, Reihenfolge der Abschnitte, 3D-Ansicht, Kacheln und Texte.
+
+## Nachtrag: zweite Prüfung am selben Tag
+Dima ließ `phase-2` noch einmal mit `unslop-audit` und `impeccable` prüfen, sah sich den Entwurf mit allen 22 Funden an und wählte "Alle außer der Schrift". Umgesetzt sind 21 Funde, darunter 9 bis 18 von oben. Entscheidungen dahinter:
+- **Nach dem Rennen ohne Spots** verschwinden Abschnitt, Menüpunkt und die Frage zum Eintragen. Kommt doch ein Spot dazu, holt `spots.ts` Abschnitt und Menüpunkt zurück. Wer die Seite beim Zieleinlauf schon offen hat, behält den Abschnitt, sonst springt in dem Moment der Inhalt.
+- **Erzähler:** Fließtexte sagen "ich", Fragen im FAQ "Dima", weil dort die Gäste fragen. Vorher war beides gemischt.
+- **Pinnwand nach dem Rennen** bietet eigene Schnellnachrichten an ("Glückwunsch, Dima!", "Stark gelaufen!", "Was für ein Rennen!"). "Lauf, Dima!" passt dann nicht mehr.
+- **Quelle der Zielzeit** heißt "Ergebnis" statt "Ziel", sonst steht in der Zeile zweimal Ziel.
+- **320 px:** Startnummer und geplanter Start stehen nur im offenen Panel, damit das Panel den Läufer nicht verdeckt.
+- **Navigation neben dem neuen Logo:** Der Rennname ist bis 400 px kleiner und steht bei 320 px in zwei Zeilen, sonst wäre er abgeschnitten.
+- **Fußzeile Barcelona:** Der Hinweis, die Strecke noch abzugleichen, war eine Notiz an uns. Die Aufgabe steht in `docs/ROADMAP.md`.
+- **Schrift (19):** bleibt, weil Schriften laut Dima nicht geändert werden sollen.
+
+Weiter offen: In der Pulskarte bricht ein dreistelliges "max 110" bei 320 und 375 px um.

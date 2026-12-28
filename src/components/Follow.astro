@@ -3,15 +3,14 @@
 // Each part shows only once it is set up: without its variable at build time it is not on the page.
 interface Props {
   slug: string;
-  runner: string;
 }
-const { slug, runner } = Astro.props;
+const { slug } = Astro.props;
 const vapidKey = import.meta.env.PUBLIC_VAPID_KEY;
 const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
 ---
 
 {(vapidKey || google) && (
-  <section class="wrap live-sec aside follow" id="dabei" aria-labelledby="follow-h" data-slug={slug} data-runner={runner} data-key={vapidKey}>
+  <section class="wrap live-sec aside follow" id="dabei" aria-labelledby="follow-h" data-slug={slug} data-key={vapidKey}>
     <div class="section-head">
       <h2 id="follow-h" class="heading-2">Verpass nichts vom Rennen</h2>
     </div>
@@ -19,7 +18,7 @@ const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
       {vapidKey && (
         <div class="card part" id="push-card">
           <h3 class="title-1">Meldungen aufs Handy</h3>
-          <p class="body-5" id="push-text">Beim Start, alle 5 km und im Ziel, sobald {runner} gestartet ist. Du brauchst dafür kein Konto.</p>
+          <p class="body-6 muted" id="push-text">Beim Start, alle 5 km und im Ziel, sobald ich gestartet bin. Du brauchst dafür kein Konto.</p>
           <ol class="steps body-5" id="push-ios" hidden>
             <li>Tipp in Safari auf das Teilen-Symbol.</li>
             <li>Wähl „Zum Home-Bildschirm“.</li>
@@ -33,7 +32,7 @@ const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
       {google && (
         <div class="card part" id="google-card">
           <h3 class="title-1">Einträge behalten</h3>
-          <p class="body-5" id="google-text">Mit einer Anmeldung kannst du deine Einträge auch auf anderen Geräten löschen. Schreiben geht weiter ohne.</p>
+          <p class="body-6 muted" id="google-text">Mit einer Anmeldung kannst du deine Einträge auch auf anderen Geräten löschen. Schreiben geht weiter ohne.</p>
           <div><button class="btn button-md" type="button" id="google-btn" hidden>Mit Google anmelden</button></div>
           <p class="hint body-6" id="google-hint" role="status"></p>
         </div>

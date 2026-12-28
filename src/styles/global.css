@@ -47,7 +47,7 @@ input[type=range]::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-s
 .live-sec .btn:hover{background:color-mix(in srgb,var(--field) 92%,var(--ink))}
 .live-sec .btn:active{transform:scale(0.98)}
 .live-sec .btn.primary{background:var(--accent);color:var(--accent-ink)}
-.live-sec .btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000000)}
+.live-sec .btn.primary:hover{background:var(--accent-hover)}
 .on-accent .live-sec .btn.primary,.on-accent .live-sec .btn.primary:hover{background:var(--accent-ink);color:var(--accent)}
 .live-sec .btn[disabled]{opacity:.5;cursor:not-allowed}
 .live-sec .btn.small{padding:var(--s75) var(--s200)}

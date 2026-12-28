@@ -261,6 +261,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-avg", s.km >= 0.2 ? `${fmtPace(s.t / s.km)} /km` : "k. A.");
     put("hud-cad", s.cad ? `${Math.round(s.cad)} spm` : "k. A.");
     put("hud-alt", s.alt != null ? `${Math.round(s.alt)} m` : "k. A.");
+    // Some recordings have no height at all, a row that only says "k. A." helps nobody.
+    if (el("hud-alt-row").hidden !== (s.alt == null)) el("hud-alt-row").hidden = s.alt == null;
     put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
     // The shown pulse runs between two measurements, so it can be ahead of the highest one so far. "80 bpm, max 77" would be a contradiction.
     const hr = stats.hr(s.t);
@@ -268,7 +270,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
     const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);
-    putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : "");
+    putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : done ? "" : `Plan ${fmtDur(race.targetSec)}`);
     const measured = s.quality === "measured";
     // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
     // the HUD counts from the newest known point to now (048).

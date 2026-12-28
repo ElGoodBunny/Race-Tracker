@@ -23,7 +23,6 @@ export function startFollow(root: HTMLElement, client: SupabaseClient, back: Ret
 
 function startPush(root: HTMLElement, db: SupabaseClient) {
   const slug = root.dataset.slug!;
-  const runner = root.dataset.runner!;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
   const text = $("push-text");
   const btn = $<HTMLButtonElement>("push-btn");
@@ -41,13 +40,13 @@ function startPush(root: HTMLElement, db: SupabaseClient) {
     standalone: matchMedia("(display-mode: standalone)").matches,
   });
   if (support !== "ok") {
-    text.textContent = support === "homescreen" ? `Beim Start, alle 5 km und im Ziel, sobald ${runner} gestartet ist. Auf dem iPhone und iPad geht das nur über den Home-Bildschirm:` : "Dein Browser kann keine Meldungen empfangen. Probier es mit einem anderen.";
+    text.textContent = support === "homescreen" ? "Beim Start, alle 5 km und im Ziel, sobald ich gestartet bin. Auf dem iPhone und iPad geht das nur über den Home-Bildschirm:" : "Dein Browser kann keine Meldungen empfangen. Probier es mit einem anderen.";
     $("push-ios").hidden = support !== "homescreen";
     return;
   }
 
   function render() {
-    text.textContent = on ? `Meldungen sind an. Die nächste kommt, sobald ${runner} einen Meilenstein erreicht.` : off;
+    text.textContent = on ? "Meldungen sind an. Die nächste kommt, sobald ich einen Meilenstein erreiche." : off;
     btn.textContent = on ? "Meldungen ausschalten" : "Meldungen einschalten";
     btn.classList.toggle("primary", !on);
     btn.hidden = false;

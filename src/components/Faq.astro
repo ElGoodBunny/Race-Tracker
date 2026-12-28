@@ -11,7 +11,7 @@ interface Props {
   cta: { label: string; href: string };
 }
 const { waterKm, seaKm, done, cta } = Astro.props;
-const items = faqItems(waterKm, seaKm);
+const items = faqItems(waterKm, seaKm, done);
 const final = finalText(done ? "done" : "pre");
 ---
 

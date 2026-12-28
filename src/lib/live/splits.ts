@@ -54,7 +54,7 @@ export function splitRows(est: LiveEstimate, points: SplitPoint[], tz: string): 
       src = { kind: "official", text: "offiziell" };
     } else if (est.phase === "done" && km === finishKm) {
       at = est.finishAt;
-      src = { kind: "official", text: "Ziel" };
+      src = { kind: "official", text: "Ergebnis" };
     } else if (est.phase === "done" && measuredSec != null) {
       at = est.t0 + measuredSec * 1000;
       src = { kind: "seen", text: "gemessen" };
