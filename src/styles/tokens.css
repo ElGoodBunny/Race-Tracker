@@ -84,6 +84,11 @@
   --tree:#2F6A42; --trunk:#4A3F34;
   color-scheme:dark}
 
+/* the logo, same in both themes (src/lib/logo.ts). On :root the chosen one, in the picker each option its own */
+:root,[data-logo="blau"]{--logo-bg:#1238E8; --logo-fg:#FFFFFF}
+[data-logo="hell"]{--logo-bg:#F5F5F7; --logo-fg:#1238E8}
+[data-logo="schwarz"]{--logo-bg:#1D1D1F; --logo-fg:#FFFFFF}
+
 /* glass for overlays on the map (DESIGN.md, Ergänzung 25.11.). Components use only the --glass-* values below */
 :root{
   --glass-bg:var(--glass); --glass-clear-bg:var(--glass-clear); --glass-line:var(--glass-edge);
