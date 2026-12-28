@@ -24,7 +24,7 @@ Verworfen: den Start schon nach 100 m vom Server setzen. Dann reicht ein lockere
 Erst die Function `milestones` und der neue Zeitplan, dann die Seite. SQL in `docs/tasks/081-claude-gaeste-push.md`, Eintrag in `docs/tasks/DIMA.md`. Migration braucht es keine.
 
 ## Grenzen
-- Bis zum ersten Punkt der Uhr hilft nur der geplante Start. Steht dort der erste Start des Rennens statt der eigenen Welle, zeigt die Seite bis dahin Kilometer, die niemand läuft. Unter dem Feld steht jetzt, welche Zeit gemeint ist.
+- Bis zum ersten Punkt der Uhr hilft nur der geplante Start. Steht dort der erste Start des Rennens statt der eigenen Welle, zeigt die Seite bis dahin Kilometer, die niemand läuft. Unter dem Feld steht jetzt, welche Zeit gemeint ist. Kommt der erste Punkt über eine halbe Stunde nach dem geplanten Start noch aus dem Block, steht er in der 3D-Ansicht sogar bei km 19, bis der Start steht (in 4 von 120 nachgestellten Rennen, höchstens 7 min). Mit der eigenen Welle im Feld passiert das nicht.
 - Läuft sich Dima mit Uhr oder Handy über 1 km am Stück auf der Strecke warm, gilt das als Start, und die Startmeldung geht raus. Zurücksetzen hilft, sobald er wieder an der Linie ist. Den richtigen Start setzt dann der Knopf oder der Server nach dem ersten Kilometer des Rennens.
 - Geht Dima die ersten 200 m und tippt in den ersten vier Minuten, zählt der Moment des Tippens. Ohne Tipp setzt der Server den richtigen Start.
 - Tippt jemand auf Start oder Ziel, während die Seite nach dem Aufwachen noch lädt, kann der Moment des Tippens zählen. Dann zurücksetzen oder das Ziel zurücknehmen und noch einmal tippen.
