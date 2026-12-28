@@ -11,6 +11,8 @@ export const NAME_MAX = 30;
 export const BODY_MAX = 200;
 /** Quick messages from the legacy page. */
 export const QUICK = ["Lauf, Dima!", "Du fliegst!", "Wir warten an der Strecke", "Durchziehen, fast geschafft!"];
+/** The same after the race. */
+export const QUICK_DONE = ["Glückwunsch, Dima!", "Stark gelaufen!", "Was für ein Rennen!"];
 
 export interface Guest {
   id: string;

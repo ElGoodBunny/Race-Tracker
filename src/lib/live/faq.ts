@@ -15,27 +15,27 @@ function list(xs: string[], sep = ", "): string {
 /** km for a sentence: one decimal, whole km without ",0" ("5", "7,5"). Semicolons between them, so the decimal comma stays clear (Paket 064). */
 const km = (k: number) => k.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 
-export function faqItems(waterKm: number[], seaKm: [number, number][] = []): FaqItem[] {
+export function faqItems(waterKm: number[], seaKm: [number, number][] = [], done = false): FaqItem[] {
   const items: FaqItem[] = [
     {
-      q: "Wie genau ist meine Position auf der Seite?",
-      a: "Sie ist geschätzt. Grundlage sind die Zeit, zu der ich über die Startmatte gehe, und meine geplante Pace. Jede offizielle Zwischenzeit und jede Sichtung von euch korrigiert die Schätzung.",
+      q: "Wie genau ist Dimas Position auf der Seite?",
+      a: "Sie ist geschätzt. Grundlage sind die Zeit, zu der ich über die Startmatte gehe, und meine geplante Pace. Jede offizielle Zwischenzeit und jede Sichtung meiner Crew korrigiert die Schätzung.",
     },
     {
-      q: "Warum zeigt meine Uhr eine andere Zeit als die offizielle?",
+      q: "Warum zeigt Dimas Uhr eine andere Zeit als die offizielle?",
       a: "Die offizielle Zeit ist die Chipzeit von Matte zu Matte. Die Uhr misst per GPS, nimmt Kurven anders als die vermessene Ideallinie und kommt dadurch auf eine etwas andere Strecke und Zeit.",
     },
     {
       q: "Wie trage ich meinen Spot ein?",
-      a: "Im Bereich „An der Strecke“ trägst du ein, wer da steht. Mit dem Regler wählst du deinen Kilometer. Beim ersten Mal fragt die Seite nach deinem Namen, ein Konto brauchst du nicht.",
+      a: "Im Bereich „An der Strecke“ trägst du ein, wer da steht. Mit dem Regler wählst du deinen Kilometer. Dafür brauchst du den Einladungslink von mir. Beim ersten Mal fragt die Seite nach deinem Namen, ein Konto brauchst du nicht.",
     },
     {
-      q: "Was passiert, wenn ich auf „Ich sehe Dima gerade“ tippe?",
-      a: "Die Seite speichert Uhrzeit und Kilometer deiner Sichtung. Damit wird meine Position für alle genauer. Die Sichtung steht danach auch auf der Pinnwand.",
+      q: "Wer meldet, dass Dima vorbeigelaufen ist?",
+      a: "Nur meine Crew an der Strecke. Eine Meldung verschiebt meine Position für alle, deshalb geht das nur mit freigeschalteter Anmeldung. Sie steht danach auch auf der Pinnwand.",
     },
     {
       q: "Wer sieht, was ich eintrage?",
-      a: "Alle, die diese Seite öffnen, sehen die Namen der Spots und die Nachrichten auf der Pinnwand. Löschen können du selbst und ich.",
+      a: "Alle, die diese Seite öffnen, sehen die Namen der Spots und die Nachrichten auf der Pinnwand. Schreiben können nur die, die meinen Einladungslink haben. Löschen können du selbst und ich.",
     },
   ];
   if (waterKm.length === 1) {
@@ -50,5 +50,6 @@ export function faqItems(waterKm: number[], seaKm: [number, number][] = []): Faq
   if (seaKm.length) {
     items.push({ q: "Wo läuft die Strecke am Meer?", a: `Am Meer laufe ich ${list(seaKm.map(([a, b]) => `von km ${km(a)} bis ${km(b)}`))}.` });
   }
-  return items;
+  // After the race there is no spot to enter any more.
+  return done ? items.filter((i) => i.q !== "Wie trage ich meinen Spot ein?") : items;
 }

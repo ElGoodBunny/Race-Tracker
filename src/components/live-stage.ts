@@ -23,6 +23,7 @@ import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
 import { headLine, lastOfficialSplit, liveDot, splitText, startText } from "../lib/live/hud";
 import { VIEW_TOKENS, createView } from "../lib/view3d/view";
 import { makeLocal, makeTrack } from "../lib/view3d/world";
+import { rangeFill } from "./range-fill";
 
 type Race = { slug: string; city: string; note: string; targetSec: number; netSec?: number; plannedStart?: string; timezone?: string; bib?: string; block?: string; course: Pick<CourseData, "route" | "km" | "landmarks"> & { seaKm?: [number, number][]; waterKm?: number[] }; spots: Spot[] };
 const el = (id: string) => document.getElementById(id)!;
@@ -244,6 +245,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     el("scrub-km").textContent = text;
     scrub.setAttribute("aria-valuetext", text);
     if (!scrubbing) scrub.value = km.toFixed(1);
+    rangeFill(scrub);
   }
 
   function showHud(s: Sample) {
@@ -252,23 +254,29 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-km", fmtKm(s.km));
     el("hud-progress").style.transform = `scaleX(${Math.min(1, s.km / total)})`;
     const place = passedLandmark(race.course, s.km);
-    put("hud-place", [done ? "im Ziel" : s.t <= 0 ? "vor dem Start" : "läuft", !done && s.t > 0 && place ? `hinter ${place}` : ""].filter(Boolean).join(", "));
+    // On the race page the recording must not read like the race: no "läuft" and no "gemessen, vor 1 s" (docs/decisions/2026-12-24-taste-engine.md).
+    const replaying = !!stage.dataset.live && !liveOn();
+    put("hud-place", [done ? "im Ziel" : s.t <= 0 ? "vor dem Start" : replaying ? "" : "läuft", !done && s.t > 0 && place ? `hinter ${place}` : ""].filter(Boolean).join(", "));
     put("hud-pace", s.pace ? `${fmtPace(s.pace)} /km` : "k. A.");
     put("hud-avg", s.km >= 0.2 ? `${fmtPace(s.t / s.km)} /km` : "k. A.");
     put("hud-cad", s.cad ? `${Math.round(s.cad)} spm` : "k. A.");
     put("hud-alt", s.alt != null ? `${Math.round(s.alt)} m` : "k. A.");
+    // Some recordings have no height at all, a row that only says "k. A." helps nobody.
+    if (el("hud-alt-row").hidden !== (s.alt == null)) el("hud-alt-row").hidden = s.alt == null;
     put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
+    // The shown pulse runs between two measurements, so it can be ahead of the highest one so far. "80 bpm, max 77" would be a contradiction.
     const hr = stats.hr(s.t);
-    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${hr.max}` : "");
+    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
     const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);
-    putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : "");
+    putMixed("hud-finish", finish ? `Ziel etwa ${fmtDur(finish)}` : done ? "" : `Plan ${fmtDur(race.targetSec)}`);
     const measured = s.quality === "measured";
     // Live the view runs LIVE_DELAY_S behind the clock, so the age of the shown point is not the age of the data:
     // the HUD counts from the newest known point to now (048).
     const age = live && live.finishedMs == null ? (newestT == null ? undefined : Math.max(0, (Date.now() - live.startMs) / 1000 - newestT)) : s.age;
-    putMixed("hud-quality-text", measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
+    putMixed("hud-quality-text", replaying ? (ownReplay ? "Aufzeichnung" : "Probelauf") : measured ? (age != null ? `gemessen, ${ago(age)}` : "gemessen") : age != null ? `geschätzt, letzte Messung ${ago(age)}` : "geschätzt");
+    if (el("hud-dot").hidden !== replaying) el("hud-dot").hidden = replaying;
     el("hud-dot").classList.toggle("estimated", !measured);
     // Set only on a change, a new hidden would restart the pulse every frame.
     const dot = liveDot({ live: liveOn(), finished: live?.finishedMs != null, done, measured });
@@ -555,7 +563,6 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (on) clock.play(now);
     else clock.pause(now);
     play.textContent = on ? "Pause" : clock.time(now) >= source.duration ? "Noch einmal" : "Weiter";
-    play.setAttribute("aria-pressed", String(on));
   }
   play.addEventListener("click", () => setPlaying(!clock.playing));
   /** Jump to race time t (seconds), spots behind count as passed without an event. */
@@ -566,6 +573,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     if (!clock.playing) setPlaying(false);
   };
   scrub.addEventListener("input", () => {
+    rangeFill(scrub);
     if (!liveOn()) seekTo(timeAtKm(source, Number(scrub.value)));
   });
   for (const type of ["pointerdown", "touchstart"]) scrub.addEventListener(type, () => (scrubbing = true), { passive: true });

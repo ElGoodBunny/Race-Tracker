@@ -211,7 +211,10 @@ export function mixedSource(points: readonly ReplaySample[], o: MixOptions): Sou
     if (card && !real) cps = card.checkpoints.filter((c) => cpTime(c) <= t0 + to * 1000);
     else if (card?.checkpoints.some((c) => cpTime(c) > t0 + from * 1000)) cps = card.checkpoints;
     const g: Gap = { from, to, real, startKm, pace, cps, offset: 0, blendKm: BLEND_MIN_KM, backKm: 0 };
-    if (Number.isFinite(to)) {
+    // Without a pressed start and a checkpoint the card has only guessed from the planned start. With a later wave that is
+    // kilometres ahead and would take an hour to fade out, so the first measurement counts at once.
+    const guess = !real && cps?.length === 0 && card!.state.actualStart == null;
+    if (Number.isFinite(to) && !guess) {
       g.backKm = measuredKm(to);
       g.offset = gapKm(g, to) - g.backKm;
       g.blendKm = Math.max(BLEND_MIN_KM, 2 * Math.abs(g.offset));

@@ -6,11 +6,12 @@ import GuestPrompt from "./GuestPrompt.astro";
 interface Props {
   slug: string;
   timezone: string;
+  done: boolean;
 }
-const { slug, timezone } = Astro.props;
+const { slug, timezone, done } = Astro.props;
 ---
 
-<section class="wrap live-sec aside pin" id="pinnwand" aria-labelledby="board-h" data-slug={slug} data-tz={timezone}>
+<section class="wrap live-sec aside pin" id="pinnwand" aria-labelledby="board-h" data-slug={slug} data-tz={timezone} data-done={done ? "" : undefined}>
   <div class="section-head">
     <h2 id="board-h" class="heading-2">Was ihr mir schreibt</h2>
   </div>

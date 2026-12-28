@@ -7,6 +7,15 @@
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 
+/* Slider: the same in every browser, with room for a finger. --fill (0 to 1) comes from range-fill.ts. */
+input[type=range]{--thumb-size:24px;-webkit-appearance:none;appearance:none;height:44px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9999px;background:linear-gradient(var(--route),var(--route)) 0/calc(var(--thumb-size)/2 + var(--fill,0)*(100% - var(--thumb-size))) 100% no-repeat var(--line)}
+input[type=range]::-moz-range-track{height:8px;border-radius:9999px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:9999px;background:var(--route)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:var(--thumb-size);height:var(--thumb-size);margin-top:-8px;border-radius:9999px;background:var(--route)}
+input[type=range]::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-size);border:0;border-radius:9999px;background:var(--route)}
+@media (forced-colors:active){input[type=range]{-webkit-appearance:auto;appearance:auto}}
+
 /* Sections that read and write live data: pinboard and spots (docs/tasks/025-claude-spots.md). Look from the legacy page.
    Scoped to .live-sec, because LiveStage and the start page use .card with their own look. */
 .live-sec{padding-block:var(--s900)}
@@ -31,14 +40,14 @@
 .live-sec input[type=text]:hover{border-color:var(--muted)}
 .live-sec ::placeholder{color:var(--muted);opacity:1}
 .live-sec input[aria-invalid="true"]{border-color:var(--bad)}
-.live-sec input[type=range]{width:100%;height:32px;accent-color:var(--route)}
+.live-sec input[type=range]{width:100%}
 .live-sec .name-form{display:flex;flex-direction:column;gap:var(--s200);margin-top:var(--s100);padding-top:var(--s200);border-top:1px solid var(--line)}
 .live-sec .name-actions{display:flex;flex-wrap:wrap;gap:var(--s75)}
 .live-sec .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s75);min-height:44px;padding:var(--s75) var(--s200);border-radius:9999px;border:1px solid transparent;background:var(--field);cursor:pointer;color:var(--ink);white-space:nowrap;transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .live-sec .btn:hover{background:color-mix(in srgb,var(--field) 92%,var(--ink))}
 .live-sec .btn:active{transform:scale(0.98)}
 .live-sec .btn.primary{background:var(--accent);color:var(--accent-ink)}
-.live-sec .btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000000)}
+.live-sec .btn.primary:hover{background:var(--accent-hover)}
 .on-accent .live-sec .btn.primary,.on-accent .live-sec .btn.primary:hover{background:var(--accent-ink);color:var(--accent)}
 .live-sec .btn[disabled]{opacity:.5;cursor:not-allowed}
 .live-sec .btn.small{padding:var(--s75) var(--s200)}

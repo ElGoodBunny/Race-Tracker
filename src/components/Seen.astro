@@ -1,6 +1,6 @@
 ---
 // "Ich sehe Dima gerade" (docs/tasks/026-claude-gesehen.md). Sits in the status card like in the legacy page
-// (docs/tasks/027-claude-statuskarte.md). Shown only while Dima runs.
+// (docs/tasks/027-claude-statuskarte.md). Shown only while Dima runs, to admins and crew with an own spot near him.
 import GuestPrompt from "./GuestPrompt.astro";
 
 interface Props {
@@ -25,9 +25,10 @@ const plan = { plannedStart, targetSec, distanceKm, netSec };
 </div>
 
 <script>
-  import { startSeen } from "./seen";
+  import { loadSupabase } from "../lib/supabase";
   const root = document.getElementById("seen");
-  if (root) startSeen(root);
+  // Only admins and crew get the button, so it is not part of the first load (bundle budget).
+  if (root) loadSupabase().then(async (db) => db && (await import("./seen")).startSeen(root));
 </script>
 
 <style>

@@ -11,11 +11,17 @@ import { loadSupabase } from "../lib/supabase";
 
 let shared: Estimator | undefined;
 
-/** The 2D map has the course in the page already. Without it the estimate works without telemetry. */
+/** The 2D map has the course in the page already. */
+export function pageCourse(): Pick<CourseData, "route" | "km"> | null {
+  const course = document.querySelector<HTMLElement>("[data-live-map]")?.dataset.course;
+  return course ? JSON.parse(course) : null;
+}
+
+/** Without a course the estimate works without telemetry. */
 function estimator(plan: RacePlan): Estimator {
   if (shared) return shared;
-  const course = document.querySelector<HTMLElement>("[data-live-map]")?.dataset.course;
-  shared = course ? createEstimator(JSON.parse(course) as Pick<CourseData, "route" | "km">, plan) : (race, checkpoints, _rows, now) => raceEstimate(race, checkpoints, plan, now);
+  const course = pageCourse();
+  shared = course ? createEstimator(course, plan) : (race, checkpoints, _rows, now) => raceEstimate(race, checkpoints, plan, now);
   return shared;
 }
 

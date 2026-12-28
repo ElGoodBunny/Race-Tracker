@@ -21,12 +21,13 @@ In dieser Reihenfolge:
 - [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` und `phone` neu deployen, sonst fehlen dort Live-Punkte
 - [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit Uhr und Overland, ausgewertet wie im Januar über Anzeige und Log
 - [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
-- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
 - [x] Statuskachel und Spotzeiten rechneten ohne die Live-Daten der Uhr, im Versuch 10 Minuten daneben. Jetzt nutzt die ganze Seite dieselben Daten (PR 8, `docs/decisions/2026-12-22-live-kachel-spots.md`). Mit echten Daten der Uhr noch nicht gelaufen
 - [x] Ohne gedrückten Start zeigte die Kachel eine Schätzung, 3D den Probelauf. Jetzt gilt für die ganze Seite dieselbe Startzeit (`docs/decisions/2026-12-23-start-ohne-knopf.md`, dort auch die bekannten Grenzen)
+- [x] Späte Startwelle, vergessener Startknopf und später Zielknopf verfälschten Position, Meldungen und Laufzeit (Prüfung vom 28.12.). Jetzt zählen die gemessenen Zeiten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Wirkt für die Meldungen erst mit neuer Function und neuem Zeitplan, siehe `docs/tasks/DIMA.md`
 - [x] Nach einem Ladefehler kamen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite. Jetzt lädt alles von selbst nach, auch wenn das Handy aus dem Standby kommt
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt

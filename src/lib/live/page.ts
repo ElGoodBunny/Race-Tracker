@@ -5,6 +5,10 @@ import { loadGuest, type Guest } from "./guest";
 import { subscribeRace, type LiveState } from "./supabase";
 import { watchTelemetry, type TelemetryRow } from "./telemetry";
 
+/** mayWrite of invite.ts, loaded with the first question: it is not part of the first load (bundle budget). A failed download locks nothing. */
+export const mayWrite = (client: SupabaseClient, slug: string): Promise<boolean> =>
+  import("./invite").then((m) => m.mayWrite(client, slug)).catch(() => true);
+
 interface Watch<T> {
   last: { value: T } | null;
   listeners: Set<(v: T) => void>;

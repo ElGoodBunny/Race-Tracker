@@ -2,11 +2,15 @@
 // Navigation bar with the current section and a full height menu below 900 px (docs/tasks/033-claude-navigation.md).
 // Markup and look from .nav-wrap and #mnav in legacy/hamburg-2026.html, glass as in docs/DESIGN.md.
 // The main action is kept current by hero.ts, like the one in the hero.
+import Logo from "./Logo.astro";
+
 interface Props {
   brand: string;
   cta: { label: string; href: string };
+  /** The race is over: the spots only show if there are some (spots.ts). */
+  done: boolean;
 }
-const { brand, cta } = Astro.props;
+const { brand, cta, done } = Astro.props;
 const links = [
   { id: "live", label: "Live" },
   { id: "spots", label: "An der Strecke" },
@@ -19,10 +23,11 @@ const links = [
 <header class="nav-wrap">
   <nav class="nav" aria-label="Hauptnavigation">
     <a class="brand title-3" href="#hero" aria-label={`${brand}, zum Anfang`}>
+      <Logo size={28} />
       <span>{brand}</span>
     </a>
     <ul class="nav-links">
-      {links.map((l) => <li><a class="title-4" href={`#${l.id}`} data-spy={l.id}>{l.label}</a></li>)}
+      {links.map((l) => <li data-nav={l.id} hidden={done && l.id === "spots"}><a class="title-4" href={`#${l.id}`} data-spy={l.id}>{l.label}</a></li>)}
     </ul>
     <a class="nav-cta button-sm" data-cta href={cta.href}><span data-cta-label>{cta.label}</span></a>
     <button class="menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="mnav" aria-label="Menü öffnen"><i></i><i></i></button>
@@ -30,7 +35,8 @@ const links = [
 </header>
 <div class="mnav" id="mnav" hidden>
   <ul>
-    {links.map((l) => <li><a href={`#${l.id}`}>{l.label}</a></li>)}
+    {links.map((l) => <li data-nav={l.id} hidden={done && l.id === "spots"}><a href={`#${l.id}`}>{l.label}</a></li>)}
+    <li><a href="/">Alle Rennen</a></li>
   </ul>
 </div>
 
@@ -42,13 +48,16 @@ const links = [
 <style>
   .nav-wrap { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding-top: env(safe-area-inset-top, 0px); background: var(--nav-bg); border-bottom: 1px solid var(--glass-edge); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
   .nav { display: flex; align-items: center; gap: var(--s300); max-width: 1220px; height: 52px; margin-inline: auto; padding-inline: calc(var(--s300) + env(safe-area-inset-left, 0px)) calc(var(--s300) + env(safe-area-inset-right, 0px)); }
-  .brand { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-decoration: none; white-space: nowrap; font-weight: 600; letter-spacing: -0.01em; }
+  .brand { display: flex; align-items: center; gap: var(--s75); margin-right: auto; min-width: 0; color: var(--ink); text-decoration: none; white-space: nowrap; font-weight: 600; letter-spacing: -0.01em; }
+  .brand span { overflow: hidden; text-overflow: ellipsis; }
   .nav-links { display: flex; gap: var(--s300); list-style: none; margin: 0; padding: 0; }
   .nav-links a { display: block; padding: var(--s100) 0; color: var(--glass-muted); font-weight: 400; text-decoration: none; transition: color var(--t-color) var(--ease); }
   .nav-links a:hover, .nav-links a[aria-current="true"] { color: var(--ink); }
   .nav-links a[aria-current="true"] { text-decoration: underline 2px var(--link); text-underline-offset: 8px; }
-  .nav-cta { display: inline-flex; align-items: center; padding: var(--s50) var(--s100); border-radius: 9999px; background: var(--accent); color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
-  .nav-cta:hover { background: color-mix(in srgb, var(--accent) 88%, #000000); }
+  .nav-cta { position: relative; display: inline-flex; align-items: center; padding: var(--s50) var(--s100); border-radius: 9999px; background: var(--accent); color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
+  .nav-cta:hover { background: var(--accent-hover); }
+  /* 44px to tap, the button itself stays slim. */
+  .nav-cta::after { content: ""; position: absolute; inset: calc(-1 * var(--s75)) 0; }
   .menu-toggle { display: none; flex: none; position: relative; width: 44px; height: 44px; margin-right: calc(-1 * var(--s100)); border: 0; border-radius: 9999px; background: transparent; cursor: pointer; transition: background-color var(--t-color) var(--ease); }
   .menu-toggle:hover { background: var(--surface-2); }
   .menu-toggle i { position: absolute; left: 13px; right: 13px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform var(--t-move) var(--ease); }
@@ -76,6 +85,13 @@ const links = [
   @media (max-width: 639px) {
     .nav { padding-inline: calc(var(--s200) + env(safe-area-inset-left, 0px)) calc(var(--s200) + env(safe-area-inset-right, 0px)); }
     .mnav { padding-inline: var(--s200); }
+  }
+  /* Room for the whole race name next to the logo, on the narrowest phones in two lines. */
+  @media (max-width: 400px) {
+    .brand { font-size: 14px; line-height: 16px; }
+  }
+  @media (max-width: 359px) {
+    .brand { white-space: normal; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .nav-wrap { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }

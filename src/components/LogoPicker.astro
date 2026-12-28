@@ -1,0 +1,32 @@
+---
+// Choice of the logo colour in the footer, for this browser only (docs/decisions/2026-12-28-logo.md).
+// The script in Base.astro applies and remembers it.
+import { LOGOS } from "../lib/logo";
+import Logo from "./Logo.astro";
+---
+
+<fieldset class="logo-picker">
+  <legend>Logo wählen, gilt nur in diesem Browser</legend>
+  <div class="options">
+    {LOGOS.map(({ name, label }, i) => (
+      <label data-logo={name}>
+        <input class="sr-only" type="radio" name="logo" value={name} checked={i === 0} />
+        <span class="tile"><Logo size={48} /></span>
+        <span>{label}</span>
+      </label>
+    ))}
+  </div>
+</fieldset>
+
+<style>
+  .logo-picker { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend { padding: 0; }
+  /* The tiles are narrower than their labels, so the row starts in line with the text. */
+  .options { display: flex; gap: var(--s75); margin: var(--s75) 0 0 -4px; }
+  label { position: relative; display: grid; justify-items: center; gap: var(--s50); min-width: 64px; cursor: pointer; }
+  .tile { padding: 2px; border: 2px solid transparent; border-radius: 16px; transition: border-color var(--t-color) var(--ease); }
+  label:hover .tile { border-color: var(--line); }
+  input:checked + .tile { border-color: var(--link); }
+  input:checked ~ span:last-child { color: var(--ink); font-weight: 600; }
+  input:focus-visible + .tile { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>

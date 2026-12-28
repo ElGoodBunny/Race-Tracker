@@ -53,7 +53,7 @@ export interface RacePlan {
 }
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null);
-const plannedMs = (race: Pick<RaceRow, "planned_start"> | null, plan: Pick<RacePlan, "plannedStart">) => time(race?.planned_start ?? null) ?? Date.parse(plan.plannedStart);
+export const plannedMs = (race: Pick<RaceRow, "planned_start"> | null, plan: Pick<RacePlan, "plannedStart">) => time(race?.planned_start ?? null) ?? Date.parse(plan.plannedStart);
 
 /** estimate() takes a checkpoint this close to the finish as the finish or as good as there. */
 const FINISH_GAP_KM = 0.05;

@@ -2,13 +2,14 @@
 import type { CourseData } from "../lib/course";
 import { landmarkNear } from "../lib/course";
 import { fmtClock, fmtIn, fmtKm } from "../lib/format";
-import { guestStore } from "../lib/live/page";
+import { guestStore, mayWrite } from "../lib/live/page";
 import type { LiveEstimate } from "../lib/live/live-estimate";
 import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, spotEta, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
 import { loadSupabase } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 import { followRace } from "./live-estimate";
+import { rangeFill } from "./range-fill";
 import { rowList, setText, type Row } from "./row-list";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
@@ -23,6 +24,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const plan = JSON.parse(root.dataset.plan!) as RacePlan;
   const landmarks = JSON.parse(root.dataset.landmarks!) as Pick<CourseData, "km" | "landmarks">;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
+  const mineCard = root.querySelector<HTMLElement>(".myspot")!;
   const mineView = $("mine-view");
   const form = $<HTMLFormElement>("spot-form");
   const nameInput = $<HTMLInputElement>("spot-name");
@@ -31,6 +33,9 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   const kmLabel = $("spot-km-label");
   const list = $("spot-list");
   const count = $("spot-count");
+  const band = document.getElementById("spots-band");
+  const navItems = document.querySelectorAll<HTMLElement>("[data-nav=\"spots\"]");
+  let bandShown = false;
   const listErr = $("list-err");
 
   const text = (tag: string, cls: string, value: string) => {
@@ -54,6 +59,8 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   let state: LiveState = emptyState();
   const live = followRace(slug, plan);
   let busy = false;
+  /** Came with the invite link, or the race needs none. null until the database has answered. */
+  let invited: boolean | null = null;
 
   /** Time and the line under it, like the legacy list: "vorbei" or the arrival, by plan before the start. */
   function when(km: number, now: number, est: LiveEstimate) {
@@ -65,7 +72,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
 
   function renderMine(mine: SpotRow[], now: number, est: LiveEstimate) {
     if (state.status === "loading" && !state.spots.length) return mineView.replaceChildren(text("p", "hint body-6", "Spots laden."));
-    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann Dima bei dir ist."));
+    if (!mine.length) return mineView.replaceChildren(text("p", "hint body-6", invited === false ? "Zum Eintragen brauchst du den Einladungslink von mir." : "Wo stehst du? Setz deinen Spot, dann siehst du hier, wann ich bei dir bin."));
     // The next own spot ahead, after the last one passed the last.
     const s = mine.find((m) => !spotEta(est, m.km).passed) ?? mine[mine.length - 1];
     const w = when(s.km, now, est);
@@ -116,7 +123,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
         li.className = [s.mine && "mine", s.when.passed && "passed"].filter(Boolean).join(" ");
         sw.style.background = spotColor(i);
         setText(name, s.name);
-        setText(sub, `${where(s.km)} · ${s.mine ? "dein Spot" : `von ${s.author_name}`}`);
+        setText(sub, [where(s.km), s.mine ? "dein Spot" : s.author_name !== s.name && `von ${s.author_name}`].filter(Boolean).join(" · "));
         setText(big, s.when.big);
         setText(small, s.when.small);
         x.hidden = !s.mine;
@@ -134,14 +141,25 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     const me = guests.get()?.id ?? null;
     const est = live.at(now);
     const spots = state.spots;
-    renderMine(spots.filter((s) => isMine(s, me)), now, est);
+    const mine = spots.filter((s) => isMine(s, me));
+    renderMine(mine, now, est);
+    // After the finish there is no spot to set any more.
+    form.hidden = est.phase === "done" || !invited;
+    if (form.hidden) prompt.close();
+    mineCard.hidden = est.phase === "done" && !mine.length;
+    // Only for those who come after the finish: with the finish itself nothing jumps under the finger.
+    const gone = est.phase === "done" && !spots.length && !bandShown;
+    if (state.status !== "loading" && !gone) bandShown = true;
+    if (band) band.hidden = gone;
+    navItems.forEach((n) => (n.hidden = gone));
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann Dima vorbeikommt.");
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann ich vorbeikomme.");
     drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 
   /** "km 9,0 · Landmark", only the number in Geist Mono. */
   const showKm = () => {
+    rangeFill(kmInput);
     const k = checkSpotKm(kmInput.value, plan.distanceKm);
     if (!("km" in k)) return kmLabel.replaceChildren();
     const lm = landmarkNear(landmarks as CourseData, k.km);
@@ -196,9 +214,13 @@ export async function startSpots(root: HTMLElement): Promise<void> {
   });
 
   showKm();
-  form.hidden = false;
+  void mayWrite(db, slug).then((ok) => {
+    invited = ok;
+    render();
+  });
   guests.on(render);
   guests.load().catch(() => {});
+  render();
   live.watch(db, (s) => {
     state = s;
     render();

@@ -1,6 +1,8 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { fmtClock, fmtDur, fmtKm } from "../lib/format";
+import { START_SLACK_MS } from "../../supabase/functions/_shared/phone.ts";
+import { startPass } from "../../supabase/functions/_shared/start.ts";
+import { fmtClock, fmtClockSec, fmtDur, fmtKm } from "../lib/format";
 import {
   canFinish,
   checkEmail,
@@ -9,6 +11,7 @@ import {
   deletableCheckpoints,
   deleteSplit,
   isoToLocal,
+  loadRaceTimes,
   loadRole,
   loginRedirect,
   saveSettings,
@@ -20,9 +23,13 @@ import {
   type SettingsInput,
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
-import { guestStore, watchRace } from "../lib/live/page";
+import { inviteLink, loadInvite, newInvite } from "../lib/live/invite";
+import { guestStore, watchRows } from "../lib/live/page";
+import { plannedMs, type RacePlan } from "../lib/live/spots";
 import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
+import type { TelemetryRow } from "../lib/live/telemetry";
 import { fieldErr } from "./guest-prompt";
+import { followRace, pageCourse } from "./live-estimate";
 import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
 
@@ -31,12 +38,15 @@ const HASH = "#einstellungen";
 const CLOCK_MS = 60_000;
 /** Reset and delete ask twice, like the legacy reset button. */
 const ARM_MS = 4000;
+/** The finish shows a time to read before the second tap. */
+const FINISH_ARM_MS = 12_000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
 
-interface Defaults {
-  plannedStart: string;
-  targetSec: number;
+/** So far (km) the measurements must show him on the course before the start button takes the mat from them. */
+const START_RUN_KM = 0.1;
+
+interface Defaults extends RacePlan {
   bib: string;
   block: string;
 }
@@ -58,6 +68,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   const runBlock = $("run-block");
   const goBtn = $<HTMLButtonElement>("go-btn");
   const finBtn = $<HTMLButtonElement>("fin-btn");
+  const undoBtn = $<HTMLButtonElement>("undo-btn");
   const resetBtn = $<HTMLButtonElement>("reset-btn");
   const runHint = $("run-hint");
   const runOld = $("run-old");
@@ -79,7 +90,9 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   };
   const points = [...splitKmSel.options].map((o) => ({ km: Number(o.value), name: o.textContent ?? "" }));
 
+  const live = followRace(slug, defaults);
   let state: LiveState = emptyState();
+  let rows: TelemetryRow[] = [];
   let role: Role | null = null;
   let busy = false;
   let cfgDirty = false;
@@ -171,6 +184,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     runBlock.hidden = !can;
     splitBlock.hidden = !can;
     adminBlock.hidden = !role.admin;
+    if (role.admin) void showInvite();
     render();
   }
 
@@ -198,35 +212,95 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     render();
   }
 
-  async function run(start: string | null, finish: string | null, done: string) {
+  interface Times {
+    start: string | null;
+    finish: string | null;
+    /** What the hint says once they are saved. */
+    done: string;
+  }
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  /** set_race_times replaces both values, so the new ones come from what the database has now. */
+  async function run(next: (now: Omit<Times, "done">) => Times) {
     if (busy) return;
     setBusy(true);
-    const r = await setRaceTimes(db, slug, start, finish);
+    // Without a network the error takes some seconds: supabase-js tries the read again first.
+    say(runHint, "Wird gespeichert.");
+    const now = await loadRaceTimes(db, slug);
+    const to = next(now);
+    const r = now.error ? now : await setRaceTimes(db, slug, to.start, to.finish);
     setBusy(false);
-    say(runHint, r.error ?? done, !!r.error);
+    say(runHint, r.error ?? to.done, !!r.error);
   }
 
-  goBtn.addEventListener("click", () => run(new Date().toISOString(), null, "Startzeit gesetzt. Viel Erfolg."));
-  finBtn.addEventListener("click", () => run(state.race?.actual_start ?? null, new Date().toISOString(), "Im Ziel eingetragen."));
-  /** The first tap only asks, a second one within ARM_MS runs it. `show` draws the button, asking or not. */
-  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void) {
+  /** Wall time in ms of the start mat according to watch or phone, null while they do not show it. */
+  function startedAt(): number | null {
+    const course = pageCourse();
+    return course && startPass(rows, course, plannedMs(state.race, defaults) - START_SLACK_MS, START_RUN_KM);
+  }
+
+  // Pressed late the tap would move the start behind him: what watch or phone measured at the mat wins
+  // (docs/decisions/2026-12-28-start-ziel-gemessen.md).
+  goBtn.addEventListener("click", () => {
+    const tap = Date.now();
+    run((now) => {
+      if (now.start) return { ...now, done: `Die Startzeit stand schon fest: ${fmtClockSec(Date.parse(now.start), tz)} Uhr.` };
+      // Not before the read: a page that has just woken up is still loading the rows that show the mat.
+      const measured = startedAt();
+      return { start: iso(measured ?? tap), finish: null, done: measured ? `Startzeit aus den Messdaten übernommen: ${fmtClockSec(measured, tz)} Uhr.` : "Startzeit gesetzt. Viel Erfolg." };
+    });
+  });
+  /** The first tap only asks, a second one within armMs runs it. `show` draws the button, asking or not. Returns what asks. */
+  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void, armMs = ARM_MS) {
     let timer = 0;
     const ask = (on: boolean) => {
       window.clearTimeout(timer);
       btn.toggleAttribute("data-armed", on);
       show(on);
-      if (on) timer = window.setTimeout(() => ask(false), ARM_MS);
+      if (on) timer = window.setTimeout(() => ask(false), armMs);
     };
     btn.addEventListener("click", () => {
       const sure = btn.hasAttribute("data-armed");
       ask(!sure);
       if (sure) run();
     });
+    return ask;
   }
+  const measuredArrival = () => live.at(Date.now()).live?.arrivedAt ?? null;
+  /** The arrival the first tap has shown, the second one saves it. */
+  let arrivedAt: number | null = null;
+  const askFinish = askTwice(
+    finBtn,
+    (asking) => {
+      finBtn.textContent = asking ? "Wirklich im Ziel?" : "Ich bin im Ziel";
+      if (!asking) return say(runHint, "");
+      arrivedAt = measuredArrival();
+      const start = state.race?.actual_start ? Date.parse(state.race.actual_start) : startedAt();
+      const net = arrivedAt && start ? `, Zeit ${fmtDur((arrivedAt - start) / 1000)}` : "";
+      say(runHint, arrivedAt ? `Nach den Messdaten warst du um ${fmtClockSec(arrivedAt, tz)} Uhr im Ziel${net}. Tipp nochmal, um das einzutragen.` : "Deine Ankunft ist noch nicht gemessen, oder die Messdaten laden noch. Tippst du nochmal, zählt dieser Moment.");
+    },
+    () => {
+      // The rows load page by page. If they came in after the first tap, ask again with the measured time.
+      if (!arrivedAt && measuredArrival()) return askFinish(true);
+      const finish = iso(arrivedAt ?? Date.now());
+      const measured = startedAt();
+      run((now) =>
+        now.finish
+          ? { ...now, done: `Das Ziel stand schon fest: ${fmtClockSec(Date.parse(now.finish), tz)} Uhr.` }
+          : { start: now.start ?? (measured ? iso(measured) : null), finish, done: "Im Ziel eingetragen." },
+      );
+    },
+    FINISH_ARM_MS,
+  );
+  askTwice(
+    undoBtn,
+    (asking) => (undoBtn.textContent = asking ? "Wirklich zurücknehmen?" : "Ziel zurücknehmen"),
+    () => run((now) => ({ ...now, finish: null, done: "Ziel zurückgenommen." })),
+  );
   askTwice(
     resetBtn,
     (asking) => (resetBtn.textContent = asking ? "Wirklich zurücksetzen?" : "Start und Ziel zurücksetzen"),
-    () => run(null, null, "Zurückgesetzt."),
+    () => run(() => ({ start: null, finish: null, done: "Zurückgesetzt." })),
   );
 
   // ---------- official splits, for the admin also the sightings ----------
@@ -333,30 +407,91 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     say(cfgHint, "Gespeichert.");
   });
 
+  // ---------- invite link (docs/decisions/2026-12-28-einladungslink.md) ----------
+
+  const inviteHint = $("invite-hint");
+  const inviteInput = $<HTMLInputElement>("invite-link");
+  const inviteCopy = $<HTMLButtonElement>("invite-copy");
+  const inviteNew = $<HTMLButtonElement>("invite-new");
+  const INVITE_ON = "Nur wer diesen Link öffnet, kann auf die Pinnwand schreiben und Spots setzen. Lesen können alle.";
+  const INVITE_OFF = "Gerade kann jeder schreiben, der die Seite öffnet. Mit einem Einladungslink können es nur noch die, denen du ihn schickst.";
+  let inviteCode: string | null = null;
+
+  function drawInvite(hint: string, error = false) {
+    $("invite-field").hidden = inviteCopy.hidden = !inviteCode;
+    inviteInput.value = inviteCode ? inviteLink(location.origin, slug, inviteCode) : "";
+    say(inviteHint, hint, error);
+  }
+
+  async function showInvite() {
+    const r = await loadInvite(db, slug);
+    // Without an answer no button: a new link would end one that is already out.
+    if ("error" in r) return drawInvite(r.error, true);
+    inviteCode = r.code;
+    inviteNew.hidden = false;
+    drawNew(false);
+    drawInvite(inviteCode ? INVITE_ON : INVITE_OFF);
+  }
+
+  const drawNew = (asking: boolean) => {
+    inviteNew.textContent = !inviteCode ? "Einladungslink erstellen" : asking ? "Wirklich ersetzen?" : "Neuen Link erstellen";
+    if (inviteCode) say(inviteHint, asking ? "Der alte Link gilt dann nicht mehr. Auch wer schon schreiben konnte, braucht den neuen." : INVITE_ON);
+  };
+  async function createInvite() {
+    if (busy) return;
+    setBusy(true);
+    const r = await newInvite(db, slug);
+    setBusy(false);
+    if ("error" in r) return say(inviteHint, r.error, true);
+    inviteCode = r.code;
+    drawNew(false);
+    drawInvite(INVITE_ON);
+  }
+  const askNew = askTwice(inviteNew, drawNew, () => void createInvite());
+  // The first link ends nothing, so it needs no second tap.
+  inviteNew.addEventListener("click", () => {
+    if (inviteCode || !inviteNew.hasAttribute("data-armed")) return;
+    askNew(false);
+    void createInvite();
+  });
+  inviteCopy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(inviteInput.value);
+      say(inviteHint, "Link kopiert.");
+    } catch {
+      inviteInput.select();
+      say(inviteHint, "Kopieren ging nicht. Der Link ist markiert, kopier ihn von Hand.", true);
+    }
+  });
+
   // ---------- state ----------
 
   /** What depends on the clock too: the section can stay open for hours. */
   function showByClock() {
     runOld.hidden = !startExpired(state.race, Date.now());
     finBtn.disabled = busy || !canFinish(state.race, Date.now());
+    // Another button was pressed, or the finish came from elsewhere.
+    if (finBtn.disabled && finBtn.hasAttribute("data-armed")) askFinish(false);
   }
 
   function render() {
     const race = state.race;
     showByClock();
-    // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
     goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
+    undoBtn.hidden = !race?.finished_at;
+    undoBtn.disabled = busy;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
     drawSplits(deletableCheckpoints(state.checkpoints, role));
     if (role?.admin) fillCfg();
   }
 
-  watchRace(db, slug, (s) => {
+  live.watch(db, (s) => {
     state = s;
     render();
   });
+  watchRows(db, slug, (r) => (rows = r));
   render();
   window.setInterval(showByClock, CLOCK_MS);
 }

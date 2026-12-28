@@ -3,6 +3,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "../styles/tokens.css";
 import "../styles/global.css";
+import LogoPicker from "../components/LogoPicker.astro";
 
 interface Props {
   title: string;
@@ -46,8 +47,37 @@ const imageUrl = site && image && new URL(image, site).href;
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {manifest && <link rel="manifest" href={manifest} />}
+    <!-- Chosen logo (LogoPicker.astro) before the first paint, so it does not flash in blue. -->
+    <script is:inline>
+      (() => {
+        const names = ["blau", "hell", "schwarz"];
+        const links = [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')].map((el) => [el, el.getAttribute("href")]);
+        const apply = (name) => {
+          document.documentElement.dataset.logo = name;
+          for (const [el, href] of links) el.href = name === "blau" ? href : href.replace(/(\.\w+)$/, `-${name}$1`);
+        };
+        let chosen = null;
+        try {
+          chosen = localStorage.getItem("logo");
+        } catch {}
+        if (names.includes(chosen)) apply(chosen);
+        document.addEventListener("DOMContentLoaded", () => {
+          for (const input of document.querySelectorAll('input[name="logo"]')) {
+            input.checked = input.value === (document.documentElement.dataset.logo ?? "blau");
+            input.addEventListener("change", () => {
+              apply(input.value);
+              // Blocked storage: the choice then lasts until the page is left.
+              try {
+                if (input.value === "blau") localStorage.removeItem("logo");
+                else localStorage.setItem("logo", input.value);
+              } catch {}
+            });
+          }
+        });
+      })();
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Zum Inhalt</a>
@@ -56,19 +86,30 @@ const imageUrl = site && image && new URL(image, site).href;
       <slot />
     </main>
     <footer class="wrap foot body-6 muted">
-      {source && <span>Strecke: {source}. </span>}
-      <span>Kartendaten © OpenStreetMap-Mitwirkende, ODbL.</span>
-      <div class="foot-links">
-        <slot name="foot" />
-        <a href="/impressum">Impressum</a>
-        <a href="/datenschutz">Datenschutz</a>
+      <div>
+        {source && <span>Strecke: {source}. </span>}
+        <span>Kartendaten © OpenStreetMap-Mitwirkende, ODbL.</span>
+        <div class="foot-links">
+          <slot name="foot" />
+          <a href="/impressum">Impressum</a>
+          <a href="/datenschutz">Datenschutz</a>
+        </div>
       </div>
+      <LogoPicker />
     </footer>
   </body>
 </html>
 
 <style is:global>
-  .foot { padding-block: var(--s900) var(--s400); }
+  /* On short pages the footer stays at the bottom of the window instead of in the middle. */
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  main { flex: 1 0 auto; }
+  .foot { width: 100%; padding-block: var(--s900) var(--s400); display: grid; gap: var(--s300) var(--s700); }
+  @media (min-width: 641px) { .foot { grid-template-columns: minmax(0, 1fr) auto; } }
   .foot-links { display: flex; flex-wrap: wrap; column-gap: var(--s300); }
   .foot-links a { padding-block: var(--s100); }
+  /* Four links in two even rows instead of one left over. */
+  @media (max-width: 479px) {
+    .foot-links { display: grid; grid-template-columns: repeat(2, max-content); }
+  }
 </style>

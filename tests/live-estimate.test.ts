@@ -62,7 +62,7 @@ describe("live estimate", () => {
   it("in a gap: keeps the measured pace until a checkpoint is newer, then follows it", () => {
     const rows = watch(0, 3000, 300);
     const gap = estimator()(race(), [], rows, at(3600));
-    expect(gap.live).toEqual({ measured: false, km: 10, at: at(3000) });
+    expect(gap.live).toEqual({ measured: false, km: 10, at: at(3000), arrivedAt: null });
     expect((spotEta(gap, 30).at! - at(9000)) / 60_000).toBeCloseTo(0, 0);
     const split = [cp(11, 3400, "official")];
     const est = estimator()(race(), split, rows, at(3600));
@@ -154,6 +154,74 @@ describe("live estimate", () => {
     expect(done.live).toBeUndefined();
   });
 
+  it("the arrival for the finish button: the measured one, also minutes later, null before it", () => {
+    const rows = watch(0, 13200, 300);
+    const arrived = (known: TelemetryRow[], sec: number) => estimator()(race(), [], known, at(sec)).live!.arrivedAt;
+    const finish = at(300 * DIST);
+    expect(arrived(watch(0, 12600, 300), 12610)).toBeNull();
+    // The view still shows him 30 s behind the clock, the button already knows.
+    expect(Math.abs(arrived(rows.slice(0, 2533), 12670)! - finish) / 1000).toBeLessThan(5);
+    for (const sec of [12900, 13900, 16000]) expect(Math.abs(arrived(rows, sec)! - finish) / 1000, String(sec)).toBeLessThan(5);
+    // Interrupted at km 30: nothing to go by.
+    expect(arrived(watch(0, 9000, 300), 13900)).toBeNull();
+    // Nor at km 41: too far from the line to count on.
+    expect(arrived(watch(0, 12300, 300), 13900)).toBeNull();
+  });
+
+  it("the arrival the watch has measured stays when it is stopped: neither the phone nor a sighting from behind the line moves it", () => {
+    const finish = at(300 * DIST);
+    const rows = watch(0, 12720, 300); // stopped a minute after the line
+    const phone = [...watch(0, 6000, 300, "phone"), ...watch(13140, 13380, 300, "phone")]; // asleep from km 20 to 8 min after the line
+    for (const [name, known, cps] of [["phone", [...rows, ...phone], []], ["sighting", rows, [cp(42.1, 12840, "seen")]]] as const) {
+      const est = estimator()(race(), [...cps], known, at(13380));
+      expect(est.phase, name).toBe("arriving");
+      expect(Math.abs(est.finishAt - finish) / 1000, name).toBeLessThan(5);
+      expect(Math.abs(est.live!.arrivedAt! - finish) / 1000, name).toBeLessThan(5);
+    }
+  });
+
+  it("the phone wakes up minutes after the finish, at the line or beside it: the watch decides when he was there", () => {
+    const finish = at(300 * DIST);
+    /** Asleep since km 30, back from 13100 s on at this km. */
+    const phone = (km: number) => watch(0, 13400, 300, "phone").filter((r) => r.km! < 30 || r.recorded_at >= iso(13100)).map((r) => (r.km! < 30 ? r : { ...r, km }));
+    // The watch over the line and stopped, or saved 60 s before it without its last batches.
+    for (const stopped of [12670, 12720, 12600]) {
+      for (const km of [DIST, 42.1, 41.95, 41.2]) {
+        for (const sec of [13105, 13400]) {
+          const est = estimator()(race(), [], [...watch(0, stopped, 300), ...phone(km)].filter((r) => r.recorded_at <= iso(sec)), at(sec));
+          expect(Math.abs(est.live!.arrivedAt! - finish) / 1000, `watch until ${stopped} s, phone at km ${km}, ${sec} s`).toBeLessThan(5);
+        }
+      }
+    }
+  });
+
+  it("the watch dies 300 m before the line and the phone goes on: he arrives when the phone does, not when the watch would have", () => {
+    const rows = watch(0, 12570, 300);
+    // On foot from there, 15:00 /km: over the line after 12833 s.
+    const phone = watch(0, 13200, 300, "phone").map((r, i) => ({ ...r, km: Math.min(DIST, i * 5 <= 12570 ? r.km! : 41.9 + (i * 5 - 12570) / 900) }));
+    const arrived = (sec: number) => estimator()(race(), [], [...rows, ...phone.filter((r) => r.recorded_at <= iso(sec))], at(sec)).live!.arrivedAt;
+    expect(arrived(12750)).toBeNull();
+    expect(Math.abs(arrived(13200)! - at(12570 + 900 * (DIST - 41.9))) / 1000).toBeLessThan(60);
+  });
+
+  it("the finish line lies 100 m before the end of the course: standing behind it does not count", () => {
+    const line = DIST - 0.1;
+    const rows = watch(0, 13000, 300).map((r) => ({ ...r, km: Math.min(line, r.km!) }));
+    const est = estimator()(race(), [], rows, at(13300));
+    // The rest of the way is counted on at his pace, not the minutes he stood there.
+    expect(Math.abs(est.live!.arrivedAt! - at(300 * DIST)) / 1000).toBeLessThan(10);
+  });
+
+  it("the watch was saved before its last batch went out: finish time and arrival stand still", () => {
+    const rows = watch(0, 12640, 300); // km 42.13, 65 m before the line
+    for (const sec of [12700, 13300, 14500]) {
+      const est = estimator()(race(), [], rows, at(sec));
+      expect(est.phase).toBe("arriving");
+      expect(Math.abs(est.netSec - 300 * DIST), String(sec)).toBeLessThan(5);
+      expect(Math.abs(est.live!.arrivedAt! - at(300 * DIST)) / 1000, String(sec)).toBeLessThan(5);
+    }
+  });
+
   it("passed splits come from the measured way, an official split wins", () => {
     // 5:00 /km to km 10, then 6:00 /km.
     const rows = watch(0, 6600, 300).map((r) => {
@@ -174,7 +242,7 @@ describe("live estimate", () => {
     const rows = [...watch(0, 2700, 300), ...watch(3300, 13000, 300)]; // nothing around km 10
     const texts = (r: RaceRow, sec: number) => splitRows(estimator()(r, [], rows.filter((x) => Date.parse(x.recorded_at) <= at(sec)), at(sec)), splitPoints(DIST), "Europe/Madrid").map((s) => s.src?.text);
     expect(texts(race(), 5000).slice(0, 4)).toEqual(["gemessen", "geschätzt", "gemessen", "Prognose"]);
-    expect(texts(race({ finished_at: iso(12660) }), 13000)).toEqual(["gemessen", "geschätzt", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "Ziel"]);
+    expect(texts(race({ finished_at: iso(12660) }), 13000)).toEqual(["gemessen", "geschätzt", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "gemessen", "Ergebnis"]);
     // Before the first row nothing is measured.
     const late = splitRows(estimator()(race(), [], watch(3600, 4600, 300), at(4600)), splitPoints(DIST), "Europe/Madrid");
     expect(late.slice(0, 3).map((s) => s.src?.text)).toEqual(["geschätzt", "geschätzt", "gemessen"]);
@@ -276,6 +344,53 @@ describe("start button forgotten or late (docs/decisions/2026-12-23-start-ohne-k
     // In the first LIVE_DELAY_S the view stands at race time 0 with the km of the card at their end.
     expect(viewSample([], [], at(241), pressed).km).toBeLessThan(0.1);
     expect(viewSample([], [], at(270), pressed).km).toBeCloseTo(e(pressed, [], [], at(270)).km, 6);
+  });
+});
+
+describe("wave 50 min after the planned start, nothing pressed (docs/decisions/2026-12-28-start-ziel-gemessen.md)", () => {
+  const WAVE = 3000;
+  const open = race({ actual_start: null });
+  /** 5:20 /km from the mat on, batches of 15 s that are 15 s old. */
+  const known = (sec: number) => watch(WAVE, sec - 15, 320).map((r) => ({ ...r, km: (Date.parse(r.recorded_at) - at(WAVE)) / 320_000 }));
+
+  it("the view shows the measured km from the first row on, not the guess from the planned start for an hour", () => {
+    const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(open, [], plan, at(WAVE)), leadS: LIVE_DELAY_S } });
+    for (let sec = WAVE - 120; sec <= WAVE + 6600; sec += 15) {
+      const t = liveTime(at(sec), at(0), null);
+      src.setPoints(rowsToPoints(known(sec), at(0), course, at(sec)), t);
+      if (t > WAVE) expect(Math.abs(src.sampleAt(t).km - (t - WAVE) / 320), `${sec} s`).toBeLessThan(0.02);
+    }
+  });
+
+  it("the phone already sends in the block when the watch starts: the view goes on from the line, never back behind it", () => {
+    /** Phone from ten minutes before the mat, waiting at the line. */
+    const phone = (sec: number) => watch(WAVE - 600, sec - 15, 320, "phone").map((r) => ({ ...r, km: Math.max(0, (Date.parse(r.recorded_at) - at(WAVE)) / 320_000) }));
+    // Watch started on the mat, or five minutes before it.
+    for (const from of [WAVE, WAVE - 300]) {
+      const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(open, [], plan, at(WAVE)), leadS: LIVE_DELAY_S } });
+      for (let sec = WAVE - 500; sec <= WAVE + 600; sec += 15) {
+        const own = watch(from, sec - 15, 320).map((r) => ({ ...r, km: Math.max(0, (Date.parse(r.recorded_at) - at(WAVE)) / 320_000) }));
+        src.setPoints(rowsToPoints([...phone(sec), ...own], at(0), course, at(sec)), liveTime(at(sec), at(0), null));
+        for (let s = sec; s < sec + 15; s += 5) {
+          const t = liveTime(at(s), at(0), null);
+          expect(Math.abs(src.sampleAt(t).km - Math.max(0, (t - WAVE) / 320)), `watch from ${from} s, at ${s} s`).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it("with a pressed start the view still fades over to a late first measurement", () => {
+    // 5:40 /km, the first row after five minutes.
+    const rows = watch(300, 1200, 340);
+    const src = createLiveSource({ staleS: LIVE_STALE_S, course, targetSec: plan.targetSec, card: { ...raceInputs(race(), [], plan, at(300)), leadS: LIVE_DELAY_S } });
+    src.setPoints(rowsToPoints(rows, at(0), course, at(1200)), 290);
+    for (let t = 290; t < 900; t++) expect(src.sampleAt(t + 1).km - src.sampleAt(t).km, `${t} s`).toBeGreaterThanOrEqual(-1e-9);
+  });
+
+  it("card and view agree after opening the page in the middle", () => {
+    for (const sec of [WAVE + 120, WAVE + 1800, WAVE + 6000]) {
+      expect(estimator()(open, [], known(sec), at(sec)).km, String(sec)).toBeCloseTo(viewSample(known(sec), [], at(sec), open).km, 6);
+    }
   });
 });
 
