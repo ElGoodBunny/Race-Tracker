@@ -12,12 +12,13 @@ interface Props {
   plannedStart: string;
   targetSec: number;
   distanceKm: number;
+  netSec?: number;
   turnKm?: number;
   bib?: string;
   block?: string;
 }
-const { slug, timezone, plannedStart, targetSec, distanceKm, turnKm, bib, block } = Astro.props;
-const defaults = { plannedStart, targetSec, bib: bib ?? "", block: block ?? "" };
+const { slug, timezone, plannedStart, targetSec, distanceKm, netSec, turnKm, bib, block } = Astro.props;
+const defaults = { plannedStart, targetSec, distanceKm, netSec, bib: bib ?? "", block: block ?? "" };
 const points = splitPoints(distanceKm, turnKm);
 // Without a key the page offers no messages, see Follow.astro.
 const push = !!import.meta.env.PUBLIC_VAPID_KEY;
@@ -59,9 +60,10 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
         <div class="row">
           <button class="btn primary button-md" type="button" id="go-btn" disabled>Ich bin jetzt über die Startmatte</button>
           <button class="btn button-md" type="button" id="fin-btn" disabled>Ich bin im Ziel</button>
+          <button class="btn button-md" type="button" id="undo-btn" hidden>Ziel zurücknehmen</button>
           <button class="btn button-md" type="button" id="reset-btn" disabled>Start und Ziel zurücksetzen</button>
         </div>
-        {push && <p class="hint body-6">Meldungen aufs Handy gehen erst raus, wenn der Start gedrückt ist.</p>}
+        {push && <p class="hint body-6">Meldungen aufs Handy gehen erst raus, wenn der Start steht. Vergisst du den Knopf, nimmt der Server nach etwa einem Kilometer die Startzeit aus den Messdaten.</p>}
         <p class="hint body-6" id="run-hint" role="status"></p>
       </div>
 
@@ -91,7 +93,7 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
             <div class="field"><label class="caption-4" for="cfg-runner">Name</label><input type="text" id="cfg-runner" class="body-5" maxlength="40" aria-describedby="cfg-runner-err" /><p class="err body-6" id="cfg-runner-err" hidden></p></div>
             <div class="field"><label class="caption-4" for="cfg-bib">Startnummer</label><input type="text" id="cfg-bib" class="body-5" maxlength="12" aria-describedby="cfg-bib-err" /><p class="err body-6" id="cfg-bib-err" hidden></p></div>
             <div class="field"><label class="caption-4" for="cfg-block">Startblock</label><input type="text" id="cfg-block" class="body-5" maxlength="12" aria-describedby="cfg-block-err" /><p class="err body-6" id="cfg-block-err" hidden></p></div>
-            <div class="field"><label class="caption-4" for="cfg-start">Geplanter Start (Zeit in {city})</label><input type="datetime-local" id="cfg-start" class="body-5" aria-describedby="cfg-start-err" /><p class="err body-6" id="cfg-start-err" hidden></p></div>
+            <div class="field"><label class="caption-4" for="cfg-start">Geplanter Start (Zeit in {city})</label><input type="datetime-local" id="cfg-start" class="body-5" aria-describedby="cfg-start-hint cfg-start-err" /><p class="hint body-6" id="cfg-start-hint">Die Zeit deiner Startwelle, nicht der erste Start des Rennens.</p><p class="err body-6" id="cfg-start-err" hidden></p></div>
             <div class="field"><label class="caption-4" for="cfg-target">Zielzeit (h:mm:ss)</label><input type="text" id="cfg-target" class="body-5 mono" placeholder="3:15:00" aria-describedby="cfg-target-err" /><p class="err body-6" id="cfg-target-err" hidden></p></div>
           </div>
           <div class="row">
@@ -129,7 +131,7 @@ const city = timezone.split("/").pop()?.replace(/_/g, " ");
   .who p { margin: 0; }
   .block { display: flex; flex-direction: column; gap: var(--s200); padding-top: var(--s300); border-top: 1px solid var(--line); }
   .block h3 { margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s200); align-items: start; }
   /* Data gets lost until someone acts, so more than a hint line. */
   .old { padding: var(--s200); border: 1px solid var(--warn); border-radius: 12px; }
   .old p { margin: 0; }

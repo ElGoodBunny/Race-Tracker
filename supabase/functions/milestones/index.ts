@@ -5,14 +5,21 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
 import * as webpush from "npm:web-push@4.0.0";
 import { newestMilestone, pushMessage, racePoints, STALE_S, type MilestoneRace, type MilestoneRow, type Split } from "../_shared/milestones.ts";
+import { START_SLACK_MS } from "../_shared/phone.ts";
+import { startPass } from "../_shared/start.ts";
 import { sameToken } from "../_shared/token.ts";
 import { ROUTES } from "../phone/routes.ts";
 import { RACES } from "./races.ts";
 
 /** Same as MAX_RACE_MS in _shared/phone.ts plus the time a finish stays news. */
 const WINDOW_MS = 7 * 3600_000 + STALE_S * 1000;
+/** So far (km) the watch must have shown him on the course before the start is set without the button. */
+const START_RUN_KM = 1;
 const PAGE = 1000;
 const PARALLEL = 10;
+
+/** A race nobody has started yet. */
+type OpenRace = Omit<MilestoneRace, "actual_start"> & { actual_start: null; planned_start: string };
 
 interface Subscription {
   id: string;
@@ -33,27 +40,50 @@ Deno.serve(async (req) => {
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const now = Date.now();
-  const { data: races, error } = await db
-    .from("races")
-    .select("slug, runner_name, actual_start, finished_at, target_sec, distance_km")
-    .gte("actual_start", new Date(now - WINDOW_MS).toISOString())
-    .lte("actual_start", new Date(now).toISOString());
+  const COLUMNS = "slug, runner_name, planned_start, actual_start, finished_at, target_sec, distance_km";
+  const since = new Date(now - WINDOW_MS).toISOString();
+  const [started, open] = await Promise.all([
+    db.from("races").select(COLUMNS).gte("actual_start", since).lte("actual_start", new Date(now).toISOString()),
+    // Nobody has pressed the start: the watch can show it.
+    db.from("races").select(COLUMNS).is("actual_start", null).is("finished_at", null).gte("planned_start", since).lte("planned_start", new Date(now + START_SLACK_MS).toISOString()),
+  ]);
+  const error = started.error ?? open.error;
   if (error) return Response.json({ error: error.message }, { status: 500 });
+
+  const lineOf = (slug: string) => {
+    if (!RACES[slug] || !ROUTES[slug]) throw new Error("no course");
+    return { route: ROUTES[slug].map(([a, b]): [number, number] => [a, b]), km: [...RACES[slug].km] };
+  };
+
+  async function telemetry(slug: string, fromIso: string): Promise<MilestoneRow[]> {
+    const rows: MilestoneRow[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error: e } = await db.from("telemetry").select("recorded_at, source, km, lat, lng").eq("race_slug", slug).gte("recorded_at", fromIso).order("recorded_at").order("id").range(from, from + PAGE - 1);
+      if (e) throw new Error(`telemetry ${e.code}`);
+      rows.push(...data);
+      if (data.length < PAGE) return rows;
+    }
+  }
+
+  /** Sets the start the watch measured, as if the button had been pressed on the mat. Null: not over it yet. */
+  async function setStart(race: OpenRace): Promise<MilestoneRace | null> {
+    const fromMs = Date.parse(race.planned_start) - START_SLACK_MS;
+    const at = startPass(await telemetry(race.slug, new Date(fromMs).toISOString()), lineOf(race.slug), fromMs, START_RUN_KM);
+    if (at == null) return null;
+    // Only while it is still open: a button pressed in the meantime wins.
+    const { data, error: e } = await db.from("races").update({ actual_start: new Date(at).toISOString() }).eq("slug", race.slug).is("actual_start", null).is("finished_at", null).select(COLUMNS);
+    if (e) throw new Error(`races ${e.code}`);
+    return data.length ? data[0] : null;
+  }
 
   async function run(race: MilestoneRace) {
     const course = RACES[race.slug];
-    if (!course || !ROUTES[race.slug]) throw new Error("no course");
-    const rows: MilestoneRow[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error: e } = await db.from("telemetry").select("recorded_at, source, km, lat, lng").eq("race_slug", race.slug).gte("recorded_at", race.actual_start).order("recorded_at").order("id").range(from, from + PAGE - 1);
-      if (e) throw new Error(`telemetry ${e.code}`);
-      rows.push(...data);
-      if (data.length < PAGE) break;
-    }
+    const line = lineOf(race.slug);
+    const rows = await telemetry(race.slug, race.actual_start);
     const { data: splits, error: e1 } = await db.from("checkpoints").select("km, net_sec, created_at").eq("race_slug", race.slug).eq("src", "official");
     if (e1) throw new Error(`checkpoints ${e1.code}`);
 
-    const points = racePoints(rows, Date.parse(race.actual_start), { route: ROUTES[race.slug].map(([a, b]) => [a, b]), km: [...course.km] }, now);
+    const points = racePoints(rows, Date.parse(race.actual_start), line, now);
     const m = newestMilestone(race, points, splits.map((s: Split) => ({ ...s, km: Number(s.km) })), now);
     if (!m) return { slug: race.slug, milestone: null };
 
@@ -95,9 +125,10 @@ Deno.serve(async (req) => {
   }
 
   const report = [];
-  for (const race of races as MilestoneRace[]) {
+  for (const race of [...(started.data ?? []), ...(open.data ?? [])] as (MilestoneRace | OpenRace)[]) {
     try {
-      report.push(await run({ ...race, distance_km: Number(race.distance_km) }));
+      const running = race.actual_start == null ? await setStart(race) : race;
+      report.push(running ? await run({ ...running, distance_km: Number(running.distance_km) }) : { slug: race.slug, milestone: null });
     } catch (e) {
       console.error(`milestones ${race.slug}: ${(e as Error).message}`);
       report.push({ slug: race.slug, error: (e as Error).message });

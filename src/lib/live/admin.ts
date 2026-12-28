@@ -124,6 +124,12 @@ export async function setRaceTimes(client: SupabaseClient, slug: string, startAt
   return error ? { error: errorText(error) } : {};
 }
 
+/** Start and finish as the database has them now: the server sets a start nobody pressed, and the page can be behind. */
+export async function loadRaceTimes(client: SupabaseClient, slug: string): Promise<Result & { start: string | null; finish: string | null }> {
+  const { data, error } = await client.from("races").select("actual_start, finished_at").eq("slug", slug).maybeSingle();
+  return { ...(error && { error: errorText(error) }), start: data?.actual_start ?? null, finish: data?.finished_at ?? null };
+}
+
 type RaceTimes = Pick<RaceRow, "planned_start" | "actual_start" | "finished_at">;
 
 /**

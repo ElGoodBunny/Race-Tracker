@@ -1,6 +1,6 @@
 // Browser side of Settings.astro (docs/tasks/032-claude-einstellungen.md). Everything users write goes out via textContent.
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { fmtClock, fmtDur, fmtKm } from "../lib/format";
+import { fmtClock, fmtClockSec, fmtDur, fmtKm } from "../lib/format";
 import {
   canFinish,
   checkEmail,
@@ -9,6 +9,7 @@ import {
   deletableCheckpoints,
   deleteSplit,
   isoToLocal,
+  loadRaceTimes,
   loadRole,
   loginRedirect,
   saveSettings,
@@ -20,9 +21,11 @@ import {
   type SettingsInput,
 } from "../lib/live/admin";
 import { captchaHint, loadGuest } from "../lib/live/guest";
-import { guestStore, watchRace } from "../lib/live/page";
+import { guestStore } from "../lib/live/page";
+import type { RacePlan } from "../lib/live/spots";
 import { emptyState, type CheckpointRow, type LiveState } from "../lib/live/supabase";
 import { fieldErr } from "./guest-prompt";
+import { followRace } from "./live-estimate";
 import { rowList, setText, type Row } from "./row-list";
 import { turnstileWidget } from "./turnstile";
 
@@ -31,12 +34,12 @@ const HASH = "#einstellungen";
 const CLOCK_MS = 60_000;
 /** Reset and delete ask twice, like the legacy reset button. */
 const ARM_MS = 4000;
+/** The finish shows a time to read before the second tap. */
+const FINISH_ARM_MS = 12_000;
 /** Same tolerance as splitRows: a split this close to a point belongs to it. */
 const MATCH_KM = 0.06;
 
-interface Defaults {
-  plannedStart: string;
-  targetSec: number;
+interface Defaults extends RacePlan {
   bib: string;
   block: string;
 }
@@ -58,6 +61,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   const runBlock = $("run-block");
   const goBtn = $<HTMLButtonElement>("go-btn");
   const finBtn = $<HTMLButtonElement>("fin-btn");
+  const undoBtn = $<HTMLButtonElement>("undo-btn");
   const resetBtn = $<HTMLButtonElement>("reset-btn");
   const runHint = $("run-hint");
   const runOld = $("run-old");
@@ -79,6 +83,7 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
   };
   const points = [...splitKmSel.options].map((o) => ({ km: Number(o.value), name: o.textContent ?? "" }));
 
+  const live = followRace(slug, defaults);
   let state: LiveState = emptyState();
   let role: Role | null = null;
   let busy = false;
@@ -198,24 +203,44 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     render();
   }
 
-  async function run(start: string | null, finish: string | null, done: string) {
+  interface Times {
+    start: string | null;
+    finish: string | null;
+    /** What the hint says once they are saved. */
+    done: string;
+  }
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  /** set_race_times replaces both values, so the new ones come from what the database has now. */
+  async function run(next: (now: Omit<Times, "done">) => Times) {
     if (busy) return;
     setBusy(true);
-    const r = await setRaceTimes(db, slug, start, finish);
+    const now = await loadRaceTimes(db, slug);
+    const to = next(now);
+    const r = now.error ? now : await setRaceTimes(db, slug, to.start, to.finish);
     setBusy(false);
-    say(runHint, r.error ?? done, !!r.error);
+    say(runHint, r.error ?? to.done, !!r.error);
   }
 
-  goBtn.addEventListener("click", () => run(new Date().toISOString(), null, "Startzeit gesetzt. Viel Erfolg."));
-  finBtn.addEventListener("click", () => run(state.race?.actual_start ?? null, new Date().toISOString(), "Im Ziel eingetragen."));
-  /** The first tap only asks, a second one within ARM_MS runs it. `show` draws the button, asking or not. */
-  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void) {
+  // Pressed late the tap would move the start behind him: what watch or phone measured at the mat wins
+  // (docs/decisions/2026-12-28-start-ziel-gemessen.md).
+  goBtn.addEventListener("click", () => {
+    const tap = Date.now();
+    const measured = live.startedAt();
+    run((now) =>
+      now.start
+        ? { ...now, done: `Die Startzeit stand schon fest: ${fmtClockSec(Date.parse(now.start), tz)} Uhr.` }
+        : { start: iso(measured ?? tap), finish: null, done: measured ? `Startzeit aus den Messdaten übernommen: ${fmtClockSec(measured, tz)} Uhr.` : "Startzeit gesetzt. Viel Erfolg." },
+    );
+  });
+  /** The first tap only asks, a second one within armMs runs it. `show` draws the button, asking or not. */
+  function askTwice(btn: HTMLButtonElement, show: (asking: boolean) => void, run: () => void, armMs = ARM_MS) {
     let timer = 0;
     const ask = (on: boolean) => {
       window.clearTimeout(timer);
       btn.toggleAttribute("data-armed", on);
       show(on);
-      if (on) timer = window.setTimeout(() => ask(false), ARM_MS);
+      if (on) timer = window.setTimeout(() => ask(false), armMs);
     };
     btn.addEventListener("click", () => {
       const sure = btn.hasAttribute("data-armed");
@@ -223,10 +248,34 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
       if (sure) run();
     });
   }
+  /** Measured arrival the first tap has shown, the second one saves it. */
+  let arrivedAt: number | null = null;
+  askTwice(
+    finBtn,
+    (asking) => {
+      finBtn.textContent = asking ? "Wirklich im Ziel?" : "Ich bin im Ziel";
+      if (!asking) return say(runHint, "");
+      arrivedAt = live.at(Date.now()).live?.arrivedAt ?? null;
+      const start = state.race?.actual_start ? Date.parse(state.race.actual_start) : live.startedAt();
+      const net = arrivedAt && start ? `, Zeit ${fmtDur((arrivedAt - start) / 1000)}` : "";
+      say(runHint, arrivedAt ? `Nach den Messdaten warst du um ${fmtClockSec(arrivedAt, tz)} Uhr im Ziel${net}. Tipp nochmal, um das einzutragen.` : "Deine Ankunft ist noch nicht gemessen. Tippst du nochmal, zählt dieser Moment.");
+    },
+    () => {
+      const finish = iso(arrivedAt ?? Date.now());
+      const measured = live.startedAt();
+      run((now) => ({ start: now.start ?? (measured ? iso(measured) : null), finish, done: "Im Ziel eingetragen." }));
+    },
+    FINISH_ARM_MS,
+  );
+  askTwice(
+    undoBtn,
+    (asking) => (undoBtn.textContent = asking ? "Wirklich zurücknehmen?" : "Ziel zurücknehmen"),
+    () => run((now) => ({ ...now, finish: null, done: "Ziel zurückgenommen." })),
+  );
   askTwice(
     resetBtn,
     (asking) => (resetBtn.textContent = asking ? "Wirklich zurücksetzen?" : "Start und Ziel zurücksetzen"),
-    () => run(null, null, "Zurückgesetzt."),
+    () => run(() => ({ start: null, finish: null, done: "Zurückgesetzt." })),
   );
 
   // ---------- official splits, for the admin also the sightings ----------
@@ -347,13 +396,15 @@ export async function startSettings(root: HTMLElement, db: SupabaseClient, fromL
     // set_race_times writes both values: without the loaded row "Im Ziel" would clear the start.
     // Once started, a stray tap would move the start and clear the finish. Reset first, it asks twice.
     goBtn.disabled = busy || !race || !!race.actual_start || !!race.finished_at;
+    undoBtn.hidden = !race?.finished_at;
+    undoBtn.disabled = busy;
     resetBtn.disabled = busy || !race || (!race.actual_start && !race.finished_at);
     for (const b of root.querySelectorAll<HTMLButtonElement>("form button[type=submit]")) b.disabled = busy;
     drawSplits(deletableCheckpoints(state.checkpoints, role));
     if (role?.admin) fillCfg();
   }
 
-  watchRace(db, slug, (s) => {
+  live.watch(db, (s) => {
     state = s;
     render();
   });

@@ -24,11 +24,18 @@ export interface LiveEstimate extends Estimate {
     /** Newest measurement: km and wall time in ms. */
     km: number;
     at: number;
+    /**
+     * Wall time in ms of the arrival at the finish, null while the measurements do not show it. When only the last few
+     * hundred metres are missing (the watch was saved before its last batch went out), the forecast from the newest one.
+     */
+    arrivedAt: number | null;
   };
 }
 
 /** estimate() calls the runner "arriving" from here on. */
 const FINISH_GAP_KM = 0.05;
+/** So much of the way (km) may be missing: a pace wrong by half a minute per km moves the arrival by 15 s then. */
+const LAST_KM = 0.5;
 
 export type Estimator = (race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], now: number) => LiveEstimate;
 
@@ -72,12 +79,24 @@ export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: 
 
     // At the finish the arrival counts, not how long the watch runs on after it. Searched from the back: a single wrong
     // row at the finish km earlier in the race is no arrival.
-    const shown = pts.filter((p) => p.t <= t);
-    const end = shown[shown.findLastIndex((p) => p.km < distanceKm - FINISH_GAP_KM) + 1];
-    const from = end ? { t: end.t, km: Math.min(distanceKm, end.km) } : { t, km };
-    const pace = forecastPace(pts, from.t, from.km, (race?.target_sec || plan.targetSec) / distanceKm);
-    const at = (k: number) => startMs + (from.t + (k - from.km) * pace) * 1000;
+    const arrival = (known: typeof pts) => {
+      const end = known[known.findLastIndex((p) => p.km < distanceKm - FINISH_GAP_KM) + 1];
+      return end && { t: end.t, km: Math.min(distanceKm, end.km) };
+    };
+    const targetPace = (race?.target_sec || plan.targetSec) / distanceKm;
+    /** The way counted on from a measurement: its pace, and when it reaches km k. */
+    const onwards = (from: { t: number; km: number }) => {
+      const pace = forecastPace(pts, from.t, from.km, targetPace);
+      return { pace, at: (k: number) => startMs + (from.t + (k - from.km) * pace) * 1000 };
+    };
+    const almost = newest.km >= distanceKm - LAST_KM ? newest : undefined;
+    // Behind the newest point km waits just before the finish. Counted from there the finish would move on with the clock.
+    const waiting = t > newest.t && km >= distanceKm - FINISH_GAP_KM ? almost : undefined;
+    const { pace, at } = onwards(arrival(pts.filter((p) => p.t <= t)) ?? waiting ?? { t, km });
     const finishAt = at(distanceKm);
+    // All points count here, not only the ones shown LIVE_DELAY_S behind: the button takes this time.
+    const last = arrival(pts) ?? almost;
+    const arrivedAt = last ? onwards(last).at(distanceKm) : Infinity;
     return {
       phase: km >= distanceKm - FINISH_GAP_KM ? "arriving" : "run",
       km,
@@ -89,7 +108,7 @@ export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: 
       kept,
       eta: (k) => (k <= km ? null : at(k)),
       elapsedSec: (now - startMs) / 1000,
-      live: { measured: s.quality === "measured", km: newest.km, at: newestAt },
+      live: { measured: s.quality === "measured", km: newest.km, at: newestAt, arrivedAt: arrivedAt <= now ? arrivedAt : null },
     };
   };
 }

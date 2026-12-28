@@ -219,6 +219,7 @@ test("Einstellungen: Hinweis, wenn ein alter Start ohne Ziel die Live-Daten sper
   // Nobody pressed the start: the finish works from the planned one on.
   await expect(page.locator("#go-btn")).toBeEnabled();
   await page.locator("#fin-btn").click();
+  await page.locator("#fin-btn").click();
   await expect(page.locator("#run-hint")).toHaveText("Im Ziel eingetragen.");
   project.change("races", "UPDATE", { ...old, actual_start: null, finished_at: project.iso(3600) });
   await expect(page.locator("#fin-btn")).toBeDisabled();

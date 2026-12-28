@@ -20,6 +20,11 @@ export function fmtClock(ms: number, timeZone = "Europe/Berlin"): string {
   return new Intl.DateTimeFormat("de-DE", { timeZone, hour: "2-digit", minute: "2-digit" }).format(ms);
 }
 
+/** With seconds, where the time itself gets saved. */
+export function fmtClockSec(ms: number, timeZone = "Europe/Berlin"): string {
+  return new Intl.DateTimeFormat("de-DE", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(ms);
+}
+
 export function fmtDay(ms: number, timeZone = "Europe/Berlin"): string {
   return new Intl.DateTimeFormat("de-DE", { timeZone, weekday: "short", day: "2-digit", month: "2-digit" }).format(ms);
 }
