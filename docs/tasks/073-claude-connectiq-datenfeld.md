@@ -1,6 +1,6 @@
 # 073 Connect-IQ-Datenfeld, Uhr als Quelle mit Puls
 Besitzer: claude
-Status: blockiert
+Status: erledigt
 Branch: claude/073-connectiq-datenfeld (von `claude/072-handy-quelle`, nutzt dessen Filter in `supabase/functions/_shared/phone.ts`)
 Roadmap: Phase 2b, Uhr als Quelle
 
@@ -101,6 +101,7 @@ Log der Function (Version 7) von 11:13:57 bis 12:17:16 Uhr, dazu Dimas Foto der 
 - Alle 721 Punkte mit Puls, 719 mit `fix`, die zwei ohne nach dem Lauf in einem Gebäude.
 - Längste Strecke ohne Fehlversuch knapp 23 Minuten (11:22:11 bis 11:44:55), verlangt sind 10.
 - Kadenz im Median 164, also Schritte pro Minute und nicht der halbe Wert. So erwartet es auch `src/lib/view3d/actors.ts`. Mit Garmin Connect nicht verglichen, der halbe Wert läge bei etwa 82.
+- Akku laut Dima: Uhr von 95 auf 93 %, iPhone 17 Pro Max vorher und nachher 80 %. Für vier Stunden wären das grob 8 % bei der Uhr, hochgerechnet aus nur zwei Prozentpunkten.
 - Gespeichert wurde wie gewollt nichts, `actual_start` ist weiter leer.
 
 **Verzögerung und Schwelle bleiben bei 30 s und 60 s** (`LIVE_DELAY_S`, `LIVE_STALE_S` in `src/lib/live/telemetry.ts`). Kurz vor der nächsten Anfrage ist der neueste Punkt etwa 20 s alt, die Ansicht läuft also zwischen echten Punkten. Nach einem Fehlversuch sind es etwa 35 s, dann schreibt sie rund 5 s fort und bleibt "gemessen". "Geschätzt" käme erst nach 90 s ohne Punkt, das gab es im ganzen Lauf nicht.
