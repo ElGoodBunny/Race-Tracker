@@ -2,7 +2,7 @@
 // fades in over the 2D map without moving anything, and brings the replay controls.
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { SLUG, fakeProject } from "./fake-project";
+import { SLUG, START_S, fakeProject } from "./fake-project";
 
 const slugs = readdirSync("src/content/races")
   .filter((f) => f.endsWith(".json"))
@@ -57,27 +57,50 @@ test("barcelona-2027: Mausrad über der 3D-Ansicht scrollt die Seite, die Kamera
 });
 
 // Android (docs/decisions/2026-12-29-android.md)
-test("Handy: Das System nimmt der 3D-Ansicht die Grafik weg und gibt sie zurück", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
-  await fakeProject(page);
-  await page.goto(`/${SLUG}`);
-  await page.locator("#stage").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 200 });
-  const labels = page.locator("#labels");
-  await expect(labels.locator(".label-runner")).toBeVisible();
-  // Without the canvas the 2D map below shows, there the name of the runner would stand at a wrong place.
-  await page.evaluate(() => {
-    const gl = (document.getElementById("view") as HTMLCanvasElement).getContext("webgl2")!;
-    (window as any).__lost = gl.getExtension("WEBGL_lose_context");
-    (window as any).__lost.loseContext();
+for (const still of [false, true]) {
+  test(`Handy: Das System nimmt der 3D-Ansicht die Grafik weg und gibt sie zurück${still ? ", reduzierte Bewegung im Ziel" : ""}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const project = await fakeProject(page);
+    if (still) {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      project.tables.races[0].finished_at = project.iso(START_S - 60);
+    }
+    await page.goto(`/${SLUG}`);
+    await page.locator("#stage").scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 200 });
+    const labels = page.locator("#labels");
+    await expect(labels.locator(".label-runner")).toBeVisible();
+    await page.evaluate(() => {
+      (window as any).__frames = 0;
+      (window as any).__live.view.add({ frame: () => (window as any).__frames++, dispose() {} });
+    });
+    const frames = () => page.evaluate(() => (window as any).__frames as number);
+    const inOneSecond = async () => {
+      const before = await frames();
+      await page.waitForTimeout(1000);
+      return (await frames()) - before;
+    };
+    if (still) {
+      await expect(page.locator("#hud-km")).toHaveText(/^42,2/);
+      // Nothing moves in the finish, so the view draws nothing by itself, also not after the graphics come back.
+      await expect.poll(inOneSecond, { timeout: 30_000 }).toBe(0);
+    }
+    // Without the canvas the 2D map below shows, there the name of the runner would stand at a wrong place.
+    await page.evaluate(() => {
+      const gl = (document.getElementById("view") as HTMLCanvasElement).getContext("webgl2")!;
+      (window as any).__lost = gl.getExtension("WEBGL_lose_context");
+      (window as any).__lost.loseContext();
+    });
+    await expect(labels).toBeHidden();
+    await expect(page.locator("#hud-km")).toBeVisible();
+    const before = await frames();
+    await page.evaluate(() => (window as any).__lost.restoreContext());
+    await expect(labels.locator(".label-runner")).toBeVisible();
+    await expect.poll(frames).toBeGreaterThan(before);
   });
-  await expect(labels).toBeHidden();
-  await expect(page.locator("#hud-km")).toBeVisible();
-  await page.evaluate(() => (window as any).__lost.restoreContext());
-  await expect(labels.locator(".label-runner")).toBeVisible();
-});
+}
 
-test("Handy ohne WebGL: Namen der Spots stehen ganz auf der 2D-Karte", async ({ page }) => {
+test("Handy ohne WebGL: kurze Namen von Spots am Rand stehen ganz auf der 2D-Karte", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext as any;

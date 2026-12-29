@@ -490,7 +490,11 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   // A phone short of memory takes the graphics away and gives them back later, three.js then draws everything again.
   // Until then the 2D map below shows through, and the name of the runner would stand at a wrong place on it.
   canvas.addEventListener("webglcontextlost", () => (el("labels").hidden = true));
-  canvas.addEventListener("webglcontextrestored", () => (el("labels").hidden = false));
+  canvas.addEventListener("webglcontextrestored", () => {
+    el("labels").hidden = false;
+    // With reduced motion the view draws only on a change. With the runner in the finish the canvas would stay empty.
+    requestAnimationFrame((now) => view.render(now));
+  });
   el("note").textContent = race.note;
   // The view fills the width of the race page, so a plain mouse wheel over it scrolls the page, like one finger on the
   // phone. Zoom has its buttons, two fingers, and the wheel with Ctrl or Cmd (a pinch on the trackpad sends Ctrl).
