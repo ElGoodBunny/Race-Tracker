@@ -99,7 +99,8 @@ test("Handy: dreistelliger Puls neben dem Wetter, Zahl und Bezeichnung bleiben z
         };
         const max = node.data.indexOf("max");
         const height = hud.offsetHeight;
-        // The race time beside it takes two lines at these widths too. The pulse must not make the row taller than that.
+        // During the race the forecast in the card beside it takes two lines at these widths too. The pulse must not make the
+        // row taller than that. (In the finish there is no forecast, then the row does get one line taller.)
         stats.style.display = "none";
         const without = hud.offsetHeight;
         stats.style.display = "";
@@ -109,5 +110,14 @@ test("Handy: dreistelliger Puls neben dem Wetter, Zahl und Bezeichnung bleiben z
       });
       expect(seen, `${width} px, ${font || "Systemschrift"}`).toEqual({ average: 1, max: 1, taller: 0, outside: [] });
     }
+  }
+
+  // The weather card gives room away only where "Live" needs it: at 344 px (cover screen of a Fold) both are complete.
+  await page.setViewportSize({ width: 344, height: 844 });
+  await page.evaluate(() => (window as any).__live.weatherRows([{ race_slug: "barcelona-2027", valid_at: "2027-03-14T07:30:00Z", model: "x", temp: 12, feels: 12, precip: 1, wind: 10, dir: 200, code: 61, is_day: true, fetched_at: new Date().toISOString() }]));
+  await expect(page.locator("#hud-wx-label")).toHaveText("leichter Regen");
+  for (const font of ["", "Roboto, 'Liberation Sans', Arial"]) {
+    await page.evaluate((f) => document.documentElement.style.setProperty("--f-body", f), font);
+    expect(await page.locator("#hud-weather > .caption-5").evaluate((n) => n.scrollWidth - n.clientWidth), font || "Systemschrift").toBe(0);
   }
 });
