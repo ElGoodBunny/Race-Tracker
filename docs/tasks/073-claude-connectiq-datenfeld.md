@@ -99,7 +99,7 @@ Log der Function (Version 7) von 11:13:57 bis 12:17:16 Uhr, dazu Dimas Foto der 
 - 238 von 248 Versuchen angekommen, 4 % fehlgeschlagen, erlaubt sind 10 %. Nach jedem der zehn Fehlversuche kamen die Punkte mit der nächsten Anfrage nach.
 - Neuester Punkt bei Ankunft im Median 5 s alt, höchstens 12 s, erlaubt sind 30 s im Median.
 - Alle 721 Punkte mit Puls, 719 mit `fix`, die zwei ohne nach dem Lauf in einem Gebäude.
-- Längste Strecke ohne Fehlversuch knapp 23 Minuten (11:22:11 bis 11:44:55), verlangt sind 10.
+- Längste Strecke ohne Fehlversuch knapp 23 Minuten (11:22:11 bis 11:44:55), verlangt sind 10. Das iPhone war den ganzen Lauf über gesperrt (Dima).
 - Kadenz im Median 164, also Schritte pro Minute und nicht der halbe Wert. So erwartet es auch `src/lib/view3d/actors.ts`. Mit Garmin Connect nicht verglichen, der halbe Wert läge bei etwa 82.
 - Akku laut Dima: Uhr von 95 auf 93 %, iPhone 17 Pro Max vorher und nachher 80 %. Für vier Stunden wären das grob 8 % bei der Uhr, hochgerechnet aus nur zwei Prozentpunkten.
 - Gespeichert wurde wie gewollt nichts, `actual_start` ist weiter leer.
