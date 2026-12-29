@@ -97,3 +97,9 @@ test("Handy ohne WebGL: Namen der Spots stehen ganz auf der 2D-Karte", async ({ 
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
 });
+
+test("Handy: Der Rennname in der Leiste ist 44 px hoch zu treffen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/${SLUG}`);
+  expect((await page.locator(".nav .brand").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
