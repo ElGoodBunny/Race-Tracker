@@ -266,7 +266,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
     // The shown pulse runs between two measurements, so it can be ahead of the highest one so far. "80 bpm, max 77" would be a contradiction.
     const hr = stats.hr(s.t);
-    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
+    // Next to the weather card the line needs two rows on a phone: no-break spaces, so it breaks between the two values and not before a number.
+    put("hud-hr-stats", hr ? `Ø\u00a0${Math.round(hr.avg)}, max\u00a0${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
     const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);
@@ -486,6 +487,14 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   if (import.meta.env.DEV) Object.assign(stage, { debug: { view: () => view, track } });
   el("hud").hidden = false;
   el("panel").hidden = false;
+  // A phone short of memory takes the graphics away and gives them back later, three.js then draws everything again.
+  // Until then the 2D map below shows through, and the name of the runner would stand at a wrong place on it.
+  canvas.addEventListener("webglcontextlost", () => (el("labels").hidden = true));
+  canvas.addEventListener("webglcontextrestored", () => {
+    el("labels").hidden = false;
+    // With reduced motion the view draws only on a change. With the runner in the finish the canvas would stay empty.
+    requestAnimationFrame((now) => view.render(now));
+  });
   el("note").textContent = race.note;
   // The view fills the width of the race page, so a plain mouse wheel over it scrolls the page, like one finger on the
   // phone. Zoom has its buttons, two fingers, and the wheel with Ctrl or Cmd (a pinch on the trackpad sends Ctrl).

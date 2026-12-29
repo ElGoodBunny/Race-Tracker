@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { onReturn } from "./live/supabase";
 
-// Browser client. Resolves null when env vars are missing or the library does not load, so the static page
-// still renders (course, map, simulation) without a backend.
+// Browser client. Resolves null when env vars are missing, so the static page still renders (course, map, simulation)
+// without a backend.
 // supabase-js is about 55 kB gzip. It loads only after the page stands (load event, then idle), so the first load
 // stays small (docs/decisions/2026-12-02-bundle-supabase.md). All parts of the page share this one promise and client.
 let client: Promise<SupabaseClient | null> | undefined;
@@ -27,33 +28,63 @@ function afterLoad(): Promise<void> {
   });
 }
 
-/** Waits before the second and third try of the download. The components ask once, so a short drop must not leave them without data. */
-const RETRY_MS = [2000, 5000];
+/** Waits between two tries of the download, the last one repeats. The components ask once, so it never gives up. */
+const RETRY_MS = [2000, 5000, 15_000, 30_000];
+/** After this many failed tries the page says that nothing comes. */
+const STUCK_TRIES = 3;
 
-async function withRetry<T>(load: () => Promise<T>): Promise<T> {
+let stuck: () => void;
+/** Resolves when the download has failed STUCK_TRIES times. It goes on trying, loadSupabase() stays pending meanwhile. */
+export const supabaseStuck = new Promise<void>((resolve) => (stuck = resolve));
+
+/** The wait before the next try. Tab or network coming back ends it. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    const off = onReturn(done);
+  });
+}
+
+async function download<T>(load: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await load();
-    } catch (e) {
-      if (i >= RETRY_MS.length) throw e;
-      await new Promise((r) => setTimeout(r, RETRY_MS[i]));
+    } catch {
+      if (i === STUCK_TRIES - 1) stuck();
+      await wait(RETRY_MS[Math.min(i, RETRY_MS.length - 1)]);
     }
   }
 }
 
-/** `load` is for tests. Fails only after three tries, and that failure is not kept: the next call starts again. */
-export function loadSupabase(load: () => Promise<typeof import("@supabase/supabase-js")> = () => import("@supabase/supabase-js")): Promise<SupabaseClient | null> {
+/**
+ * A request without an answer ends after this. The one for a new session matters most: an old session has run out on race
+ * day, and until that request has ended supabase-js sends no other, so one that hangs would keep all race data away.
+ */
+const REQUEST_LIMIT_MS = 15_000;
+const limited: typeof fetch = (input, init) => {
+  // Not AbortSignal.timeout: Safari before 16 lacks it, and supabase-js would send a GET again after its TimeoutError.
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), REQUEST_LIMIT_MS);
+  return fetch(input, { ...init, signal: init?.signal ?? limit.signal });
+};
+
+/** The library and the watchers of page.ts, which need the client anyway: they stay out of the first load that way. */
+const parts = () => Promise.all([import("@supabase/supabase-js"), import("./live/watch")]).then(([library]) => library);
+
+/** `load` is for tests. */
+export function loadSupabase(load: () => Promise<typeof import("@supabase/supabase-js")> = parts): Promise<SupabaseClient | null> {
   if (client) return client;
   const url = import.meta.env.PUBLIC_SUPABASE_URL;
   const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return (client = Promise.resolve(null));
-  const mine: Promise<SupabaseClient | null> = afterLoad()
-    .then(() => withRetry(load))
-    .then(({ createClient }) => createClient(url, key))
-    .catch(() => {
-      if (client === mine) client = undefined;
-      return null;
-    });
-  client = mine;
-  return mine;
+  return (client = afterLoad()
+    .then(() => download(load))
+    .then(({ createClient }) => createClient(url, key, { global: { fetch: limited } }))
+    // An address the library refuses: no better than none.
+    .catch(() => null));
 }

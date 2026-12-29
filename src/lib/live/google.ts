@@ -15,7 +15,9 @@ export function googleReturn(loc: Pick<Location, "hash" | "search">): "ok" | "kn
  * `known`: this Google account has an account of its own from another device, then only a plain sign-in works.
  */
 export async function goToGoogle(client: SupabaseClient, redirectTo: string, known: boolean): Promise<{ failed: boolean }> {
-  const { data } = await client.auth.getSession();
+  const { data, error: noSession } = await client.auth.getSession();
+  // Same as in ensureSession: the stored session could not be renewed now, a plain sign-in would replace the guest account.
+  if (noSession && !known) return { failed: true };
   const credentials = { provider: "google" as const, options: { redirectTo } };
   const { error } = data.session?.user.is_anonymous && !known ? await client.auth.linkIdentity(credentials) : await client.auth.signInWithOAuth(credentials);
   return { failed: !!error };

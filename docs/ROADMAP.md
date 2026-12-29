@@ -29,6 +29,9 @@ In dieser Reihenfolge:
 - [x] Ohne gedrückten Start zeigte die Kachel eine Schätzung, 3D den Probelauf. Jetzt gilt für die ganze Seite dieselbe Startzeit (`docs/decisions/2026-12-23-start-ohne-knopf.md`, dort auch die bekannten Grenzen)
 - [x] Späte Startwelle, vergessener Startknopf und später Zielknopf verfälschten Position, Meldungen und Laufzeit (Prüfung vom 28.12.). Jetzt zählen die gemessenen Zeiten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Wirkt für die Meldungen erst mit neuer Function und neuem Zeitplan, siehe `docs/tasks/DIMA.md`
 - [x] Nach einem Ladefehler kamen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite. Jetzt lädt alles von selbst nach, auch wenn das Handy aus dem Standby kommt
+- [x] Riss die Live-Verbindung ab, blieben Rennen, Uhrdaten, Spots und Pinnwand bis zum Neuladen stehen. Jetzt fragt die Seite von selbst nach (`docs/decisions/2026-12-29-nachladen.md`). Auf echten Handys im Mobilnetz noch nicht erprobt
+- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Wirkt erst mit der Migration, siehe `docs/tasks/DIMA.md`
+- [x] Fünf kleine Fehler auf schmalen Handys und Android (`docs/decisions/2026-12-29-android.md`). Nur simuliert geprüft
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt
 - [x] Die Figur blieb in 3D bei km 34 stehen, Bäume standen auf der Straße (PR 12 und Nacharbeit vom 23.12.)

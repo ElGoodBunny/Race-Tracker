@@ -6,7 +6,7 @@ import { guestStore, mayWrite } from "../lib/live/page";
 import type { LiveEstimate } from "../lib/live/live-estimate";
 import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, spotEta, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState, type SpotRow } from "../lib/live/supabase";
-import { loadSupabase } from "../lib/supabase";
+import { loadSupabase, supabaseStuck } from "../lib/supabase";
 import { fieldErr, guestPrompt } from "./guest-prompt";
 import { followRace } from "./live-estimate";
 import { rangeFill } from "./range-fill";
@@ -17,6 +17,8 @@ const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-
 const spotColor = (i: number) => `var(--flag-${(i % 6) + 1})`;
 /** The legacy list refreshed its times every 15 s. */
 const REFRESH_MS = 15_000;
+/** Without rows and without an answer. */
+const UNREACHABLE = "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht.";
 
 export async function startSpots(root: HTMLElement): Promise<void> {
   const slug = root.dataset.slug!;
@@ -49,6 +51,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     return `km ${fmtKm(km)}${lm ? ` · ${lm}` : ""}`;
   };
 
+  void supabaseStuck.then(() => mineView.replaceChildren(text("p", "hint body-6", UNREACHABLE)));
   const client = await loadSupabase();
   if (!client) {
     mineView.replaceChildren(text("p", "hint body-6", "Die Spots sind gerade nicht erreichbar."));
@@ -153,7 +156,7 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     if (band) band.hidden = gone;
     navItems.forEach((n) => (n.hidden = gone));
     count.textContent = spots.length ? `${spots.length} ${spots.length === 1 ? "Spot" : "Spots"}` : "";
-    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? "Die Spots sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann ich vorbeikomme.");
+    setText(none.firstChild!, state.status === "loading" ? "Spots laden." : state.status === "offline" ? UNREACHABLE : est.phase === "done" ? "Niemand eingetragen." : "Noch niemand eingetragen. Wer an der Strecke steht, setzt hier seinen Spot und sieht, wann ich vorbeikomme.");
     drawList(spots.map((s) => ({ ...s, mine: isMine(s, me), when: when(s.km, now, est) })));
   }
 

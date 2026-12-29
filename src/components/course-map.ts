@@ -61,7 +61,10 @@ export function startMap(fig: HTMLElement): void {
         const t = document.createElementNS(SVG, "text");
         t.setAttribute("class", "spot-name");
         t.setAttribute("style", "font-size:12px;stroke-width:4px");
-        t.setAttribute("x", "12");
+        // Towards the middle of the map, on the phone a name at the edge would be cut off.
+        const left = sx > VBW / 2;
+        t.setAttribute("x", left ? "-12" : "12");
+        if (left) t.setAttribute("text-anchor", "end");
         t.setAttribute("dy", "4");
         t.setAttribute("fill", "var(--ink)");
         t.setAttribute("paint-order", "stroke");

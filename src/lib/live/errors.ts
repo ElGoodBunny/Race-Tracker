@@ -34,6 +34,9 @@ export function errorText(error: unknown, { online = typeof navigator === "undef
   // fetch rejects with a TypeError, supabase-js passes it on as the message: "Failed to fetch" (Chrome), "Load failed" (Safari),
   // "NetworkError when attempting to fetch resource" (Firefox).
   if (error instanceof TypeError || /Failed to fetch|Load failed|NetworkError/.test(msg)) return OFFLINE;
+  // The brake against mass guest accounts (docs/decisions/2026-12-29-gastkonten-bremse.md). Supabase Auth hides the reason
+  // behind a 500, and supabase-js passes no code on for those, so only the message is left to match.
+  if (/Database error creating anonymous user/.test(msg)) return "Gerade kommen keine neuen Gäste rein. Versuch es später nochmal.";
   const hit = KNOWN.find(([c, m]) => c === code && m.test(msg));
   return hit ? hit[2] : FALLBACK;
 }
