@@ -46,7 +46,7 @@ Anzeige des Pulses auf der Seite (liest `hr` schon, Paket 048), Änderungen an `
 ## Rückfragen
 - Dima, bis spätestens Mo 07.12.: Punkte 1 bis 4 aus "Was nur Dima kann". Ohne SDK lässt sich das Datenfeld nicht bauen.
 - Dima: OK zum Deploy der Function `connectiq` ins Projekt `race-tracker`? Sie baut auf Paket 072 auf, das noch im Review ist.
-- Dima: Bleibt Overland als Ersatz (Punkt 5)?
+- Dima: Bleibt Overland als Ersatz (Punkt 5)? Antwort 29.12.: nein, die Uhr allein reicht.
 - Paket 037 (Gemini) ist durch die Messung vom 03.12. erledigt und kann geschlossen werden.
 
 ## Ergebnis
