@@ -1,5 +1,5 @@
 -- Brake against mass guest accounts (docs/decisions/2026-12-29-gastkonten-bremse.md). The limits per account and per race
--- do not help against an army of fresh accounts: whoever makes 1000 of them fills the pinboard and the monthly quota.
+-- do not limit how many accounts there are, and every account brings its own tries and counts in the monthly quota of users.
 -- In front stand only Turnstile and the 30 sign-ups per hour and IP of Supabase Auth, both per visitor, neither looks at the sum.
 -- Same migration: two ways past the limit per account, push on and off, and changing the own spot (race day audit of 28.12.).
 
