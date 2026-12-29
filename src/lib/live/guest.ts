@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText } from "./errors";
 import { fmtKm } from "../format";
-import type { LiveState } from "./supabase";
+import { written, type LiveState } from "./supabase";
 
 /** Same limits as the checks on profiles.display_name and messages.body. */
 export const NAME_MAX = 30;
@@ -54,8 +54,11 @@ export function captchaHint(s: { siteKey?: string; signedIn: boolean; widget: bo
 
 /** The id of the session, signs in anonymously if there is none yet. */
 export async function ensureSession(client: SupabaseClient, captchaToken?: string): Promise<{ id: string } | { error: string }> {
-  const { data } = await client.auth.getSession();
+  const { data, error } = await client.auth.getSession();
   if (data.session) return { id: data.session.user.id };
+  // The stored session could not be renewed now. A new account would replace it, and nobody could delete the entries of
+  // the old one any more. If the server refused it for good, supabase-js has dropped it and the next try signs in.
+  if (error) return { error: errorText(error) };
   const res = await client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined);
   if (res.error || !res.data.session) return { error: errorText(res.error) };
   return { id: res.data.session.user.id };
@@ -73,12 +76,12 @@ export async function becomeGuest(client: SupabaseClient, name: string, captchaT
 
 export async function postMessage(client: SupabaseClient, slug: string, body: string): Promise<Result> {
   const { error } = await client.from("messages").insert({ race_slug: slug, body });
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export async function deleteMessage(client: SupabaseClient, id: string): Promise<Result> {
   const { error } = await client.from("messages").delete().eq("id", id);
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export interface FeedItem {

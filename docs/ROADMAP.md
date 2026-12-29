@@ -6,22 +6,22 @@ Stand: 23.12.2026. Zielbild ist das Video aus München, Details und Kriterien in
 Marathon, 42,195 km, Start 8:30 an der Plaça de Catalunya. Erster echter Live-Einsatz mit Leuten an der Strecke.
 - Für den Live-Einsatz gilt der Plan unten. Offene Punkte in den Phasen, die dort nicht stehen, braucht Barcelona nicht
 
-## Plan bis zum Rennen (Stand 23.12.)
-Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: im Simulator bis zur Function geprüft, draußen noch nie. Eine Zeile der Uhr hat die Seite noch nie gezeigt.
+## Plan bis zum Rennen (Stand 29.12.)
+Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: bis zur Function auf einem Trainingslauf geprüft (29.12.), danach noch nicht. Eine Zeile der Uhr hat die Seite noch nie gezeigt.
 
 In dieser Reihenfolge:
-- [ ] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, geplant 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
-- [ ] Trainingslauf im Januar nach den Kriterien in Paket 073 (liegt in PR 4), iPhone gesperrt in der Tasche. Danach Verzögerung und Schwelle für "geschätzt" festlegen und PR 4 mergen. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
-- [ ] Ersatz über das iPhone einrichten: Function `phone` deployen, Overland einstellen (Phase 2b)
+- [x] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
+- [x] Trainingslauf nach den Kriterien in Paket 073 (29.12., gut eine Stunde): 238 von 248 Versuchen angekommen, nichts verloren, Zahlen im Paket. Verzögerung 30 s und Schwelle 60 s bleiben. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
+- [x] Ersatz über das iPhone entfällt: "Ich denke die Uhr allein reicht" (Dima, 29.12.). Fällt die Uhr aus, schätzt die Seite weiter, Zwischenzeiten und Sichtungen der Crew korrigieren sie
 - [x] Offene Fehler unten beheben (23.12.)
 - [ ] Vier Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq`, `milestones` und `phone` mit dem heutigen Stand deployen, nach Dimas Go. Erst danach darf dieser Stand auf `main`. Liste in `docs/tasks/DIMA.md`
 - [ ] Vor dem Teilen des Links: Limit pro IP für Gäste prüfen, Seite auf dem iPhone ansehen und Bildrate messen, einen Split eintragen und wieder löschen (Dima)
 - [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen, Löschfrist festlegen (Dima, Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
-- [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` und `phone` neu deployen, sonst fehlen dort Live-Punkte
-- [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit Uhr und Overland, ausgewertet wie im Januar über Anzeige und Log
+- [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` neu deployen, sonst fehlen dort Live-Punkte
+- [x] Generalprobe mit langem Lauf Anfang März entfällt (Dima, 29.12.), der Trainingslauf vom 29.12. reicht als Dauertest. Geprobt wird auf einer kurzen Strecke in Barcelona, siehe unten
 - [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
-- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start eine kurze Strecke auf dem Kurs laufen (Dima, im März), Uhr an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
@@ -29,6 +29,9 @@ In dieser Reihenfolge:
 - [x] Ohne gedrückten Start zeigte die Kachel eine Schätzung, 3D den Probelauf. Jetzt gilt für die ganze Seite dieselbe Startzeit (`docs/decisions/2026-12-23-start-ohne-knopf.md`, dort auch die bekannten Grenzen)
 - [x] Späte Startwelle, vergessener Startknopf und später Zielknopf verfälschten Position, Meldungen und Laufzeit (Prüfung vom 28.12.). Jetzt zählen die gemessenen Zeiten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Wirkt für die Meldungen erst mit neuer Function und neuem Zeitplan, siehe `docs/tasks/DIMA.md`
 - [x] Nach einem Ladefehler kamen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite. Jetzt lädt alles von selbst nach, auch wenn das Handy aus dem Standby kommt
+- [x] Riss die Live-Verbindung ab, blieben Rennen, Uhrdaten, Spots und Pinnwand bis zum Neuladen stehen. Jetzt fragt die Seite von selbst nach (`docs/decisions/2026-12-29-nachladen.md`). Auf echten Handys im Mobilnetz noch nicht erprobt
+- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Wirkt erst mit der Migration, siehe `docs/tasks/DIMA.md`
+- [x] Fünf kleine Fehler auf schmalen Handys und Android (`docs/decisions/2026-12-29-android.md`). Nur simuliert geprüft
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt
 - [x] Die Figur blieb in 3D bei km 34 stehen, Bäume standen auf der Straße (PR 12 und Nacharbeit vom 23.12.)
@@ -92,7 +95,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
   - [x] Übersicht 40 bis 44 px statt 26, Streckenband unter dem Läufer statt darüber (Paket 039)
   - [x] Startnummer als Textur, aus Rennendaten oder Supabase, ohne Nummer kein Feld (Paket 054). HUD-Zeile mit Nummer und Block aus Supabase (Paket 058)
-  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Offen: Einheit der Kadenz von der Uhr, beim Trainingslauf prüfen (Paket 073)
+  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Die Uhr schickt Schritte pro Minute, wie erwartet (Trainingslauf 29.12., Paket 073)
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
   - [x] km-Marken im Folgemodus, ganze km in der Nähe des Läufers (Paket 040)
@@ -119,16 +122,16 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
 - [x] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/2026-12-03-livetrack-messung.md`: Abruf ohne die Seite gibt 403, kein Poller
-- [ ] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Testlauf offen
+- [x] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Trainingslauf am 29.12. bestanden
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
   - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
   - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
-  - [ ] Verzögerung und Schwelle nach dem Trainingslauf festlegen (Paket 073). Paket 037 ist durch die Messung vom 03.12. überholt
+  - [x] Verzögerung und Schwelle nach dem Trainingslauf festgelegt: 30 s und 60 s bleiben (Paket 073). Paket 037 ist durch die Messung vom 03.12. überholt
   - [x] Puls, Kadenz und Höhe hinter dem neuesten Punkt halten, solange "gemessen"
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
   - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). LiveTrack fällt als Quelle weg, vorn steht damit die Uhr
-  - [ ] Overland als Ersatz scharf schalten: Secret `PHONE_TOKEN`, Function `phone` deployen, App einrichten (`docs/decisions/2026-12-02-handy-quelle.md`)
+  - [x] Overland als Ersatz wird nicht eingerichtet (Dima, 29.12.). Der Code der Function `phone` bleibt liegen, `connectiq` nutzt Filter und Strecke daraus. Einrichten ginge später nach `docs/decisions/2026-12-02-handy-quelle.md`
   - [x] Puls und Splits bleiben über einen Quellenwechsel erhalten, auch nach dem Ziel: Die Statistik nimmt alle Quellen des Rennens, die Ansicht folgt weiter einer (Paket 074)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
 - Generalprobe: siehe Plan oben
@@ -155,7 +158,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [ ] Der SAST-Job brach wegen drei Fehlalarmen ab, repariert (PR 3). Offen: Dima pusht `phase-2` zu GitLab, dann ein grüner Lauf dort
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen
-- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Startmeldung auf dem iPhone geprobt. Anmeldung mit Google ebenso. Offen: Meldungen unterwegs bei der Generalprobe. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
+- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Startmeldung auf dem iPhone geprobt. Anmeldung mit Google ebenso. Offen: Meldungen unterwegs bei der Probe in Barcelona. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
 
 ## Später
 - [x] Ergebnisseite nach dem Rennen: Strecke eingefärbt nach Puls oder Pace, Abschnitte mit Zeiten (VISION 5, Pakete 079 und 080, `docs/decisions/2026-12-18-ergebnisseite.md`). Zu sehen auf der Hamburg-Seite

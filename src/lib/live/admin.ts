@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MAX_RACE_MS } from "../../../supabase/functions/_shared/phone.ts";
 import { parseDur } from "../format";
 import { errorText } from "./errors";
-import type { CheckpointRow, RaceRow } from "./supabase";
+import { written, type CheckpointRow, type RaceRow } from "./supabase";
 
 type Result = { error?: string };
 export interface Role {
@@ -114,14 +114,14 @@ export async function loadRole(client: SupabaseClient, slug: string): Promise<Ro
 /** A row that RLS filters out is no error, just zero rows. That counts as read only. */
 export async function saveSettings(client: SupabaseClient, slug: string, row: SettingsRow): Promise<Result> {
   const { data, error } = await client.from("races").update(row).eq("slug", slug).select();
-  if (error) return { error: errorText(error) };
-  return Array.isArray(data) && data.length ? {} : { error: READ_ONLY };
+  if (!error && !(Array.isArray(data) && data.length)) return { error: READ_ONLY };
+  return written(error);
 }
 
 /** Sets both values. Pass the one you keep, or it is cleared. */
 export async function setRaceTimes(client: SupabaseClient, slug: string, startAt: string | null, finishAt: string | null): Promise<Result> {
   const { error } = await client.rpc("set_race_times", { slug, start_at: startAt, finish_at: finishAt });
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 /** Start and finish as the database has them now: the server sets a start nobody pressed, and the page can be behind. */
@@ -156,12 +156,12 @@ export function canFinish(race: RaceTimes | null, now: number): boolean {
 
 export async function setSplit(client: SupabaseClient, slug: string, km: number, netSec: number): Promise<Result> {
   const { error } = await client.rpc("set_official_split", { slug, split_km: km, split_net_sec: netSec });
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export async function deleteSplit(client: SupabaseClient, id: string): Promise<Result> {
   const { error } = await client.from("checkpoints").delete().eq("id", id);
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 /**

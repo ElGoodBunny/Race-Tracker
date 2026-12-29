@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { guestStore, watchRace } from "../src/lib/live/page";
 import type { LiveState } from "../src/lib/live/supabase";
+// Registers the watchers, as loadSupabase() does on the page.
+import "../src/lib/live/watch";
 
 const SLUG = "barcelona-2027";
 

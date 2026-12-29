@@ -21,6 +21,20 @@ So gehst du damit um:
 ## Einträge
 Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
 
+### 29.12.2026 Bremse gegen viele neue Gastkonten einspielen
+- Was: Dein Go für die Migration `20261229000000_guest_account_surge.sql` am echten Supabase-Projekt
+- Warum: Das ändert das echte Projekt. Ohne sie wirkt die Bremse nicht, die Seite läuft aber unverändert weiter
+- Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie mit einer echten Gast-Anmeldung. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Abschalten geht jederzeit, das SQL dafür steht in `docs/decisions/2026-12-29-gastkonten-bremse.md`
+- Hängt an Paket: keins, `docs/decisions/2026-12-29-gastkonten-bremse.md`
+- Antwort:
+
+### 29.12.2026 Zehn Minuten an einem Android-Handy
+- Was: Acht kurze Punkte auf der Vorschau von `phase-2`, die Liste steht in `docs/decisions/2026-12-29-android.md`
+- Warum: Geprüft ist bisher nur simuliert. Ein Android-Gerät gibt es in der Cloud nicht
+- Optionen mit Empfehlung: Du oder jemand mit Android-Handy. Am wichtigsten sind Punkt 1 (Scrollen über die Karte) und Punkt 3 (Karte nach einem Wechsel in eine andere App)
+- Hängt an Paket: keins
+- Antwort:
+
 ### 28.12.2026 Start aus den Messdaten: Function und Zeitplan
 - Was: Dein Go für zwei Schritte am echten Supabase-Projekt, in dieser Reihenfolge
   1. Function `milestones` mit dem neuen Stand deployen: `supabase functions deploy milestones --no-verify-jwt`
@@ -29,7 +43,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Optionen mit Empfehlung: A, Claude macht beides nach deinem Go und prüft es. B, du machst es im Dashboard. Empfehlung: A
 - Dazu ein Handgriff, sobald deine Startwelle feststeht: "Geplanter Start" in den Einstellungen auf ihre Uhrzeit stellen. Bis die Uhr die ersten Punkte schickt, rechnet die Seite damit
 - Hängt an Paket: keins, `docs/decisions/2026-12-28-start-ziel-gemessen.md`
-- Antwort:
+- Antwort: Ja, 28.12.2026 im Chat. Function `milestones` und Zeitplan sind am selben Abend eingespielt und geprüft. Offen ist nur dein Handgriff mit der Startwelle
 
 ### 23.12.2026 Regel: Fotos vor dem Nachbau
 - Was: Eine Zeile für `CLAUDE.md`, Abschnitt "Arbeitsregeln": "Baut ein Paket ein echtes Bauwerk nach, liegen vor dem Bau Fotos davon vor, und das Paket nennt ihre Quelle. Ohne Fotos wird nicht gebaut, sondern gefragt."

@@ -41,19 +41,23 @@ describe("Google", () => {
   });
 
   it("a guest keeps the account, everyone else signs in", async () => {
-    const run = async (session: unknown, known: boolean) => {
+    const run = async (session: unknown, known: boolean, error: unknown = null) => {
       const calls: string[] = [];
       const auth = {
-        getSession: async () => ({ data: { session } }),
+        getSession: async () => ({ data: { session }, error }),
         linkIdentity: async () => (calls.push("link"), { error: null }),
         signInWithOAuth: async () => (calls.push("signIn"), { error: null }),
       };
-      await goToGoogle({ auth } as unknown as SupabaseClient, "https://x/", known);
-      return calls;
+      const { failed } = await goToGoogle({ auth } as unknown as SupabaseClient, "https://x/", known);
+      return failed ? "failed" : calls;
     };
     const guest = { user: { is_anonymous: true } };
     expect(await run(guest, false)).toEqual(["link"]);
     expect(await run(guest, true)).toEqual(["signIn"]);
     expect(await run(null, false)).toEqual(["signIn"]);
+    // The session cannot be renewed right now: a plain sign-in would replace the account, the entries would no longer be theirs.
+    const broken = { name: "AuthRetryableFetchError", message: "signal is aborted without reason", status: 0 };
+    expect(await run(null, false, broken)).toBe("failed");
+    expect(await run(null, true, broken)).toEqual(["signIn"]);
   });
 });

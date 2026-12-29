@@ -8,8 +8,9 @@ import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
 import { mixedSource, type Sample } from "../src/lib/live/source";
 import { createStats } from "../src/lib/live/stats";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../src/lib/live/telemetry";
 import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
+import { watchTelemetry } from "../src/lib/live/watch";
 import { fakePage } from "./fixtures/page";
 
 const hamburg = hamburgJson.course as unknown as CourseData;
@@ -209,32 +210,42 @@ describe("createLiveSource", () => {
 
 /* ---------- loading ---------- */
 
-function fakeClient(rows: TelemetryRow[], failFirst = 0) {
-  let failures = failFirst;
-  const ranges: [number, number][] = [];
+/** `cursors`: the id every request starts after. failAt: numbers of the requests that fail, counted from 1. */
+function fakeClient(rows: TelemetryRow[], failAt: number[] = []) {
+  const cursors: number[] = [];
   const handlers: { event: string; filter?: string; fn: (p: unknown) => void }[] = [];
   /** One per channel. */
   const statuses: ((s: string) => void)[] = [];
   let removed = false;
   let channels = 0;
+  let held: (() => void)[] | null = null;
   const client = {
     from() {
-      let range: [number, number] = [0, 999];
+      let after = 0;
+      let limit = Infinity;
+      let order = "";
       const chain = {
         select: () => chain,
         eq: () => chain,
-        order: () => chain,
-        range(a: number, b: number) {
-          range = [a, b];
-          ranges.push(range);
+        gt(_col: string, id: number) {
+          after = id;
+          return chain;
+        },
+        order(col: string) {
+          order = col;
+          return chain;
+        },
+        limit(n: number) {
+          limit = n;
           return chain;
         },
         then(resolve: (r: { data: unknown; error: unknown }) => void) {
-          if (failures > 0) {
-            failures--;
-            return resolve({ data: null, error: { message: "timeout" } });
-          }
-          resolve({ data: rows.slice(range[0], range[1] + 1), error: null });
+          cursors.push(after);
+          expect(order).toBe("id");
+          const page = [...rows].sort((x, y) => (x.id ?? 0) - (y.id ?? 0)).filter((r) => r.id == null || r.id > after).slice(0, limit);
+          const answer = failAt.includes(cursors.length) ? { data: null, error: { message: "timeout" } } : { data: page, error: null };
+          if (held) held.push(() => resolve(answer));
+          else resolve(answer);
         },
       };
       return chain;
@@ -258,66 +269,193 @@ function fakeClient(rows: TelemetryRow[], failFirst = 0) {
       return Promise.resolve("ok");
     },
   };
-  return { client: client as unknown as SupabaseClient, ranges, handlers, statuses, status: (s: string) => statuses.at(-1)!(s), removed: () => removed, channels: () => channels };
+  return {
+    client: client as unknown as SupabaseClient,
+    cursors,
+    handlers,
+    statuses,
+    status: (s: string) => statuses.at(-1)!(s),
+    insert: (r: TelemetryRow) => handlers.at(-1)!.fn({ new: r }),
+    /** From now on no request gets an answer until the returned function lets them through. */
+    hold() {
+      const mine: (() => void)[] = (held = []);
+      return () => {
+        held = null;
+        for (const answer of mine) answer();
+      };
+    },
+    removed: () => removed,
+    channels: () => channels,
+  };
 }
-const flush = () => new Promise((r) => setTimeout(r, 0));
+/** Row i of a watch that measures every 5 s, with the id the database gives. */
+const saved = (i: number, over: Partial<TelemetryRow> = {}) => row(i * 5, { id: i + 1, ...over });
 
 describe("watchTelemetry", () => {
-  it("loads all rows in pages of 1000 once subscribed, then adds inserts without doubles", async () => {
-    const rows = Array.from({ length: 2500 }, (_, i) => row(i * 5));
-    const fake = fakeClient(rows);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const open = (rows: TelemetryRow[], failAt?: number[]) => {
+    const fake = fakeClient(rows, failAt);
     const seen: TelemetryRow[][] = [];
-    const stop = watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r));
+    return { fake, seen, stop: watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r)) };
+  };
+
+  it("loads all rows in pages of 1000 once subscribed, then adds inserts without doubles", async () => {
+    const { fake, seen, stop } = open(Array.from({ length: 2500 }, (_, i) => saved(i)));
     expect(fake.handlers).toEqual([{ event: "INSERT", filter: "race_slug=eq.hamburg-2026", fn: expect.any(Function) }]);
     fake.status("SUBSCRIBED");
-    await flush();
-    expect(fake.ranges).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
-    expect(seen.at(-1)).toHaveLength(2500);
-    fake.handlers[0].fn({ new: row(12500) });
-    fake.handlers[0].fn({ new: row(12500) });
-    expect(seen.at(-1)).toHaveLength(2501);
+    await wait(0);
+    expect(fake.cursors).toEqual([0, 1000, 2000]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toHaveLength(2500);
+    fake.insert(saved(2500));
+    fake.insert(saved(2500));
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toHaveLength(2501);
     stop();
     expect(fake.removed()).toBe(true);
+    await wait(600_000);
+    expect(fake.cursors).toHaveLength(3);
   });
 
-  it("loads the history again after a failed page instead of living on inserts only", async () => {
-    vi.useFakeTimers();
-    try {
-      const fake = fakeClient(Array.from({ length: 1500 }, (_, i) => row(i * 5)), 2);
-      const seen: TelemetryRow[][] = [];
-      const stop = watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r));
-      fake.status("SUBSCRIBED");
-      await vi.advanceTimersByTimeAsync(0);
-      expect(seen).toHaveLength(0);
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(seen.at(-1)).toHaveLength(1500);
-      stop();
-    } finally {
-      vi.useRealTimers();
-    }
+  it("goes on at the failed page: what came before is not loaded again and not shown half", async () => {
+    const { fake, seen } = open(Array.from({ length: 1500 }, (_, i) => saved(i)), [2, 3]);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(fake.cursors).toEqual([0, 1000]);
+    expect(seen).toHaveLength(0);
+    await wait(3000);
+    expect(fake.cursors).toEqual([0, 1000, 1000]);
+    await wait(10_000);
+    expect(fake.cursors).toEqual([0, 1000, 1000, 1000]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toHaveLength(1500);
+  });
+
+  it("gets rows the channel never delivered, also late ones that are older than the newest known", async () => {
+    const rows = [saved(0), saved(100)];
+    const { fake, seen } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    // The watch had no network and sends minute 1 only now.
+    rows.push(saved(12, { id: 102 }));
+    await wait(44_999);
+    expect(seen).toHaveLength(1);
+    await wait(1);
+    expect(fake.cursors).toEqual([0, 101]);
+    expect(seen.at(-1)).toHaveLength(3);
+  });
+
+  it("a row from the channel does not move the place the next load starts from", async () => {
+    const rows = [saved(0)];
+    const { fake, seen } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    // Row 2 got lost on the way, row 3 arrived.
+    rows.push(saved(1), saved(2));
+    fake.insert(saved(2));
+    expect(seen.at(-1)).toHaveLength(2);
+    await wait(45_000);
+    expect(fake.cursors).toEqual([0, 1]);
+    expect(seen.at(-1)).toHaveLength(3);
+  });
+
+  it("the first complete load reports even without rows, after that only something new does", async () => {
+    const rows: TelemetryRow[] = [];
+    const { fake, seen } = open(rows);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(seen).toEqual([[]]);
+    await wait(90_000);
+    expect(fake.cursors).toEqual([0, 0, 0]);
+    expect(seen).toHaveLength(1);
+    rows.push(saved(0));
+    await wait(45_000);
+    expect(seen).toEqual([[], [rows[0]]]);
+  });
+
+  it("a full page without ids ends the load instead of asking for the same page again and again", async () => {
+    const { fake, seen } = open(Array.from({ length: 1000 }, (_, i) => row(i * 5)));
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    expect(fake.cursors).toEqual([0]);
+    expect(seen.at(-1)).toHaveLength(1000);
+  });
+
+  it("without a channel it loads after 3 s, then every 15 s", async () => {
+    const rows = [saved(0)];
+    const { fake, seen, stop } = open(rows);
+    fake.status("CHANNEL_ERROR");
+    await wait(3000);
+    expect(seen.at(-1)).toHaveLength(1);
+    rows.push(saved(1));
+    fake.status("TIMED_OUT");
+    await wait(15_000);
+    expect(seen.at(-1)).toHaveLength(2);
+    stop();
+    await wait(600_000);
+    expect(fake.cursors).toHaveLength(2);
+  });
+
+  it("the channel drops: the next load comes after 15 s instead of 45 s, once for all reports", async () => {
+    const { fake } = open([saved(0)]);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CHANNEL_ERROR");
+    await wait(10_000);
+    fake.status("TIMED_OUT");
+    await wait(4999);
+    expect(fake.cursors).toHaveLength(1);
+    await wait(1);
+    expect(fake.cursors).toHaveLength(2);
+  });
+
+  it("a page without an answer counts as failed after 10 s, its late answer is dropped", async () => {
+    const { fake, seen } = open([saved(0)]);
+    const release = fake.hold();
+    fake.status("SUBSCRIBED");
+    await wait(10_000);
+    release();
+    await wait(2999);
+    expect(seen).toHaveLength(0);
+    await wait(1);
+    expect(fake.cursors).toEqual([0, 0]);
+    expect(seen).toHaveLength(1);
   });
 });
 
 describe("watchTelemetry: closed channel, tab and network back", () => {
-  beforeEach(() => void vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-  const open = (rows: TelemetryRow[], failFirst = 0) => {
-    const fake = fakeClient(rows, failFirst);
+  const open = (rows: TelemetryRow[]) => {
+    const fake = fakeClient(rows);
     const seen: TelemetryRow[][] = [];
     return { fake, seen, stop: watchTelemetry(fake.client, "hamburg-2026", (r) => seen.push(r)) };
   };
 
   it("opens a new channel after the server closed the old one, and loads what was missed", async () => {
-    const rows = [row(0), row(5)];
+    const rows = [saved(0), saved(1)];
     const { fake, seen, stop } = open(rows);
     fake.status("SUBSCRIBED");
     await wait(0);
     fake.status("CLOSED");
-    rows.push(row(10));
+    rows.push(saved(2));
     await wait(9999);
     expect(fake.channels()).toBe(1);
     await wait(1);
@@ -333,7 +471,7 @@ describe("watchTelemetry: closed channel, tab and network back", () => {
   });
 
   it("keeps the channel after CHANNEL_ERROR and TIMED_OUT, supabase-js joins it again by itself", async () => {
-    const { fake } = open([row(0)]);
+    const { fake } = open([saved(0)]);
     fake.status("SUBSCRIBED");
     await wait(0);
     fake.status("CHANNEL_ERROR");
@@ -344,7 +482,7 @@ describe("watchTelemetry: closed channel, tab and network back", () => {
 
   it("a closed channel has nothing more to say: its late TIMED_OUT stops neither the next channel nor its loading", async () => {
     const page = fakePage();
-    const rows = [row(0)];
+    const rows = [saved(0)];
     const { fake, seen } = open(rows);
     fake.status("SUBSCRIBED");
     await wait(0);
@@ -355,51 +493,48 @@ describe("watchTelemetry: closed channel, tab and network back", () => {
     fake.statuses[1]("SUBSCRIBED");
     await wait(0);
     fake.statuses[0]("TIMED_OUT");
-    rows.push(row(5));
+    rows.push(saved(1));
     page.show();
     await wait(0);
     expect(seen.at(-1)).toHaveLength(2);
   });
 
-  it("a failed load waits for the channel when that is gone too", async () => {
-    const { fake, seen } = open([row(0)], 1);
-    fake.status("SUBSCRIBED");
-    await wait(0);
-    fake.status("CHANNEL_ERROR");
-    await wait(60_000);
-    expect(fake.ranges).toHaveLength(1);
-    fake.status("SUBSCRIBED");
-    await wait(0);
-    expect(seen.at(-1)).toHaveLength(1);
-  });
-
-  it("loads once when the tab is visible again and the device online again, not without a channel and not after stop", async () => {
+  it("loads at once when the tab is visible again and the device online again, with and without a channel, not after stop", async () => {
     const page = fakePage();
-    const rows = [row(0)];
+    const rows = [saved(0)];
     const { fake, seen, stop } = open(rows);
-    page.show();
-    await wait(0);
-    expect(fake.ranges).toHaveLength(0);
     fake.status("SUBSCRIBED");
-    await wait(60_000);
-    expect(fake.ranges).toHaveLength(1);
-    rows.push(row(5));
+    await wait(30_000);
+    expect(fake.cursors).toHaveLength(1);
+    rows.push(saved(1));
     page.show();
     page.online();
     await wait(0);
-    expect(fake.ranges).toHaveLength(2);
+    expect(fake.cursors).toHaveLength(2);
     expect(seen.at(-1)).toHaveLength(2);
-    // The next SUBSCRIBED loads anyway.
     fake.status("CHANNEL_ERROR");
-    await wait(60_000);
+    await wait(6000);
     page.online();
     await wait(0);
-    expect(fake.ranges).toHaveLength(2);
+    expect(fake.cursors).toHaveLength(3);
     stop();
     await wait(60_000);
     page.show();
     await wait(0);
-    expect(fake.ranges).toHaveLength(2);
+    expect(fake.cursors).toHaveLength(3);
+  });
+
+  it("does not load in a hidden tab, but at once when it is back", async () => {
+    const page = fakePage();
+    const { fake } = open([saved(0)]);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    page.hide();
+    await wait(3600_000);
+    expect(fake.cursors).toHaveLength(1);
+    page.show();
+    await wait(0);
+    expect(fake.cursors).toHaveLength(2);
   });
 });
 

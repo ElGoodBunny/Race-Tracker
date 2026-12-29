@@ -238,6 +238,10 @@ const placeholder = Astro.slots.has("placeholder");
     .top { gap: var(--s75); }
     .top .card { padding-inline: var(--s75); }
   }
+  /* Up to about 335 px "Live" beside "Rennzeit" does not fit into a third of the row. The temperature needs less room. */
+  @media (max-width: 339px) {
+    #hud-weather { flex: 0.7; }
+  }
   /* Phone held sideways: one row of small cards, the main values in the panel, the credit below it. The rest is the runner's. */
   @media (min-width: 641px) and (max-height: 500px) {
     .stage { --panel: 240px; }

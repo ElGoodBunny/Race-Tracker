@@ -7,7 +7,7 @@ import { watchRace, watchRows } from "../lib/live/page";
 import { raceEstimate, type RacePlan } from "../lib/live/spots";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import type { TelemetryRow } from "../lib/live/telemetry";
-import { loadSupabase } from "../lib/supabase";
+import { loadSupabase, supabaseStuck } from "../lib/supabase";
 
 let shared: Estimator | undefined;
 
@@ -37,9 +37,15 @@ export interface RaceFollower {
 export function followRace(slug: string, plan: RacePlan): RaceFollower {
   let state = emptyState();
   let rows: TelemetryRow[] = [];
+  let watching = false;
+  const offline = () => {
+    // Late parts of the page start here when the client is there already.
+    if (!watching) state = { ...state, status: "offline" };
+  };
   void loadSupabase().then((client) => {
-    if (!client) state = { ...state, status: "offline" };
+    if (!client) offline();
   });
+  void supabaseStuck.then(offline);
   return {
     at(now) {
       const est = estimator(plan)(state.race, state.checkpoints, rows, now);
@@ -48,6 +54,7 @@ export function followRace(slug: string, plan: RacePlan): RaceFollower {
       return unknown ? { ...est, phase: "stale" } : est;
     },
     watch(client, onState) {
+      watching = true;
       watchRace(client, slug, (s) => {
         state = s;
         onState(s);
