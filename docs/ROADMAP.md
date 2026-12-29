@@ -19,9 +19,9 @@ In dieser Reihenfolge:
 - [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen, Löschfrist festlegen (Dima, Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
 - [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` neu deployen, sonst fehlen dort Live-Punkte
-- [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit der Uhr, ausgewertet wie im Januar über Anzeige und Log
+- [x] Generalprobe mit langem Lauf Anfang März entfällt (Dima, 29.12.), der Trainingslauf vom 29.12. reicht als Dauertest. Geprobt wird auf einer kurzen Strecke in Barcelona, siehe unten
 - [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
-- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start eine kurze Strecke auf dem Kurs laufen (Dima, im März), Uhr an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
@@ -155,7 +155,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [ ] Der SAST-Job brach wegen drei Fehlalarmen ab, repariert (PR 3). Offen: Dima pusht `phase-2` zu GitLab, dann ein grüner Lauf dort
 - [x] Env-Variablen im Hosting setzen (Build-Variablen am Worker: `NODE_VERSION`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`)
 - [x] OG-Bild pro Rennen: `public/og/<slug>.png` aus `scripts/og-images.ts`, Meta-Tags im Build (Paket 055). Offen: Vorschau in WhatsApp nach dem Deploy auf `main` prüfen
-- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Startmeldung auf dem iPhone geprobt. Anmeldung mit Google ebenso. Offen: Meldungen unterwegs bei der Generalprobe. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
+- [ ] Meldungen aufs Handy bei Meilensteinen und freiwillige Google-Anmeldung (Paket 081). Der Code ist fertig und bleibt unsichtbar, bis er eingerichtet ist. Supabase und Zeitplan sind seit dem 23.12. eingerichtet. Startmeldung auf dem iPhone geprobt. Anmeldung mit Google ebenso. Offen: Meldungen unterwegs bei der Probe in Barcelona. Klappt es dort nicht gut, im Februar auf Mail umsteigen (`docs/decisions/2026-12-22-gaeste-push.md`)
 
 ## Später
 - [x] Ergebnisseite nach dem Rennen: Strecke eingefärbt nach Puls oder Pace, Abschnitte mit Zeiten (VISION 5, Pakete 079 und 080, `docs/decisions/2026-12-18-ergebnisseite.md`). Zu sehen auf der Hamburg-Seite
