@@ -27,7 +27,7 @@ Die Seite lud nur, wenn der Realtime-Kanal stand. Sperrt ein Netz WebSockets, f�
 
 Alles außer supabase-js dauert zufällig bis zu 20 % länger, damit nicht alle Seiten zugleich laden. Im verdeckten Tab lädt nichts, beim Zurückkommen sofort.
 
-**Datenmenge**, gerechnet und nicht gemessen, für 100 sichtbare Tabs über 4 h und eine volle Pinnwand: ganz ohne Kanal rund 1,3 GB, davon das meiste Nachrichten. Mit Kanal rund 0,2 GB. Das gilt für gepackte Antworten, ungepackt wären es ohne Kanal rund 4 GB. Der Gratis-Tarif erlaubt nach unserem Stand 5 GB im Monat, nachgeschlagen ist das nicht.
+**Datenmenge**, gerechnet und nicht gemessen, für 100 sichtbare Tabs über 4 h und eine volle Pinnwand: ganz ohne Kanal rund 1,3 GB, davon das meiste Nachrichten. Mit Kanal rund 0,2 GB. Das gilt für gepackte Antworten, ungepackt wären es ohne Kanal rund 4 GB. Der Gratis-Tarif erlaubt 5 GB im Monat (Supabase, "Manage Egress usage", nachgeschlagen am 29.12.2026).
 
 ## Verworfen
 - Laden, sobald der Kanal abbricht: 100 Seiten fragen dann in derselben Sekunde.
