@@ -66,7 +66,12 @@ async function download<T>(load: () => Promise<T>): Promise<T> {
  * day, and until that request has ended supabase-js sends no other, so one that hangs would keep all race data away.
  */
 const REQUEST_LIMIT_MS = 15_000;
-const limited: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_LIMIT_MS) });
+const limited: typeof fetch = (input, init) => {
+  // Not AbortSignal.timeout: Safari before 16 lacks it, and supabase-js would send a GET again after its TimeoutError.
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), REQUEST_LIMIT_MS);
+  return fetch(input, { ...init, signal: init?.signal ?? limit.signal });
+};
 
 /** The library and the watchers of page.ts, which need the client anyway: they stay out of the first load that way. */
 const parts = () => Promise.all([import("@supabase/supabase-js"), import("./live/watch")]).then(([library]) => library);

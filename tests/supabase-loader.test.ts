@@ -107,6 +107,32 @@ describe("loadSupabase", () => {
     expect(await again.loadSupabase(async () => fakeLib as never)).toBeNull();
   });
 
+  it("ends a request without an answer after 15 s, also in Safari before 16, and does not send it again", async () => {
+    // Safari before 16 has no AbortSignal.timeout.
+    vi.stubGlobal("AbortSignal", {});
+    const sent: string[] = [];
+    // A server that never answers: only the signal ends the request.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(String(input));
+      return new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    });
+    const { loadSupabase } = await import("../src/lib/supabase");
+    const p = loadSupabase(() => import("@supabase/supabase-js"));
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(5000);
+    const client = (await p)!;
+    let error: { message: string } | null | undefined;
+    void client.from("spots").select("id").then((r) => (error = r.error));
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(sent).toHaveLength(1);
+    expect(error).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(error?.message).toContain("AbortError");
+    // supabase-js repeats a GET that failed up to three times, at most 7 s later. The loops of watch.ts ask again anyway.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent).toHaveLength(1);
+  });
+
   it("shares one client between all callers", async () => {
     const { loadSupabase } = await import("../src/lib/supabase");
     const a = loadSupabase(async () => fakeLib as never);
