@@ -66,3 +66,46 @@ test("barcelona-2027: Live-Punkt, Startzeit und offizieller Split", async ({ pag
   await page.evaluate(() => (window as any).__live.race({}, []));
   await expect(page.locator("#hud-split-row")).toBeHidden();
 });
+
+test("Handy: dreistelliger Puls neben dem Wetter, Zahl und Bezeichnung bleiben zusammen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/barcelona-2027");
+  await page.locator("#stage").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 200 });
+  // Live with 188 bpm all the way, and the forecast for the start, so all three cards show.
+  await page.evaluate(() => {
+    const start = Date.now() - 600_000;
+    const live = (window as any).__live;
+    live.telemetry(new Date(start).toISOString(), Array.from({ length: 119 }, (_, i) => ({ recorded_at: new Date(start + i * 5000).toISOString(), source: "livetrack", km: (i * 5) / 300, lat: null, lng: null, hr: 188, cadence: 170, altitude: 12, distance_m: null })));
+    live.weatherRows([{ race_slug: "barcelona-2027", valid_at: "2027-03-14T07:30:00Z", model: "x", temp: 12, feels: 12, precip: 0, wind: 10, dir: 200, code: 3, is_day: true, fetched_at: new Date().toISOString() }]);
+  });
+  await expect(page.locator("#hud-weather")).toBeVisible();
+  await expect(page.locator("#hud-hr-stats")).toHaveText("Ø 188, max 188");
+
+  // System font of the device and one with the widths of Roboto (Android).
+  for (const font of ["", "Roboto, 'Liberation Sans', Arial"]) {
+    await page.evaluate((f) => document.documentElement.style.setProperty("--f-body", f), font);
+    for (const width of [320, 344, 360, 375, 390, 412]) {
+      await page.setViewportSize({ width, height: 844 });
+      const seen = await page.evaluate(() => {
+        const stats = document.getElementById("hud-hr-stats")!;
+        const hud = document.getElementById("hud")!;
+        const node = stats.firstChild as Text;
+        const lines = (from: number, to: number) => {
+          const range = document.createRange();
+          range.setStart(node, from);
+          range.setEnd(node, to);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        };
+        const max = node.data.indexOf("max");
+        const height = hud.offsetHeight;
+        // The race time beside it takes two lines at these widths too. The pulse must not make the row taller than that.
+        stats.style.display = "none";
+        const without = hud.offsetHeight;
+        stats.style.display = "";
+        return { average: lines(0, 5), max: lines(max, node.length), taller: height - without };
+      });
+      expect(seen, `${width} px, ${font || "Systemschrift"}`).toEqual({ average: 1, max: 1, taller: 0 });
+    }
+  }
+});

@@ -266,7 +266,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     put("hud-hr", s.hr ? `${Math.round(s.hr)} bpm` : "k. A.");
     // The shown pulse runs between two measurements, so it can be ahead of the highest one so far. "80 bpm, max 77" would be a contradiction.
     const hr = stats.hr(s.t);
-    put("hud-hr-stats", hr ? `Ø ${Math.round(hr.avg)}, max ${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
+    // Next to the weather card the line needs two rows on a phone: no-break spaces, so it breaks between the two values and not before a number.
+    put("hud-hr-stats", hr ? `Ø\u00a0${Math.round(hr.avg)}, max\u00a0${Math.max(hr.max, Math.round(s.hr ?? 0))}` : "");
     put("hud-time", fmtDur(s.t));
     showWeather(s.t);
     const finish = done ? null : liveOn() ? s.t + (total - s.km) * livePace(s) : finishForecast(s.t, s.km, total);

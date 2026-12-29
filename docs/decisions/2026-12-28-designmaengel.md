@@ -45,4 +45,4 @@ Dima ließ `phase-2` noch einmal mit `unslop-audit` und `impeccable` prüfen, sa
 - **Fußzeile Barcelona:** Der Hinweis, die Strecke noch abzugleichen, war eine Notiz an uns. Die Aufgabe steht in `docs/ROADMAP.md`.
 - **Schrift (19):** bleibt, weil Schriften laut Dima nicht geändert werden sollen.
 
-Weiter offen: In der Pulskarte bricht ein dreistelliges "max 110" bei 320 und 375 px um.
+Am 29.12. erledigt: In der Pulskarte stand bei einem dreistelligen "max 110" die Zahl allein in der zweiten Zeile. Das passiert nur neben der Wetterkarte, je nach Schrift bis 393 px Breite. Für eine Zeile ist die Karte dort zu schmal, deshalb bricht sie jetzt zwischen Schnitt und Höchstwert um. Höher wird die Reihe dadurch nicht: "Ziel etwa 3:30:59" daneben braucht bei diesen Breiten auch zwei Zeilen.
