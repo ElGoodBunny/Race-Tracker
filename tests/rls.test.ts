@@ -923,6 +923,8 @@ describe("push and spot updates count per account", () => {
   const on = (uid: string, d: string) => as("authenticated", uid, `select public.save_push(${device(d)}, '${"B".padEnd(87, "x")}', '${"a".repeat(22)}')`);
   const off = (uid: string, d: string) => as("authenticated", uid, `select public.remove_push(${device(d)})`);
   const lines = async (uid: string) => (await db.query("select 1 from public.guest_writes where user_id = $1", [uid])).rows.length;
+  /** Shuts the race-wide brake with lines of B. */
+  const flood = (slug: string) => db.exec(`insert into public.guest_writes (user_id, tbl, race_slug) select '${B}', 'messages', '${slug}' from generate_series(1, 200)`);
   beforeAll(async () => {
     await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${GONE}');
       insert into public.profiles (id, display_name) values ('${A}', 'Ada'), ('${B}', 'Bo'), ('${GONE}', 'Weg');
@@ -956,6 +958,11 @@ describe("push and spot updates count per account", () => {
     }
     expect(await on(A, "new")).toMatch(/rate limit/);
     expect(await on(A, "keep")).toBe("ok");
+    // In a flooded race A still hears that the limit is its own, everybody else hears about the flood.
+    await flood("limit-a");
+    expect(await on(GONE, "new")).toMatch(/race write surge/);
+    expect(await on(A, "new")).toMatch(/rate limit/);
+    await db.query("delete from public.guest_writes where user_id = $1", [B]);
     await db.query("update public.guest_writes set at = at - interval '9 minutes' where user_id = $1", [A]);
     expect(await on(A, "new")).toMatch(/rate limit/);
     await db.query("update public.guest_writes set at = at - interval '1 minute' where user_id = $1", [A]);
@@ -985,11 +992,22 @@ describe("push and spot updates count per account", () => {
     expect(await lines(ADMIN)).toBe(0);
   });
 
+  it("in the dashboard a guest's spot can be renamed although its owner has no tries left and the race is flooded", async () => {
+    expect(await lines(GONE), "without used up tries this proves nothing").toBe(10);
+    await flood("limit-b");
+    // SQL editor and service role: nobody is signed in.
+    for (const role of ["postgres", "service_role"])
+      await db.exec(`set request.jwt.claim.sub=''; set role ${role}; update public.spots set name = 'Sauber ${role}' where race_slug = 'limit-b'`).finally(() => db.exec("reset role"));
+    expect((await db.query("select name from public.spots where race_slug = 'limit-b'")).rows).toEqual([{ name: "Sauber service_role" }]);
+    expect(await lines(GONE)).toBe(10);
+  });
+
   it("deleting an account works although its tries are used up and the race is flooded, its spot stays", async () => {
     expect(await lines(GONE), "without used up tries this proves nothing").toBe(10);
-    await db.exec(`insert into public.guest_writes (user_id, tbl, race_slug) select '${A}', 'messages', 'limit-b' from generate_series(1, 200)`);
-    await db.exec(`delete from auth.users where id = '${GONE}'`);
-    expect((await db.query("select created_by, name from public.spots where race_slug = 'limit-b'")).rows).toEqual([{ created_by: null, name: "Ecke 8" }]);
+    await flood("limit-b");
+    // Signed in as a guest: the admin is exempt and without a session nothing is counted, both would prove nothing.
+    await db.exec(`set request.jwt.claim.sub='${GONE}'; delete from auth.users where id = '${GONE}'`);
+    expect((await db.query("select created_by from public.spots where race_slug = 'limit-b'")).rows).toEqual([{ created_by: null }]);
   });
 });
 

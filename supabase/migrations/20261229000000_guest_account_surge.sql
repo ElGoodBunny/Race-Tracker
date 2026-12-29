@@ -88,7 +88,8 @@ $$;
 
 -- ---------- spots: a change counts like a new one ----------
 -- The page never updates a spot, but the API lets the owner change name and km, and every change goes out to all viewers.
--- The condition leaves out the update that sets created_by to null when an account is deleted. That one has no author to
--- count for, and a flooded race must not refuse it.
+-- The condition leaves out two updates that a flooded race must not refuse. When an account is deleted, created_by becomes
+-- null, there is no author to count for. And in the dashboard nobody is signed in (auth.uid() is null), there Dima cleans up.
+-- No way past the limit: without a user the update policy lets nobody change a row.
 create trigger spots_update_rate_limit before update on public.spots
-  for each row when (new.created_by is not null) execute function public.enforce_rate_limit();
+  for each row when (new.created_by is not null and auth.uid() is not null) execute function public.enforce_rate_limit();
