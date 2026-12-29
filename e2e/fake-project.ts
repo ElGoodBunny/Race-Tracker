@@ -1,6 +1,6 @@
 // A Supabase project for the browser checks: REST and Realtime of the placeholder host in playwright.config.ts, so the
 // rows come through the real supabase-js. Barcelona has started, with a watch at 5:00 /km (the plan is slower).
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
 
 export const SLUG = "barcelona-2027";
 export const START_S = 3600;
@@ -23,6 +23,8 @@ export async function fakeProject(page: Page) {
   const functions: Record<string, unknown> = {};
   /** Per topic: how to send an event into the channel and what the page listens to there. */
   const channels = new Map<string, { send: (event: string, payload: unknown) => void; changes: { id: number; table: string; event: string; filter?: string }[] }>();
+  const sockets = new Set<WebSocketRoute>();
+  let blocked = false;
   const project = {
     start,
     iso,
@@ -33,9 +35,20 @@ export async function fakeProject(page: Page) {
     topics: [] as string[],
     /** true: every REST answer is an error. */
     down: false,
+    /** true: REST requests get no answer at all, also not later. */
+    hang: false,
+    /** From now on no WebSocket: the open ones end, new ones are closed at once, as behind a network that blocks them. */
+    async blockSockets() {
+      blocked = true;
+      channels.clear();
+      await Promise.all([...sockets].map((ws) => ws.close()));
+    },
     /** Ends a channel like the server does. */
     close: (topic: string) => channels.get(topic)!.send("phx_close", {}),
-    /** A changed row in the table and through Realtime. Like there a DELETE carries only the key and passes no filter. */
+    /**
+     * A changed row in the table and through Realtime. Like there a DELETE carries only the key and passes no filter.
+     * For a channel that delivers nothing change `tables` instead.
+     */
     change(table: string, type: "INSERT" | "UPDATE" | "DELETE", row: Row) {
       const key = table === "races" ? "slug" : "id";
       tables[table] = tables[table].filter((r) => r[key] !== row[key]);
@@ -58,6 +71,7 @@ export async function fakeProject(page: Page) {
   await page.route("http://127.0.0.1:54321/**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ headers: cors });
+    if (project.hang) return;
     if (project.down) return route.fulfill({ status: 500, headers: cors, json: { message: "down" } });
     const url = new URL(request.url());
     const name = url.pathname.split("/").pop()!;
@@ -67,12 +81,17 @@ export async function fakeProject(page: Page) {
       for (const row of gone) project.change(name, "DELETE", row);
       return route.fulfill({ status: 204, headers: cors });
     }
-    const rows = tables[name] ?? [];
-    const from = Number(url.searchParams.get("offset") ?? 0);
+    const ask = url.searchParams;
+    const after = Number(ask.get("id")?.replace("gt.", "") ?? 0);
+    const from = Number(ask.get("offset") ?? 0);
+    // Telemetry has numbers as ids, in the order the rows came in.
+    const rows = name === "telemetry" ? tables.telemetry.map((r, i): Row => ({ id: i + 1, ...r })).filter((r) => Number(r.id) > after) : (tables[name] ?? []);
     const single = request.headers().accept?.includes("vnd.pgrst.object");
-    return route.fulfill({ headers: cors, json: single ? rows[0] : rows.slice(from, from + 1000) });
+    return route.fulfill({ headers: cors, json: single ? rows[0] : rows.slice(from, from + Math.min(1000, Number(ask.get("limit") ?? 1000))) });
   });
   await page.routeWebSocket(/127\.0\.0\.1:54321/, (ws) => {
+    if (blocked) return void ws.close();
+    sockets.add(ws);
     ws.onMessage((raw) => {
       // Realtime sends [join_ref, ref, topic, event, payload], older versions an object.
       const m = JSON.parse(String(raw));

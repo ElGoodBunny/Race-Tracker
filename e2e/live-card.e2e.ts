@@ -68,10 +68,17 @@ test("Nach einem Ladefehler und nach einem geschlossenen Kanal kommen die Daten 
   const topic = `realtime:race:${SLUG}`;
   const joins = () => project.topics.filter((t) => t === topic).length;
   expect(joins()).toBe(1);
+  // The rows still load without it, so the page does not call itself unreachable.
+  const texts = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    const board = document.getElementById("board")!;
+    new MutationObserver(() => seen.push(board.innerText)).observe(board, { childList: true, characterData: true, subtree: true });
+    return seen;
+  });
   project.close(topic);
-  await expect(page.locator("#board")).toContainText("Die Nachrichten sind gerade nicht erreichbar.");
-  await expect(page.locator("#board")).toContainText("Noch ruhig hier.", { timeout: 20_000 });
-  expect(joins()).toBe(2);
+  await expect.poll(joins, { timeout: 20_000 }).toBe(2);
+  await expect(page.locator("#board")).toContainText("Noch ruhig hier.");
+  expect((await texts.jsonValue()).join()).not.toContain("nicht erreichbar");
 });
 
 test("Ein geschlossener Telemetrie-Kanal öffnet neu und holt die verpassten Punkte", async ({ page }) => {

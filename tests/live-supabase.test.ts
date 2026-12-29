@@ -1,7 +1,11 @@
 // Data layer of the race page (docs/tasks/018-claude-datenschicht.md), against a fake Supabase client.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { emptyState, onReturn, type LiveState } from "../src/lib/live/supabase";
+import { deleteSplit, saveSettings, setRaceTimes, setSplit } from "../src/lib/live/admin";
+import { deleteMessage, postMessage } from "../src/lib/live/guest";
+import { deleteSighting, reportSeen } from "../src/lib/live/seen";
+import { addSpot, deleteSpot } from "../src/lib/live/spots";
+import { emptyState, onReload, onReturn, reloadRace, type LiveState } from "../src/lib/live/supabase";
 import { MESSAGE_LIMIT, applyChange, subscribeRace, type Change } from "../src/lib/live/watch";
 import { fakePage } from "./fixtures/page";
 
@@ -110,6 +114,10 @@ function fakeClient(tables: Record<string, Row[]>) {
         for (const answer of mine) answer();
       };
     },
+    /** New answers come at once again, the held ones stay held. */
+    answerAgain() {
+      held = null;
+    },
   };
 }
 
@@ -174,7 +182,7 @@ describe("subscribeRace", () => {
     checkpoints: [cp("c1", 10)],
   });
 
-  it("lädt erst nach dem Abonnieren, nur dieses Rennen, mit ausgewählten Spalten", async () => {
+  it("lädt beim Abonnieren sofort, nur dieses Rennen, mit ausgewählten Spalten", async () => {
     const { fake, last } = start(tables());
     expect(fake.queries).toHaveLength(0);
     expect(last().status).toBe("loading");
@@ -198,15 +206,15 @@ describe("subscribeRace", () => {
     expect(last().spots.map((s) => s.id)).toEqual(["b", "c", "a"]);
   });
 
-  it("nach einem Abbruch offline, beim neuen Abonnieren wird alles neu geladen", async () => {
+  it("ein Abbruch ändert den Status nicht, beim neuen Abonnieren wird alles neu geladen", async () => {
     const t = tables();
     const { fake, last } = start(t);
     fake.status("SUBSCRIBED");
     await flush();
     fake.status("CHANNEL_ERROR");
-    expect(last().status).toBe("offline");
+    expect(last().status).toBe("live");
     expect(last().spots).toHaveLength(2);
-    // While offline a spot was added and missed.
+    // Without the channel a spot was added and missed.
     t.spots.push(spot("d", 30));
     fake.status("SUBSCRIBED");
     await flush();
@@ -248,8 +256,14 @@ describe("subscribeRace", () => {
 });
 
 describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => void vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   const tables = () => ({ races: [race()], spots: [spot("a", 20)], messages: [msg("m1", "2026-11-24T10:00:00Z")], checkpoints: [cp("c1", 10)] });
 
@@ -263,7 +277,7 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     await wait(3000);
     expect(last()).toMatchObject({ status: "live", race: { slug: SLUG } });
     expect([last().spots, last().messages, last().checkpoints].map((l) => l.length)).toEqual([1, 1, 1]);
-    await wait(120_000);
+    await wait(119_999);
     expect(fake.loads).toBe(2);
   });
 
@@ -301,18 +315,17 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     expect(last().status).toBe("live");
   });
 
-  it("ohne Kanal wartet das Nachladen auf das neue Abonnieren", async () => {
+  it("nach einem gescheiterten Laden kommt der nächste Versuch auch ohne Kanal", async () => {
     const { fake, last } = start(tables());
     fake.setFail(true);
     fake.status("SUBSCRIBED");
     await wait(0);
     fake.setFail(false);
     fake.status("CHANNEL_ERROR");
-    await wait(60_000);
+    await wait(2999);
     expect(fake.loads).toBe(1);
-    fake.status("SUBSCRIBED");
-    await wait(0);
-    expect(last().status).toBe("live");
+    await wait(1);
+    expect(last()).toMatchObject({ status: "live", race: { slug: SLUG } });
   });
 
   it("nach dem Abbestellen kommt kein Versuch mehr", async () => {
@@ -365,7 +378,7 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     expect(last().spots.map((s) => s.id)).toEqual(["a", "neu"]);
   });
 
-  it("fällt der Kanal während des Ladens aus, kommen die Daten an, aber nicht als live", async () => {
+  it("fällt der Kanal während des Ladens aus, kommen die Daten trotzdem als live an, und es geht ohne ihn weiter", async () => {
     const { fake, last } = start(tables());
     const release = fake.hold();
     fake.status("SUBSCRIBED");
@@ -373,7 +386,9 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     release();
     await wait(0);
     expect(last().spots).toHaveLength(1);
-    expect(last().status).toBe("offline");
+    expect(last().status).toBe("live");
+    await wait(15_000);
+    expect(fake.loads).toBe(2);
   });
 
   it("einen vom Server geschlossenen Kanal verbindet supabase-js nicht neu, also kommt ein neuer", async () => {
@@ -381,7 +396,7 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     fake.status("SUBSCRIBED");
     await wait(0);
     fake.status("CLOSED");
-    expect(last()).toMatchObject({ status: "offline", spots: [{ id: "a" }] });
+    expect(last()).toMatchObject({ status: "live", spots: [{ id: "a" }] });
     await wait(9999);
     expect(fake.channels).toBe(1);
     await wait(1);
@@ -406,7 +421,7 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     expect(fake.channels).toBe(1);
   });
 
-  it("ein geschlossener Kanal hat nichts mehr zu melden: sein spätes TIMED_OUT hält weder den neuen auf noch setzt es ihn auf offline", async () => {
+  it("ein geschlossener Kanal hat nichts mehr zu melden: sein spätes TIMED_OUT hält den neuen nicht auf", async () => {
     const { fake, last } = start(tables());
     fake.status("SUBSCRIBED");
     await wait(0);
@@ -418,13 +433,21 @@ describe("subscribeRace: lädt nach einem Fehler von selbst nach", () => {
     await wait(0);
     fake.statuses[0]("TIMED_OUT");
     expect(last().status).toBe("live");
+    // The new channel still counts as joined: the safety wait, not the short one.
+    const before = fake.loads;
+    await wait(119_999);
+    expect(fake.loads).toBe(before);
   });
 });
 
 describe("Tab wieder sichtbar oder Gerät wieder online", () => {
-  beforeEach(() => void vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -449,46 +472,264 @@ describe("Tab wieder sichtbar oder Gerät wieder online", () => {
     expect(n).toBe(2);
   });
 
-  it("subscribeRace lädt einmal nach, ohne Kanal und nach dem Abbestellen nicht", async () => {
+  it("subscribeRace lädt sofort nach, mit und ohne Kanal, nach dem Abbestellen nicht", async () => {
     const page = fakePage();
     const t = { races: [race()], spots: [spot("a", 20)], messages: [], checkpoints: [] };
     const { fake, last, stop } = start(t);
     page.show();
     await wait(0);
-    expect(fake.loads).toBe(0);
+    expect(fake.loads).toBe(1);
     fake.status("SUBSCRIBED");
     await wait(60_000);
-    expect(fake.loads).toBe(1);
+    expect(fake.loads).toBe(2);
     // Missed while the phone slept, the channel has not noticed yet.
     t.races[0] = race({ actual_start: "2027-03-14T07:34:00Z" });
     page.show();
     page.online();
     await wait(0);
-    expect(fake.loads).toBe(2);
+    expect(fake.loads).toBe(3);
     expect(last()).toMatchObject({ status: "live", race: { actual_start: "2027-03-14T07:34:00Z" } });
     fake.status("CHANNEL_ERROR");
-    await wait(60_000);
+    await wait(6000);
     page.online();
     await wait(0);
-    expect(fake.loads).toBe(2);
+    expect(fake.loads).toBe(4);
     stop();
     await wait(60_000);
     page.show();
     await wait(0);
+    expect(fake.loads).toBe(4);
+  });
+
+  it("hängt gerade ein Laden, ersetzt es das neue", async () => {
+    const page = fakePage();
+    const { fake, last } = start({ races: [race()], spots: [spot("a", 20)], messages: [], checkpoints: [] });
+    fake.hold();
+    fake.status("SUBSCRIBED");
+    await wait(6000);
+    expect(last().status).toBe("loading");
+    fake.answerAgain();
+    page.show();
+    await wait(0);
+    expect(fake.loads).toBe(2);
+    expect(last()).toMatchObject({ status: "live", spots: [{ id: "a" }] });
+  });
+
+  it("im verdeckten Tab lädt der Takt nicht, beim Zurückkommen sofort", async () => {
+    const page = fakePage();
+    const { fake } = start({ races: [race()], spots: [], messages: [], checkpoints: [] });
+    fake.status("CHANNEL_ERROR");
+    await wait(3000);
+    expect(fake.loads).toBe(1);
+    page.hide();
+    await wait(3600_000);
+    expect(fake.loads).toBe(1);
+    page.show();
+    await wait(0);
+    expect(fake.loads).toBe(2);
+    await wait(15_000);
+    expect(fake.loads).toBe(3);
+  });
+});
+
+describe("subscribeRace: ohne einen Kanal, der liefert", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const tables = () => ({ races: [race()], spots: [spot("a", 20)], messages: [msg("m1", "2026-11-24T10:00:00Z")], checkpoints: [cp("c1", 10)] });
+
+  it("meldet sich der Kanal nicht, lädt die Seite nach 3 s und dann alle 15 s", async () => {
+    const t = tables();
+    const { fake, last } = start(t);
+    fake.status("CHANNEL_ERROR");
+    await wait(2999);
+    expect(fake.loads).toBe(0);
+    expect(last().status).toBe("loading");
+    await wait(1);
+    expect(last()).toMatchObject({ status: "live", race: { slug: SLUG }, spots: [{ id: "a" }] });
+    t.spots.push(spot("b", 5));
+    // supabase-js goes on trying and reports every failure, that moves nothing.
+    for (const s of ["CHANNEL_ERROR", "TIMED_OUT", "CHANNEL_ERROR"]) {
+      await wait(4900);
+      fake.status(s);
+    }
+    expect(fake.loads).toBe(1);
+    await wait(300);
+    expect(last().spots.map((s) => s.id)).toEqual(["b", "a"]);
+    await wait(15_000);
+    expect(fake.loads).toBe(3);
+  });
+
+  it("steht der Kanal und liefert nichts, lädt die Seite alle 120 s", async () => {
+    const t = tables();
+    const { fake, last } = start(t);
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    t.checkpoints.push(cp("c2", 15));
+    await wait(119_999);
+    expect(last().checkpoints).toHaveLength(1);
+    await wait(1);
+    expect(last().checkpoints).toHaveLength(2);
     expect(fake.loads).toBe(2);
   });
 
-  it("läuft schon ein Laden, kommt kein zweites dazu", async () => {
-    const page = fakePage();
-    const { fake } = start({ races: [race()], spots: [], messages: [], checkpoints: [] });
-    const release = fake.hold();
+  it("jedes Warten ist um bis zu 20 % länger, damit nicht alle Seiten zugleich laden", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const { fake } = start(tables());
+    fake.status("SUBSCRIBED");
+    await wait(131_999);
+    expect(fake.loads).toBe(1);
+    await wait(1);
+    expect(fake.loads).toBe(2);
+  });
+
+  it("bricht der Kanal ab, entscheidet erst das nächste Laden nach 15 s, ob die Seite offline ist", async () => {
+    const { fake, last } = start(tables());
     fake.status("SUBSCRIBED");
     await wait(60_000);
-    page.show();
-    await wait(0);
+    fake.setFail(true);
+    fake.status("CHANNEL_ERROR");
+    await wait(10_000);
+    fake.status("TIMED_OUT");
+    await wait(4999);
     expect(fake.loads).toBe(1);
+    expect(last().status).toBe("live");
+    await wait(1);
+    expect(fake.loads).toBe(2);
+    expect(last()).toMatchObject({ status: "offline", spots: [{ id: "a" }] });
+  });
+
+  it("schließt der Server den Kanal, laufen Laden und neuer Kanal nebeneinander", async () => {
+    const { fake } = start(tables());
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.status("CLOSED");
+    await wait(10_000);
+    expect(fake.channels).toBe(2);
+    expect(fake.loads).toBe(1);
+    await wait(5000);
+    expect(fake.loads).toBe(2);
+  });
+
+  it("eine Anfrage ohne Antwort gilt nach 10 s als gescheitert, ihre späte Antwort zählt nicht mehr", async () => {
+    const t = tables();
+    const { fake, last } = start(t);
+    const release = fake.hold();
+    fake.status("SUBSCRIBED");
+    await wait(9999);
+    expect(last().status).toBe("loading");
+    await wait(1);
+    expect(last().status).toBe("offline");
     release();
     await wait(0);
-    expect(fake.loads).toBe(1);
+    expect(last()).toMatchObject({ status: "offline", spots: [] });
+    t.spots.push(spot("b", 5));
+    await wait(3000);
+    expect(last()).toMatchObject({ status: "live" });
+    expect(last().spots.map((s) => s.id)).toEqual(["b", "a"]);
+  });
+
+  it("während eine Anfrage hängt, kommen Änderungen über den Kanal weiter an", async () => {
+    const { fake, last } = start(tables());
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    fake.hold();
+    fake.status("SUBSCRIBED");
+    fake.emit("spots", "INSERT", spot("b", 5));
+    expect(last().spots.map((s) => s.id)).toEqual(["b", "a"]);
+    await wait(10_000);
+    expect(last()).toMatchObject({ status: "offline", spots: [{ id: "b" }, { id: "a" }] });
+  });
+
+  it("ein Laden ohne Neues meldet nichts", async () => {
+    const { fake, states, last } = start(tables());
+    fake.status("SUBSCRIBED");
+    await wait(0);
+    const n = states.length;
+    await wait(240_000);
+    expect(fake.loads).toBe(3);
+    expect(states).toHaveLength(n);
+    // The status alone counts as new.
+    fake.setFail(true);
+    await wait(120_000);
+    expect(states).toHaveLength(n + 1);
+    expect(last().status).toBe("offline");
+  });
+
+  it("nach dem Abbestellen lädt nichts mehr, auch ohne Kanal", async () => {
+    const { fake, states, stop } = start(tables());
+    fake.status("CHANNEL_ERROR");
+    await wait(3000);
+    fake.hold();
+    await wait(15_000);
+    const n = states.length;
+    stop();
+    await wait(600_000);
+    expect(fake.loads).toBe(2);
+    expect(states).toHaveLength(n);
+  });
+});
+
+describe("reloadRace: nach einem eigenen Eintrag", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("lädt sofort, und ein Laden von davor bringt den gelöschten Spot nicht zurück", async () => {
+    const t = { races: [race()], spots: [spot("a", 20), spot("b", 5)], messages: [], checkpoints: [] };
+    const { fake, last, stop } = start(t);
+    fake.status("CHANNEL_ERROR");
+    await wait(3000);
+    const releaseOld = fake.hold();
+    // At most 18 s, the wait is stretched by up to 20 %.
+    await wait(18_000);
+    fake.answerAgain();
+    t.spots = [t.spots[1]];
+    reloadRace();
+    await wait(0);
+    expect(last().spots.map((s) => s.id)).toEqual(["b"]);
+    releaseOld();
+    await wait(0);
+    expect(last().spots.map((s) => s.id)).toEqual(["b"]);
+    const loads = fake.loads;
+    stop();
+    reloadRace();
+    await wait(0);
+    expect(fake.loads).toBe(loads);
+  });
+
+  const settings = { runner_name: "Dima", bib: null, start_block: null, planned_start: "2027-03-14T07:30:00Z", target_sec: 13500 };
+  const writes: [string, (c: SupabaseClient) => Promise<{ error?: string }>][] = [
+    ["postMessage", (c) => postMessage(c, SLUG, "Lauf!")],
+    ["deleteMessage", (c) => deleteMessage(c, "m1")],
+    ["addSpot", (c) => addSpot(c, SLUG, "Port Vell", 23.7)],
+    ["deleteSpot", (c) => deleteSpot(c, "a")],
+    ["reportSeen", (c) => reportSeen(c, SLUG, 12.3)],
+    ["deleteSighting", (c) => deleteSighting(c, "c1")],
+    ["saveSettings", (c) => saveSettings(c, SLUG, settings)],
+    ["setRaceTimes", (c) => setRaceTimes(c, SLUG, null, null)],
+    ["setSplit", (c) => setSplit(c, SLUG, 21.097, 6067)],
+    ["deleteSplit", (c) => deleteSplit(c, "c1")],
+  ];
+  it.each(writes)("%s lädt nach, wenn es geklappt hat, sonst nicht", async (_name, write) => {
+    /** Every write ends with the same answer. */
+    const client = (error: unknown) => {
+      const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: error ? null : [{}], error }).then(ok) };
+      for (const m of ["insert", "delete", "update", "eq", "select"]) q[m] = () => q;
+      return { from: () => q, rpc: () => q } as unknown as SupabaseClient;
+    };
+    let loads = 0;
+    const off = onReload(() => loads++);
+    expect(await write(client({ message: "nein" }))).toEqual({ error: expect.any(String) });
+    expect(loads).toBe(0);
+    expect(await write(client(null))).toEqual({});
+    expect(loads).toBe(1);
+    off();
   });
 });
