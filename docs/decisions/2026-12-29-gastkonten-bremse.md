@@ -9,7 +9,7 @@ Dazu zwei Lücken aus der Prüfung für den Renntag vom 28.12.: Ein einziges Kon
 Alles in `supabase/migrations/20261229000000_guest_account_surge.sql`, geprüft wird nur in der Datenbank.
 - Höchstens 300 neue Gastkonten pro Stunde und 1000 pro Tag, alle zusammen, gezählt in gleitenden Fenstern. Danach lehnt ein Trigger auf `auth.users` ab. Google, Magic Link und alle bestehenden Gäste berührt er nicht
 - Meldungen einschalten zählt pro Konto als Versuch, höchstens 10 in 10 Minuten. Bisher zählten nur die Geräte, die gerade eingetragen sind. Ein Gerät erneuern bleibt frei
-- Einen Spot ändern zählt wie einen setzen, zusammen 10 in 10 Minuten. Die Seite ändert Spots nie, das geht nur an ihr vorbei
+- Einen Spot ändern zählt wie einen setzen, zusammen 10 in 10 Minuten. Die Seite ändert Spots nie, das geht nur an ihr vorbei. Im Dashboard zählt nichts: Dort lässt sich der Spot eines Gastes auch mitten in einer Flut umbenennen oder löschen
 - Wer abgewiesen wird, liest: "Gerade kommen keine neuen Gäste rein. Versuch es später nochmal." Supabase verschweigt den Grund, deshalb nennt der Text keinen
 
 ## Warum diese Zahlen
@@ -59,5 +59,9 @@ select count(*) filter (where created_at > now() - interval '1 hour') as stunde,
 Fälle in `tests/rls.test.ts` ("guest account surge brake" und "push and spot updates count per account") und `tests/errors.test.ts`. Jede neue Regel einmal gelockert, jedes Mal wurde ein Test rot. Ausschalten und wieder einschalten in PGlite durchgespielt.
 
 Offen, erst am echten Projekt zu sehen:
-- Nach dem Einspielen muss eine echte Anmeldung als Gast klappen, und die Abfrage oben muss sie zählen
+- Nach dem Einspielen muss eine echte Anmeldung als Gast klappen. Das allein reicht nicht: Auf `auth.users` ist bei Supabase RLS an. Gehört die Funktion einer Rolle, für die RLS gilt, zählt sie immer 0. Dann klappt jede Anmeldung, nirgends steht ein Fehler, und die Bremse geht nie zu
+- Deshalb danach im SQL Editor beides prüfen. Die Abfrage oben muss die neue Anmeldung zählen, bei 0 stimmt etwas nicht. Sie läuft aber als `postgres`, nicht als Besitzer der Funktion, und zählt auch dann richtig, wenn die Bremse blind ist. Den Ausschlag gibt die zweite Abfrage, erwartet ist `postgres` und `true`:
+  ```sql
+  select r.rolname as besitzer, r.rolbypassrls as an_rls_vorbei from pg_proc p join pg_roles r on r.oid = p.proowner where p.proname = 'enforce_guest_account_surge';
+  ```
 - Der Text bei voller Bremse stützt sich auf den Quellcode von Supabase Auth, nicht auf eine echte Ablehnung. Ändert Supabase die Meldung, erscheint "Speichern hat nicht geklappt. Bitte nochmal versuchen."
