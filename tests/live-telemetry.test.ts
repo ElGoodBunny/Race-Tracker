@@ -8,8 +8,9 @@ import { latLngAt, type CourseData } from "../src/lib/course";
 import type { ReplaySample } from "../src/lib/replay";
 import { mixedSource, type Sample } from "../src/lib/live/source";
 import { createStats } from "../src/lib/live/stats";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, watchTelemetry, type TelemetryRow } from "../src/lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../src/lib/live/telemetry";
 import { snapshotFromRows, telemetryStatus } from "../src/lib/live/telemetry-status";
+import { watchTelemetry } from "../src/lib/live/watch";
 import { fakePage } from "./fixtures/page";
 
 const hamburg = hamburgJson.course as unknown as CourseData;

@@ -2,8 +2,9 @@
 // Pinboard, spots and the 3D view each watch the same state instead of opening their own channel.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadGuest, type Guest } from "./guest";
-import { subscribeRace, type LiveState } from "./supabase";
-import { watchTelemetry, type TelemetryRow } from "./telemetry";
+import type { LiveState } from "./supabase";
+import type { TelemetryRow } from "./telemetry";
+import { subscribeRace, watchTelemetry } from "./watch";
 
 /** mayWrite of invite.ts, loaded with the first question: it is not part of the first load (bundle budget). A failed download locks nothing. */
 export const mayWrite = (client: SupabaseClient, slug: string): Promise<boolean> =>

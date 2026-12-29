@@ -1,7 +1,8 @@
 // Data layer of the race page (docs/tasks/018-claude-datenschicht.md), against a fake Supabase client.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MESSAGE_LIMIT, applyChange, emptyState, onReturn, subscribeRace, type Change, type LiveState } from "../src/lib/live/supabase";
+import { emptyState, onReturn, type LiveState } from "../src/lib/live/supabase";
+import { MESSAGE_LIMIT, applyChange, subscribeRace, type Change } from "../src/lib/live/watch";
 import { fakePage } from "./fixtures/page";
 
 const SLUG = "barcelona-2027";
