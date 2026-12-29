@@ -4,11 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadGuest, type Guest } from "./guest";
 import type { LiveState } from "./supabase";
 import type { TelemetryRow } from "./telemetry";
-import { subscribeRace, watchTelemetry } from "./watch";
+import type { subscribeRace, watchTelemetry } from "./watch";
 
 /** mayWrite of invite.ts, loaded with the first question: it is not part of the first load (bundle budget). A failed download locks nothing. */
 export const mayWrite = (client: SupabaseClient, slug: string): Promise<boolean> =>
   import("./invite").then((m) => m.mayWrite(client, slug)).catch(() => true);
+
+/** Filled by watch.ts, which loads together with supabase-js (src/lib/supabase.ts): whoever has a client has them too. */
+export const watchers = {} as { race: typeof subscribeRace; rows: typeof watchTelemetry };
 
 interface Watch<T> {
   last: { value: T } | null;
@@ -49,10 +52,10 @@ function shared<T>(open: (client: SupabaseClient, slug: string, cb: (v: T) => vo
  * A watcher that comes later gets the last state at once. The channel closes with the last watcher.
  * Returns the function that stops this watcher.
  */
-export const watchRace = shared<LiveState>(subscribeRace);
+export const watchRace = shared<LiveState>((...args) => watchers.race(...args));
 
 /** The telemetry of a race like watchTelemetry, shared in the same way by the 3D view, the status card and the spots. */
-export const watchRows = shared<TelemetryRow[]>(watchTelemetry);
+export const watchRows = shared<TelemetryRow[]>((...args) => watchers.rows(...args));
 
 export interface GuestStore {
   get(): Guest | null;

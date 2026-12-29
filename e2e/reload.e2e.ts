@@ -135,5 +135,5 @@ test("Ohne Kanal ist der eigene Spot gleich nach dem Löschen weg", async ({ pag
   const names = page.locator("#spot-list .name");
   await expect(names).toHaveText(["Mein Platz", "Anna und Ben"], { timeout: 10_000 });
   await page.getByRole("button", { name: "Spot Mein Platz löschen" }).click();
-  await expect(names).toHaveText("Anna und Ben", { timeout: 3000 });
+  await expect(names).toHaveText(["Anna und Ben"], { timeout: 3000 });
 });

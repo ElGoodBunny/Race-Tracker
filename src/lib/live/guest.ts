@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorText } from "./errors";
 import { fmtKm } from "../format";
-import type { LiveState } from "./supabase";
+import { written, type LiveState } from "./supabase";
 
 /** Same limits as the checks on profiles.display_name and messages.body. */
 export const NAME_MAX = 30;
@@ -73,12 +73,12 @@ export async function becomeGuest(client: SupabaseClient, name: string, captchaT
 
 export async function postMessage(client: SupabaseClient, slug: string, body: string): Promise<Result> {
   const { error } = await client.from("messages").insert({ race_slug: slug, body });
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export async function deleteMessage(client: SupabaseClient, id: string): Promise<Result> {
   const { error } = await client.from("messages").delete().eq("id", id);
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export interface FeedItem {

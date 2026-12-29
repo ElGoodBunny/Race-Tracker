@@ -1,5 +1,5 @@
 // Browser side of the pinboard (docs/tasks/024-claude-pinnwand-gast.md). Everything users write goes out via textContent.
-import { loadSupabase } from "../lib/supabase";
+import { loadSupabase, supabaseStuck } from "../lib/supabase";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { QUICK, QUICK_DONE, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
 import { deleteSighting } from "../lib/live/seen";
@@ -9,6 +9,8 @@ import { fieldErr, guestPrompt } from "./guest-prompt";
 import { rowList, setText, type Row } from "./row-list";
 
 const ICON_X = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>';
+/** Without rows and without an answer. */
+const UNREACHABLE = "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht.";
 
 export async function startPinboard(root: HTMLElement): Promise<void> {
   const slug = root.dataset.slug!;
@@ -23,6 +25,7 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
 
   /** The line from Pinboard.astro, it stands there as long as there are no messages. */
   const none = board.querySelector<HTMLElement>(".empty")!;
+  void supabaseStuck.then(() => setText(none, UNREACHABLE));
   const client = await loadSupabase();
   if (!client) {
     none.textContent = "Die Pinnwand ist gerade nicht erreichbar.";
@@ -79,7 +82,7 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     const down = offline && items.length > 0;
     hint.hidden = !down && !locked;
     setText(hint, down ? "Keine Verbindung. Neue Nachrichten erscheinen, sobald du wieder Netz hast." : "Zum Schreiben brauchst du den Einladungslink von mir.");
-    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? "Die Nachrichten sind gerade nicht erreichbar. Sie kommen von selbst, sobald die Verbindung wieder steht." : locked ? "Noch ruhig hier." : "Noch ruhig hier. Schreib mir was.");
+    setText(none, state.status === "loading" ? "Pinnwand lädt." : offline ? UNREACHABLE : locked ? "Noch ruhig hier." : "Noch ruhig hier. Schreib mir was.");
     drawBoard(items);
   }
 

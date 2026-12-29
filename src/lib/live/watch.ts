@@ -1,13 +1,113 @@
 // The two connections of a race page: race row, spots, pinboard and checkpoints, and the telemetry of the watch.
-// Reads only. Security comes from RLS, nothing here checks rights.
+// Reads only. Security comes from RLS, nothing here checks rights. Loaded together with supabase-js (src/lib/supabase.ts).
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import { emptyState, onReturn, type CheckpointRow, type LiveState, type MessageRow, type RaceRow, type SpotRow } from "./supabase";
+import { watchers } from "./page";
+import { emptyState, onReload, onReturn, type CheckpointRow, type LiveState, type MessageRow, type RaceRow, type SpotRow } from "./supabase";
 import type { TelemetryRow } from "./telemetry";
 
+// How often the page loads by itself, reasons and costs in docs/decisions/2026-12-29-nachladen.md.
+/** First load when the channel is not there by then. A join takes a few round trips. */
+const FIRST_POLL_MS = 3000;
+/** Without a channel. The watch sends about every 30 s, so the newest point stays under the 90 s of LIVE_DELAY_S + LIVE_STALE_S. */
+const POLL_MS = 15_000;
+/** With a channel, which can stand and deliver nothing: 30 + 45 s stays under these 90 s too. */
+const TELEMETRY_SAFETY_MS = 45_000;
+/** The same for race row, spots, pinboard and checkpoints. */
+const RACE_SAFETY_MS = 120_000;
+/** A request can hang, for example while supabase-js waits for a new session. Shorter than POLL_MS. */
+const LOAD_TIMEOUT_MS = 10_000;
+/** Every wait is longer by a random share of up to this, so that all open pages do not load in the same second. */
+const JITTER = 0.2;
 /** Waits before loading again after a failed load. The last one repeats. */
 const RELOAD_RETRY_MS = [3000, 10_000, 30_000];
 /** Wait before a new channel after the server closed the old one: the longest wait of supabase-js between its own attempts. */
 const REOPEN_MS = 10_000;
+
+/**
+ * Keeps a watch current. The channel makes it fast, the timer makes it sure: after every load exactly one timer waits for
+ * the next, and only its length depends on the channel and on whether the load worked. It loads at once when the channel
+ * is subscribed (again), so nothing missed in between stays missing, and when tab or network come back.
+ * A dropped channel loads nothing by itself: all open pages would ask at the same moment. After CHANNEL_ERROR and
+ * TIMED_OUT supabase-js joins the same channel again. A channel the server closed (CLOSED) it drops for good, so a new
+ * one opens here.
+ * `load` says whether it worked. `valid` turns false once a newer load or the stop has replaced it.
+ */
+function follow(client: SupabaseClient, topic: string, safetyMs: number, listen: (c: RealtimeChannel) => RealtimeChannel, load: (valid: () => boolean) => Promise<boolean>) {
+  let joined = false;
+  let loading = false;
+  let failures = 0;
+  /** Counts up only: a late answer of an old load never passes for the current one. */
+  let run = 0;
+  /** The next load. */
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let reopen: ReturnType<typeof setTimeout> | undefined;
+  let channel: RealtimeChannel;
+  /** Number of the channel that counts. A closed one can still report TIMED_OUT, that must not stop its successor. */
+  let current = 0;
+
+  async function reload() {
+    const mine = ++run;
+    const valid = () => mine === run;
+    clearTimeout(timer);
+    loading = true;
+    let ok = false;
+    try {
+      ok = await load(valid);
+    } finally {
+      // Also when a part of the page throws on the new data: one bug there must not end the loading for good.
+      if (valid()) {
+        loading = false;
+        failures = ok ? 0 : failures + 1;
+        next();
+      }
+    }
+  }
+  function next(ms = failures ? RELOAD_RETRY_MS[Math.min(failures, RELOAD_RETRY_MS.length) - 1] : joined ? safetyMs : POLL_MS) {
+    clearTimeout(timer);
+    // Nobody looks at a hidden tab, and onReturn loads as soon as somebody does.
+    timer = setTimeout(() => (typeof document !== "undefined" && document.hidden ? next() : void reload()), ms * (1 + JITTER * Math.random()));
+  }
+  function open() {
+    const mine = ++current;
+    channel = listen(client.channel(topic));
+    channel.subscribe((status: string) => {
+      if (mine !== current) return;
+      const dropped = joined;
+      joined = status === "SUBSCRIBED";
+      if (joined) return void reload();
+      // Only the drop itself: supabase-js reports every failed attempt after it too, they must not put the load off.
+      if (dropped && !loading) next();
+      if (status !== "CLOSED") return;
+      current++;
+      reopen = setTimeout(open, REOPEN_MS);
+    });
+  }
+  next(FIRST_POLL_MS);
+  open();
+  const offReturn = onReturn(() => void reload());
+  return {
+    reload,
+    stop() {
+      run++;
+      current++;
+      offReturn();
+      clearTimeout(timer);
+      clearTimeout(reopen);
+      client.removeChannel(channel);
+    },
+  };
+}
+
+/** Fails after LOAD_TIMEOUT_MS. The request itself goes on, its late answer counts for nothing. */
+async function inTime<T>(request: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(reject, LOAD_TIMEOUT_MS)));
+  try {
+    return await Promise.race([request, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 type Table = "races" | "spots" | "messages" | "checkpoints";
 export interface Change {
@@ -81,167 +181,112 @@ async function load(client: SupabaseClient, slug: string): Promise<Omit<LiveStat
 }
 
 /**
- * Loads the race and follows its changes. onState gets a new state object on every change.
- * Loading starts once the channel is subscribed and again after every reconnect, so nothing missed while offline
- * stays missing. A failed load repeats by itself while the channel stands. With a standing channel it also loads once
- * when tab or network come back (onReturn), without one the next SUBSCRIBED does. Changes that arrive while loading are
- * applied on top of the loaded rows, or of the last known ones if loading failed.
- * After CHANNEL_ERROR and TIMED_OUT supabase-js joins the same channel again and reports SUBSCRIBED. A channel the
- * server closed (CLOSED) it drops for good, so a new one opens here.
+ * Loads the race and follows its changes (follow()). onState gets a new state object on every change, a load without
+ * news reports nothing. The status says how the last load went and nothing about the channel. Changes from the channel
+ * show at once and are applied again on top of a load that was on its way then.
  * Returns the function that stops it.
  */
 export function subscribeRace(client: SupabaseClient, slug: string, onState: (s: LiveState) => void): () => void {
   let state = emptyState();
   let stopped = false;
-  let joined = false;
-  /** Counts up only: a late answer of an old run never passes for the current one. */
-  let run = 0;
-  let loading = false;
-  let pending: Change[] = [];
-  let failures = 0;
-  /** The next load or, without a channel, the next channel. */
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let channel: RealtimeChannel;
-  /** Number of the channel that counts. A closed one can still report TIMED_OUT, that must not stop its successor. */
-  let current = 0;
+  /** Changes since the running load has started: its rows may be older. */
+  let since: Change[] = [];
   const emit = (next: LiveState) => {
     state = next;
-    if (!stopped) onState(state);
+    onState(state);
   };
   const onChange = (c: Change) => {
     if (stopped) return;
-    if (loading) pending.push(c);
-    else emit(applyChange(state, slug, c));
+    since.push(c);
+    emit(applyChange(state, slug, c));
   };
 
-  async function reload() {
-    const mine = ++run;
-    clearTimeout(timer);
-    loading = true;
-    pending = [];
-    const rows = await load(client, slug).catch(() => null);
-    if (mine !== run || stopped) return;
-    let next: LiveState = { ...(rows ?? state), status: rows && joined ? "live" : "offline" };
-    for (const c of pending) next = applyChange(next, slug, c);
-    loading = false;
-    pending = [];
-    if (rows) failures = 0;
-    // Without a channel the next SUBSCRIBED loads.
-    else if (joined) timer = setTimeout(reload, RELOAD_RETRY_MS[Math.min(failures++, RELOAD_RETRY_MS.length - 1)]);
-    emit(next);
-  }
-
-  function open() {
-    const mine = ++current;
-    channel = client.channel(`race:${slug}`);
-    for (const table of ["races", "spots", "messages", "checkpoints"] as const) {
-      const filter = table === "races" ? `slug=eq.${slug}` : `race_slug=eq.${slug}`;
-      channel = channel.on("postgres_changes" as never, { event: "*", schema: "public", table, filter }, (p: Change) => onChange({ table, eventType: p.eventType, new: p.new ?? {}, old: p.old ?? {} }));
-      // Realtime cannot filter DELETE: it carries only the key, so the filter above never matches one. Without a filter
-      // deletes of every race arrive, applyChange drops the ids this race does not have (docs/tasks/025-claude-spots.md).
-      if (table !== "races") channel = channel.on("postgres_changes" as never, { event: "DELETE", schema: "public", table }, (p: Change) => onChange({ table, eventType: "DELETE", new: {}, old: p.old ?? {} }));
-    }
-    channel.subscribe((status: string) => {
-      if (stopped || mine !== current) return;
-      joined = status === "SUBSCRIBED";
-      if (joined) return void reload();
-      clearTimeout(timer);
-      if (status === "CLOSED") {
-        current++;
-        timer = setTimeout(open, REOPEN_MS);
+  const { reload, stop } = follow(
+    client,
+    `race:${slug}`,
+    RACE_SAFETY_MS,
+    (channel) => {
+      for (const table of ["races", "spots", "messages", "checkpoints"] as const) {
+        const filter = table === "races" ? `slug=eq.${slug}` : `race_slug=eq.${slug}`;
+        channel = channel.on("postgres_changes" as never, { event: "*", schema: "public", table, filter }, (p: Change) => onChange({ table, eventType: p.eventType, new: p.new ?? {}, old: p.old ?? {} }));
+        // Realtime cannot filter DELETE: it carries only the key, so the filter above never matches one. Without a filter
+        // deletes of every race arrive, applyChange drops the ids this race does not have (docs/tasks/025-claude-spots.md).
+        if (table !== "races") channel = channel.on("postgres_changes" as never, { event: "DELETE", schema: "public", table }, (p: Change) => onChange({ table, eventType: "DELETE", new: {}, old: p.old ?? {} }));
       }
-      emit({ ...state, status: "offline" });
-    });
-  }
-  open();
+      return channel;
+    },
+    async (valid) => {
+      since = [];
+      const rows = await inTime(load(client, slug)).catch(() => null);
+      if (!valid()) return false;
+      const next: LiveState = rows ? since.reduce<LiveState>((s, c) => applyChange(s, slug, c), { ...rows, status: "live" }) : { ...state, status: "offline" };
+      if (JSON.stringify(next) !== JSON.stringify(state)) emit(next);
+      return !!rows;
+    },
+  );
   onState(state);
-  const offReturn = onReturn(() => {
-    if (joined && !loading) void reload();
-  });
+  const offReload = onReload(() => void reload());
 
   return () => {
     stopped = true;
-    offReturn();
-    clearTimeout(timer);
-    client.removeChannel(channel);
+    offReload();
+    stop();
   };
 }
 
-const TELEMETRY_COLUMNS = "recorded_at, source, km, lat, lng, hr, cadence, altitude, distance_m";
+const TELEMETRY_COLUMNS = "id, recorded_at, source, km, lat, lng, hr, cadence, altitude, distance_m";
 
+/** PostgREST returns at most 1000 rows at once. */
 const PAGE = 1000;
 const key = (r: TelemetryRow) => `${r.source}|${Date.parse(r.recorded_at)}`;
 
 /**
- * Loads all telemetry of a race and follows new rows. onRows gets the full list on every change.
+ * Loads all telemetry of a race and follows new rows (follow()). onRows gets the full list on every change.
  * Own channel, not the one of watchRace: a row every few seconds must not redraw pinboard and spots.
- * Loads again after every reconnect, in pages, because PostgREST returns at most 1000 rows at once. Closed channel, tab
- * and network coming back: as in subscribeRace.
+ * Every load goes on behind the highest id loaded before, so it costs little. By id and not by time, because the watch
+ * sends rows late that are older than the newest known one.
  */
 export function watchTelemetry(client: SupabaseClient, slug: string, onRows: (rows: TelemetryRow[]) => void): () => void {
   const rows = new Map<string, TelemetryRow>();
   let stopped = false;
-  let joined = false;
-  let loading = false;
-  let run = 0;
-  /** The next load or, without a channel, the next channel. */
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let failures = 0;
-  let channel: RealtimeChannel;
-  /** Number of the channel that counts. A closed one can still report TIMED_OUT, that must not stop its successor. */
-  let current = 0;
-  const emit = () => {
-    if (!stopped) onRows([...rows.values()]);
-  };
-  async function reload() {
-    const mine = ++run;
-    clearTimeout(timer);
-    loading = true;
-    const loaded: TelemetryRow[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await client.from("telemetry").select(TELEMETRY_COLUMNS).eq("race_slug", slug).order("recorded_at", { ascending: true }).range(from, from + PAGE - 1);
-      if (mine !== run || stopped) return;
-      if (error) {
-        loading = false;
-        // Without a channel the next SUBSCRIBED loads.
-        if (joined) timer = setTimeout(() => void reload(), RELOAD_RETRY_MS[Math.min(failures++, RELOAD_RETRY_MS.length - 1)]);
-        return;
-      }
-      loaded.push(...((data ?? []) as TelemetryRow[]));
-      if (!data || data.length < PAGE) break;
-    }
-    loading = false;
-    failures = 0;
-    for (const r of loaded) rows.set(key(r), r);
-    emit();
-  }
-  function open() {
-    const mine = ++current;
-    channel = client
-      .channel(`telemetry:${slug}`)
-      .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
+  /** Highest id loaded. Rows from the channel do not count, one before them may have got lost. */
+  let cursor = 0;
+  /** Loaded rows onRows does not know yet. true at first: the page also needs to know that there are none. */
+  let news = true;
+  const { stop } = follow(
+    client,
+    `telemetry:${slug}`,
+    TELEMETRY_SAFETY_MS,
+    (channel) =>
+      channel.on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "telemetry", filter: `race_slug=eq.${slug}` }, (p: { new: TelemetryRow }) => {
         if (stopped || rows.has(key(p.new))) return;
         rows.set(key(p.new), p.new);
-        emit();
-      });
-    channel.subscribe((status: string) => {
-      if (stopped || mine !== current) return;
-      joined = status === "SUBSCRIBED";
-      if (joined) return void reload();
-      clearTimeout(timer);
-      if (status !== "CLOSED") return;
-      current++;
-      timer = setTimeout(open, REOPEN_MS);
-    });
-  }
-  open();
-  const offReturn = onReturn(() => {
-    if (joined && !loading) void reload();
-  });
+        onRows([...rows.values()]);
+      }),
+    async (valid) => {
+      for (;;) {
+        const from = cursor;
+        const answer = await inTime(client.from("telemetry").select(TELEMETRY_COLUMNS).eq("race_slug", slug).gt("id", from).order("id", { ascending: true }).limit(PAGE)).catch(() => null);
+        if (!valid() || !answer || answer.error) return false;
+        const page = (answer.data ?? []) as TelemetryRow[];
+        // Kept page by page, so the next load goes on here when the one after fails.
+        for (const r of page) {
+          if (!rows.has(key(r))) news = true;
+          rows.set(key(r), r);
+          cursor = Math.max(cursor, r.id ?? 0);
+        }
+        if (page.length < PAGE || cursor === from) break;
+      }
+      if (news) onRows([...rows.values()]);
+      news = false;
+      return true;
+    },
+  );
   return () => {
     stopped = true;
-    offReturn();
-    clearTimeout(timer);
-    client.removeChannel(channel);
+    stop();
   };
 }
+
+watchers.race = subscribeRace;
+watchers.rows = watchTelemetry;

@@ -3,7 +3,7 @@
 // of the race may write one (docs/decisions/2026-12-24-sichtungen-crew.md).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Estimate } from "../estimate";
-import { errorText } from "./errors";
+import { written } from "./supabase";
 
 type Result = { error?: string };
 /** Twice the 2.5 km of the legacy page: a sighting helps most when the estimate is off, and then the own spot is further away. */
@@ -23,10 +23,10 @@ export function sightingKm(est: Pick<Estimate, "phase" | "km">, mySpots: { km: n
 
 export async function reportSeen(client: SupabaseClient, slug: string, km: number): Promise<Result> {
   const { error } = await client.from("checkpoints").insert({ race_slug: slug, km, src: "seen" });
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }
 
 export async function deleteSighting(client: SupabaseClient, id: string): Promise<Result> {
   const { error } = await client.from("checkpoints").delete().eq("id", id);
-  return error ? { error: errorText(error) } : {};
+  return written(error);
 }

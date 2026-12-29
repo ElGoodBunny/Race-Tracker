@@ -6,6 +6,8 @@ import { LIVE_LINE_S, projectOnCourse, type ReplaySample } from "../replay";
 import { mixedSource, type CardAnchors, type MixOptions, type Sample } from "./source";
 
 export interface TelemetryRow {
+  /** Counts up in the order the rows were saved. Missing in rows made up for checks. */
+  id?: number;
   recorded_at: string;
   source: string;
   km: number | null;

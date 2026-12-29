@@ -1,5 +1,6 @@
 // Live data of one race from Supabase: race row, spots, pinboard, checkpoints (docs/tasks/018-claude-datenschicht.md).
-// Loading and following them is in watch.ts.
+// Loading and following them is in watch.ts, which is not part of the first load.
+import { errorText } from "./errors";
 
 export interface RaceRow {
   slug: string;
@@ -48,11 +49,30 @@ export interface LiveState {
   /** Newest first, at most MESSAGE_LIMIT. */
   messages: MessageRow[];
   checkpoints: CheckpointRow[];
-  /** "offline": the channel dropped or loading failed, the data is the last known. */
+  /** How the last load went. "offline": it failed, the data is the last known. */
   status: "loading" | "live" | "offline";
 }
 
 export const emptyState = (): LiveState => ({ race: null, spots: [], messages: [], checkpoints: [], status: "loading" });
+
+const reloads = new Set<() => void>();
+/** The open watches register here. Returns the function that takes it back. */
+export function onReload(load: () => void): () => void {
+  reloads.add(load);
+  return () => void reloads.delete(load);
+}
+/** Loads the race at once. */
+export const reloadRace = () => reloads.forEach((load) => load());
+
+/**
+ * What a write function answers. After a success the race loads again: without a channel that delivers, the own entry
+ * would come with the next load only, and a load from before the write would bring a deleted row back.
+ */
+export function written(error: unknown): { error?: string } {
+  if (error) return { error: errorText(error) };
+  reloadRace();
+  return {};
+}
 
 /** Tab and network often come back together, and people switch between two tabs quickly: that counts once. */
 const RETURN_GAP_MS = 5000;
