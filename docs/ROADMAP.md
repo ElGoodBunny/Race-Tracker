@@ -12,16 +12,16 @@ Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstell
 In dieser Reihenfolge:
 - [x] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
 - [x] Trainingslauf nach den Kriterien in Paket 073 (29.12., gut eine Stunde): 238 von 248 Versuchen angekommen, nichts verloren, Zahlen im Paket. Verzögerung 30 s und Schwelle 60 s bleiben. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
-- [ ] Ersatz über das iPhone einrichten: Function `phone` deployen, Overland einstellen (Phase 2b)
+- [x] Ersatz über das iPhone entfällt: "Ich denke die Uhr allein reicht" (Dima, 29.12.). Fällt die Uhr aus, schätzt die Seite weiter, Zwischenzeiten und Sichtungen der Crew korrigieren sie
 - [x] Offene Fehler unten beheben (23.12.)
 - [ ] Vier Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq`, `milestones` und `phone` mit dem heutigen Stand deployen, nach Dimas Go. Erst danach darf dieser Stand auf `main`. Liste in `docs/tasks/DIMA.md`
 - [ ] Vor dem Teilen des Links: Limit pro IP für Gäste prüfen, Seite auf dem iPhone ansehen und Bildrate messen, einen Split eintragen und wieder löschen (Dima)
 - [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen, Löschfrist festlegen (Dima, Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
-- [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` und `phone` neu deployen, sonst fehlen dort Live-Punkte
-- [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit Uhr und Overland, ausgewertet wie im Januar über Anzeige und Log
+- [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` neu deployen, sonst fehlen dort Live-Punkte
+- [ ] Generalprobe Anfang März 2027: langer Trainingslauf mit der Uhr, ausgewertet wie im Januar über Anzeige und Log
 - [ ] Ab 12.03.2027 prüfen, ob Wetterzeilen für den 14.03. ankommen. In `weather` liegen noch 96 Zeilen vom 02.12., die Anzahl allein sagt nichts
-- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr und Overland an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
+- [ ] In Barcelona vor dem Rennen: mit gesetztem Start ein paar Minuten an der Strecke gehen, Uhr an, und auf der Seite nachsehen, ob Dima auftaucht. Danach Start und Ziel zurücksetzen. Wurde dafür der geplante Start geändert, den zuerst zurückstellen. Mit einem alten Start verwirft der Server am Renntag alle Live-Punkte
 
 ## Offene Fehler
 - [x] `STALE_AFTER_MS` in `src/lib/estimate.ts` ist fest 4,5 h und passt nicht zum Marathon
@@ -128,7 +128,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)
   - [x] Zweite Quelle Handy: Overland schickt an die Edge Function `phone`, Filter auf dem Server (Rennfenster, 300 m, Zukunft, Genauigkeit), feste Rangfolge LiveTrack vor Connect IQ vor Handy vor Replay (Paket 072). LiveTrack fällt als Quelle weg, vorn steht damit die Uhr
-  - [ ] Overland als Ersatz scharf schalten: Secret `PHONE_TOKEN`, Function `phone` deployen, App einrichten (`docs/decisions/2026-12-02-handy-quelle.md`)
+  - [x] Overland als Ersatz wird nicht eingerichtet (Dima, 29.12.). Der Code der Function `phone` bleibt liegen, `connectiq` nutzt Filter und Strecke daraus. Einrichten ginge später nach `docs/decisions/2026-12-02-handy-quelle.md`
   - [x] Puls und Splits bleiben über einen Quellenwechsel erhalten, auch nach dem Ziel: Die Statistik nimmt alle Quellen des Rennens, die Ansicht folgt weiter einer (Paket 074)
 - [x] Replay-Schreiber für Proben ohne Lauf: `scripts/replay-to-telemetry.ts` (Paket 052). Generalprobe 02.12. gegen Supabase bestanden: Barcelona 10×, Ausfall 300 bis 480 s mit Nachlieferung
 - Generalprobe: siehe Plan oben
