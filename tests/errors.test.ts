@@ -42,6 +42,15 @@ describe("errorText", () => {
     expect(errorText({ code: "over_request_rate_limit", message: "Request rate limit reached" })).toBe("Zu viele Anmeldungen aus deinem Netz. Versuch es später nochmal.");
   });
 
+  // Supabase Auth answers a refusal of the trigger with status 500, and supabase-js drops the code of every 500.
+  it("Notbremse gegen massenhaft neue Gastkonten", () => {
+    const refused = { name: "AuthRetryableFetchError", status: 500, message: "Database error creating anonymous user" };
+    const text = "Gerade kommen keine neuen Gäste rein. Versuch es später nochmal.";
+    expect(errorText(refused)).toBe(text);
+    expect(errorText({ ...refused, code: "unexpected_failure" })).toBe(text);
+    expect(errorText({ ...refused, message: "Internal Server Error" })).toBe("Speichern hat nicht geklappt. Bitte nochmal versuchen.");
+  });
+
   it("alles andere: allgemeiner Text aus dem Legacy", () => {
     const text = "Speichern hat nicht geklappt. Bitte nochmal versuchen.";
     expect(errorText(pg("23514", 'new row for relation "spots" violates check constraint "spots_name_check"'))).toBe(text);
@@ -50,7 +59,7 @@ describe("errorText", () => {
   });
 
   it("kein Text hat ein Ausrufezeichen oder einen Gedankenstrich", () => {
-    const all = [pg("P0001", "rate limit exceeded"), pg("P0001", "race write surge"), pg("42501", "x"), new TypeError("Failed to fetch"), pg("P0001", "profile required"), pg("P0001", "spot limit reached"), pg("23514", "km beyond race distance"), null].map((e) => errorText(e));
+    const all = [pg("P0001", "rate limit exceeded"), pg("P0001", "race write surge"), pg("42501", "x"), new TypeError("Failed to fetch"), pg("P0001", "profile required"), pg("P0001", "spot limit reached"), pg("23514", "km beyond race distance"), { message: "Database error creating anonymous user" }, null].map((e) => errorText(e));
     for (const t of all) expect(t).not.toMatch(/[!–—]| - /);
   });
 });

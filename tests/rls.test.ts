@@ -2,7 +2,7 @@
 // and checks the row level security rules. No Supabase account needed.
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fromOpenMeteo, toRows } from "../src/lib/live/weather";
 
 const ADMIN = "11111111-1111-1111-1111-111111111111";
@@ -39,7 +39,7 @@ async function rowsAs<T>(role: "anon" | "authenticated", uid: string | null, sql
 beforeAll(async () => {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create table auth.users(id uuid primary key, created_at timestamptz default now());
+    create schema auth; create table auth.users(id uuid primary key, created_at timestamptz default now(), is_anonymous boolean not null default false);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
@@ -391,7 +391,7 @@ describe("function privileges", () => {
     (await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', '${fn}', 'execute') ok`)).rows[0].ok;
   const rpc = ["public.set_livetrack_link(text, text)", "public.livetrack_link_status(text)", "public.set_official_split(text, numeric, integer)", "public.set_race_times(text, timestamptz, timestamptz)"];
   const helpers = ["public.is_admin()", "public.is_crew(text)"];
-  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.stamp_created_at()", "public.touch_updated_at()"];
+  const triggers = ["public.set_author()", "public.enforce_rate_limit()", "public.enforce_spot_limit()", "public.enforce_race_distance()", "public.stamp_sighting()", "public.stamp_created_at()", "public.touch_updated_at()", "public.enforce_guest_account_surge()"];
 
   it("Gäste ohne Login rufen keine Funktion auf", async () => {
     for (const fn of [...rpc, ...helpers, ...triggers]) expect(await can("anon", fn), fn).toBe(false);
@@ -507,6 +507,8 @@ describe("push subscriptions", () => {
   });
 
   it("at most 10 devices per account, and they go with the account", async () => {
+    // The device from the first test counts as a try too, here only the devices matter.
+    await db.query("delete from public.guest_writes where user_id = $1", [NOPROFILE]);
     for (let i = 0; i < 10; i++) expect(await as("authenticated", NOPROFILE, save(apple(`n${i}`)))).toBe("ok");
     expect(await as("authenticated", NOPROFILE, save(apple("n10")))).toMatch(/push limit/);
     await db.exec(`delete from auth.users where id = '${NOPROFILE}'`);
@@ -848,6 +850,146 @@ describe("race write surge brake", () => {
     await db.exec(`insert into public.guest_writes (user_id, tbl, race_slug, at) select '${SEED}', 'messages', 'surge-b', now() from generate_series(1, ${SURGE_MAX})`);
     expect(await pushAs(SG1, "surge-b", "keep")).toBe("ok"); // same device and race, not gated
     expect(await pushAs(SG2, "surge-b", "fresh")).toMatch(/race write surge/); // a fresh device is
+  });
+});
+
+// Brake against mass guest accounts (20261229000000_guest_account_surge.sql, docs/decisions/2026-12-29-gastkonten-bremse.md).
+describe("guest account surge brake", () => {
+  const before: string[] = [];
+  beforeAll(async () => {
+    before.push(...(await db.query<{ id: string }>("select id from auth.users")).rows.map((r) => r.id));
+  });
+  afterEach(async () => {
+    await db.query("delete from auth.users where not (id = any($1))", [before]);
+  });
+  /** n accounts of that age. Goes through the trigger, so a seed stays below the limits. */
+  const seed = (n: number, age: string, anonymous = true) =>
+    db.exec(`insert into auth.users (id, is_anonymous, created_at) select gen_random_uuid(), ${anonymous}, now() - interval '${age}' from generate_series(1, ${n})`);
+  const signUp = (anonymous = true) =>
+    db.exec(`insert into auth.users (id, is_anonymous) values (gen_random_uuid(), ${anonymous})`).then(() => "ok", (e: Error) => `denied: ${e.message}`);
+  const later = (time: string) => db.exec(`update auth.users set created_at = created_at - interval '${time}' where is_anonymous`);
+
+  it("lets 300 guests sign up within an hour, the next one waits until the hour is over", async () => {
+    await seed(299, "0 seconds");
+    expect(await signUp()).toBe("ok"); // the 300th
+    expect(await signUp()).toMatch(/guest account surge/);
+    await later("59 minutes");
+    expect(await signUp()).toMatch(/guest account surge/);
+    await later("1 minute");
+    expect(await signUp()).toBe("ok");
+  });
+
+  it("lets 1000 guests sign up within a day, the next one waits until the day is over", async () => {
+    await seed(999, "2 hours");
+    expect(await signUp()).toBe("ok"); // the 1000th
+    expect(await signUp()).toMatch(/guest account surge/);
+    await later("21 hours 59 minutes");
+    expect(await signUp()).toMatch(/guest account surge/);
+    await later("1 minute");
+    expect(await signUp()).toBe("ok");
+  });
+
+  it("leaves Google, magic link and every existing guest alone while it is shut", async () => {
+    await seed(300, "0 seconds");
+    expect(await signUp()).toMatch(/guest account surge/);
+    expect(await signUp(false)).toBe("ok");
+    // Sign-ins and refreshes update the row.
+    expect((await db.query("update auth.users set created_at = created_at where is_anonymous")).affectedRows).toBe(300);
+  });
+
+  it("does not count accounts through Google or magic link", async () => {
+    await seed(1200, "0 seconds", false);
+    expect(await signUp()).toBe("ok");
+  });
+
+  it("works for the role of Supabase Auth, which has no rights in public, and nobody calls it directly", async () => {
+    for (const role of ["anon", "authenticated", "service_role"])
+      expect((await db.query<{ ok: boolean }>("select has_function_privilege($1, 'public.enforce_guest_account_surge()', 'execute') ok", [role])).rows[0].ok, role).toBe(false);
+    await seed(299, "0 seconds");
+    await db.exec("create role auth_service; grant usage on schema auth to auth_service; grant insert on auth.users to auth_service; set role auth_service");
+    const results = [await signUp(), await signUp()];
+    await db.exec("reset role; drop owned by auth_service; drop role auth_service");
+    expect(results).toEqual(["ok", "denied: guest account surge"]);
+  });
+});
+
+// Two ways past the limit per account (race day audit of 28.12.), same migration.
+describe("push and spot updates count per account", () => {
+  const A = "c1111111-1111-1111-1111-111111111111";
+  const B = "c2222222-2222-2222-2222-222222222222";
+  const GONE = "c3333333-3333-3333-3333-333333333333";
+  const post = (uid: string) => as("authenticated", uid, "insert into public.messages (race_slug, body) values ('limit-a', 'x')");
+  const device = (d: string) => `'limit-a', 'https://web.push.apple.com/limit-${d}'`;
+  const on = (uid: string, d: string) => as("authenticated", uid, `select public.save_push(${device(d)}, '${"B".padEnd(87, "x")}', '${"a".repeat(22)}')`);
+  const off = (uid: string, d: string) => as("authenticated", uid, `select public.remove_push(${device(d)})`);
+  const lines = async (uid: string) => (await db.query("select 1 from public.guest_writes where user_id = $1", [uid])).rows.length;
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${GONE}');
+      insert into public.profiles (id, display_name) values ('${A}', 'Ada'), ('${B}', 'Bo'), ('${GONE}', 'Weg');
+      insert into public.races (slug, distance_km) values ('limit-a', 42.195), ('limit-b', 42.195);
+      insert into public.race_crew values ('limit-a', '${CREW}')`);
+  });
+  afterAll(async () => {
+    await db.exec(`delete from public.races where slug like 'limit-%'; delete from auth.users where id in ('${A}', '${B}', '${GONE}')`);
+  });
+
+  it("one account that switches push on and off 120 times does not lock out the others", async () => {
+    const results: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      results.push(await on(A, `a${i}`));
+      await off(A, `a${i}`);
+    }
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("ok"));
+    expect(new Set(results.slice(10))).toEqual(new Set(["denied: rate limit exceeded"]));
+    expect(await lines(A)).toBe(10);
+    expect(await post(B)).toBe("ok");
+    expect(await on(B, "b1")).toBe("ok");
+  });
+
+  it("counts push on its own, renewing is free, and ten minutes later a new device goes through", async () => {
+    // A has used up push, not the pinboard, and the other way round.
+    for (let i = 0; i < 10; i++) expect(await post(A)).toBe("ok");
+    await db.query("delete from public.guest_writes where user_id = $1 and tbl = 'push_subscriptions'", [A]);
+    for (let i = 0; i < 10; i++) {
+      expect(await on(A, i ? "again" : "keep")).toBe("ok");
+      if (i) await off(A, "again");
+    }
+    expect(await on(A, "new")).toMatch(/rate limit/);
+    expect(await on(A, "keep")).toBe("ok");
+    await db.query("update public.guest_writes set at = at - interval '9 minutes' where user_id = $1", [A]);
+    expect(await on(A, "new")).toMatch(/rate limit/);
+    await db.query("update public.guest_writes set at = at - interval '1 minute' where user_id = $1", [A]);
+    expect(await on(A, "new")).toBe("ok");
+  });
+
+  it("does not count push of admin and crew", async () => {
+    for (const uid of [ADMIN, CREW]) {
+      for (let i = 0; i < 12; i++) {
+        expect(await on(uid, `x${i}`), `${uid} ${i}`).toBe("ok");
+        await off(uid, `x${i}`);
+      }
+      expect(await lines(uid)).toBe(0);
+    }
+  });
+
+  it("changing the own spot uses up the same 10 tries as setting one, the admin stays free", async () => {
+    const spot = (name: string) => `insert into public.spots (race_slug, name, km) values ('limit-b', '${name}', 5)`;
+    expect(await as("authenticated", GONE, spot("Ecke"))).toBe("ok");
+    const results: string[] = [];
+    for (let i = 0; i < 300; i++) results.push(await as("authenticated", GONE, `update public.spots set name = 'Ecke ${i}' where race_slug = 'limit-b'`));
+    expect(results.slice(0, 9)).toEqual(Array(9).fill("ok"));
+    expect(new Set(results.slice(9))).toEqual(new Set(["denied: rate limit exceeded"]));
+    expect((await db.query("select name from public.spots where race_slug = 'limit-b'")).rows).toEqual([{ name: "Ecke 8" }]);
+    expect(await as("authenticated", GONE, spot("Neu"))).toMatch(/rate limit/);
+    for (let i = 0; i < 12; i++) expect(await as("authenticated", ADMIN, `update public.spots set km = ${i + 1} where race_slug = 'limit-b'`)).toBe("ok");
+    expect(await lines(ADMIN)).toBe(0);
+  });
+
+  it("deleting an account works although its tries are used up and the race is flooded, its spot stays", async () => {
+    expect(await lines(GONE), "without used up tries this proves nothing").toBe(10);
+    await db.exec(`insert into public.guest_writes (user_id, tbl, race_slug) select '${A}', 'messages', 'limit-b' from generate_series(1, 200)`);
+    await db.exec(`delete from auth.users where id = '${GONE}'`);
+    expect((await db.query("select created_by, name from public.spots where race_slug = 'limit-b'")).rows).toEqual([{ created_by: null, name: "Ecke 8" }]);
   });
 });
 
