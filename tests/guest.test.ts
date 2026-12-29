@@ -8,7 +8,7 @@ const SLUG = "barcelona-2027";
 type Row = Record<string, unknown>;
 
 /** Session, profile table and write calls, just enough of supabase-js for the guest module. */
-function fakeClient(opts: { session?: string | null; profiles?: Record<string, string>; signInError?: Row; writeError?: Row } = {}) {
+function fakeClient(opts: { session?: string | null; sessionError?: Row; profiles?: Record<string, string>; signInError?: Row; writeError?: Row } = {}) {
   let session: string | null = opts.session ?? null;
   const profiles = { ...(opts.profiles ?? {}) };
   const calls: { op: string; table?: string; row?: unknown; arg?: unknown }[] = [];
@@ -17,7 +17,7 @@ function fakeClient(opts: { session?: string | null; profiles?: Record<string, s
     auth: {
       async getSession() {
         calls.push({ op: "getSession" });
-        return { data: { session: session ? { user: { id: session } } : null }, error: null };
+        return { data: { session: session ? { user: { id: session } } : null }, error: opts.sessionError ?? null };
       },
       async signInAnonymously(arg?: unknown) {
         calls.push({ op: "signInAnonymously", arg });
@@ -110,6 +110,11 @@ describe("becomeGuest", () => {
     expect(await becomeGuest(client, "Anna")).toEqual({ guest: { id: "u1", name: "Anna" } });
     expect(calls.some((c) => c.op === "signInAnonymously")).toBe(false);
     expect(calls.find((c) => c.op === "upsert")?.row).toEqual({ id: "u1", display_name: "Anna" });
+  });
+  it("lässt sich die alte Sitzung gerade nicht erneuern, entsteht kein neues Konto: das nähme dem Gast seine Einträge", async () => {
+    const { client, calls } = fakeClient({ sessionError: { name: "AuthRetryableFetchError", message: "signal is aborted without reason", status: 0 } });
+    expect(await becomeGuest(client, "Anna", "tok")).toEqual({ error: "Speichern hat nicht geklappt. Bitte nochmal versuchen." });
+    expect(calls.map((c) => c.op)).toEqual(["getSession"]);
   });
   it("Fehler beim Anmelden landet als Text, ohne Profil", async () => {
     const { client, calls } = fakeClient({ signInError: { code: "captcha_failed", message: "captcha protection: request disallowed" } });

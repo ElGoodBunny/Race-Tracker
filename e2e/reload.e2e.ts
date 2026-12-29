@@ -101,6 +101,17 @@ test("Die Sitzung ist abgelaufen, und die Anfrage für eine neue bleibt hängen:
   // supabase-js holds every other request back until this one has ended.
   await expect(page.locator("#spot-list .name")).toHaveText("Anna und Ben", { timeout: 40_000 });
   await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 15_000 });
+
+  // Whoever writes now must not get a second account: the entries of the first one could never be deleted again.
+  const signups: string[] = [];
+  page.on("request", (r) => r.url().includes("/auth/v1/signup") && signups.push(r.url()));
+  await page.locator("#msg-text").fill("Hopp");
+  await page.locator("#msg-text").press("Enter");
+  await page.locator("#board-guest .guest-name").fill("Mara");
+  await page.locator("#board-guest .guest-name").press("Enter");
+  await expect(page.locator("#board-guest .name-err")).toHaveText("Speichern hat nicht geklappt. Bitte nochmal versuchen.", { timeout: 40_000 });
+  expect(signups).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sb-127-auth-token")!).user.id)).toBe(ME);
 });
 
 test("supabase-js lädt beim Öffnen nicht: die Seite sagt es und startet von selbst, sobald wieder Netz da ist", async ({ page }) => {

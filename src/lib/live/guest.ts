@@ -54,8 +54,11 @@ export function captchaHint(s: { siteKey?: string; signedIn: boolean; widget: bo
 
 /** The id of the session, signs in anonymously if there is none yet. */
 export async function ensureSession(client: SupabaseClient, captchaToken?: string): Promise<{ id: string } | { error: string }> {
-  const { data } = await client.auth.getSession();
+  const { data, error } = await client.auth.getSession();
   if (data.session) return { id: data.session.user.id };
+  // The stored session could not be renewed now. A new account would replace it, and nobody could delete the entries of
+  // the old one any more. If the server refused it for good, supabase-js has dropped it and the next try signs in.
+  if (error) return { error: errorText(error) };
   const res = await client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined);
   if (res.error || !res.data.session) return { error: errorText(res.error) };
   return { id: res.data.session.user.id };
