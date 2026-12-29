@@ -95,7 +95,7 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 
 **Nachtrag 29.12., Trainingslauf**
 Log der Function (Version 7) von 11:13:57 bis 12:17:16 Uhr, dazu Dimas Foto der Uhr mit 237/247. Zahlen je Kriterium:
-- Abstand zwischen zwei Anfragen im Median 15 s, erlaubt sind 30 s. Nach einem Fehlversuch 30 s. Dreimal 41 bis 53 s ohne Fehlversuch: Der erste Punkt danach hat Kadenz 0, vermutlich stand die Zeit (das Feld sammelt nur bei laufendem Timer).
+- Abstand zwischen zwei Anfragen im Median 15 s, erlaubt sind 30 s. Nach einem Fehlversuch 30 s. Dreimal 41 bis 53 s ohne Fehlversuch: Der erste Punkt danach hat Kadenz 0, da stand die Zeit (das Feld sammelt nur bei laufendem Timer). Das passt zur Laufzeit: 721 Punkte alle 5 s sind gut 60 Minuten, die Uhr zeigte 59:53 (Dima). Verloren ging also nichts.
 - 238 von 248 Versuchen angekommen, 4 % fehlgeschlagen, erlaubt sind 10 %. Nach jedem der zehn Fehlversuche kamen die Punkte mit der nächsten Anfrage nach.
 - Neuester Punkt bei Ankunft im Median 5 s alt, höchstens 12 s, erlaubt sind 30 s im Median.
 - Alle 721 Punkte mit Puls, 719 mit `fix`, die zwei ohne nach dem Lauf in einem Gebäude.
