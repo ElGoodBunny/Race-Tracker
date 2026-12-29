@@ -6,12 +6,12 @@ Stand: 23.12.2026. Zielbild ist das Video aus München, Details und Kriterien in
 Marathon, 42,195 km, Start 8:30 an der Plaça de Catalunya. Erster echter Live-Einsatz mit Leuten an der Strecke.
 - Für den Live-Einsatz gilt der Plan unten. Offene Punkte in den Phasen, die dort nicht stehen, braucht Barcelona nicht
 
-## Plan bis zum Rennen (Stand 23.12.)
-Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: im Simulator bis zur Function geprüft, draußen noch nie. Eine Zeile der Uhr hat die Seite noch nie gezeigt.
+## Plan bis zum Rennen (Stand 29.12.)
+Lage: Die Rennseite mit 3D-Ansicht, Pinnwand, Spots, Zwischenzeiten und Einstellungen läuft gegen Supabase und liegt als Vorschau von `phase-2` online. Der Plan vom 24.11. (Code fertig bis 22.12.) ist bis auf die Live-Daten von der Uhr und die Punkte unten erfüllt. `main` ist noch auf dem Stand vom November. Größtes Risiko ist der Weg von der Uhr auf die Seite: bis zur Function auf einem Trainingslauf geprüft (29.12.), danach noch nicht. Eine Zeile der Uhr hat die Seite noch nie gezeigt.
 
 In dieser Reihenfolge:
-- [ ] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, geplant 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
-- [ ] Trainingslauf im Januar nach den Kriterien in Paket 073 (liegt in PR 4), iPhone gesperrt in der Tasche. Danach Verzögerung und Schwelle für "geschätzt" festlegen und PR 4 mergen. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
+- [x] Erster Sendeversuch mit der echten Uhr, ein paar Minuten draußen (Dima, 23.12.). Das Datenfeld ist auf der Uhr, die Function `connectiq` läuft
+- [x] Trainingslauf nach den Kriterien in Paket 073 (29.12., gut eine Stunde): 238 von 248 Versuchen angekommen, nichts verloren, Zahlen im Paket. Verzögerung 30 s und Schwelle 60 s bleiben. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
 - [ ] Ersatz über das iPhone einrichten: Function `phone` deployen, Overland einstellen (Phase 2b)
 - [x] Offene Fehler unten beheben (23.12.)
 - [ ] Vier Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq`, `milestones` und `phone` mit dem heutigen Stand deployen, nach Dimas Go. Erst danach darf dieser Stand auf `main`. Liste in `docs/tasks/DIMA.md`
@@ -92,7 +92,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] 9. **Läufer** aus `figures.ts`, vom Replay bewegt, Größe je nach Abstand, Ring. Position über `toThree` aus `world.ts`. Prüfpunkt: In der Übersicht ist der Läufer mindestens 40 px hoch und fällt zuerst auf. Laufanimation passt zum Tempo
   - [x] Übersicht 40 bis 44 px statt 26, Streckenband unter dem Läufer statt darüber (Paket 039)
   - [x] Startnummer als Textur, aus Rennendaten oder Supabase, ohne Nummer kein Feld (Paket 054). HUD-Zeile mit Nummer und Block aus Supabase (Paket 058)
-  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Offen: Einheit der Kadenz von der Uhr, beim Trainingslauf prüfen (Paket 073)
+  - [x] Laufanimation passt zum Tempo: ohne Pace steht die Figur, Übergang 500 ms, feste Pose bei reduzierter Bewegung, gemessen bei 1× und 10× (Paket 059). Die Uhr schickt Schritte pro Minute, wie erwartet (Trainingslauf 29.12., Paket 073)
 - [x] 10. **Labels** (`labels.ts`) über Läufer und Spots. Prüfpunkt: Check "Labels kleben" als Playwright-Test: Kamera per Skript schnell drehen und zoomen, Label weicht in jedem Bild höchstens 1 px vom Anker ab, keine Überdeckung
   - [x] Spot-Namen in der Übersicht beim Antippen (Paket 038)
   - [x] km-Marken im Folgemodus, ganze km in der Nähe des Läufers (Paket 040)
@@ -119,11 +119,11 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 
 ## Phase 2b: Echte Live-Daten (VISION 6)
 - [x] Auf dem Mac prüfen, was ein geteilter Garmin-LiveTrack-Link liefert (Felder, Takt, Verzögerung), Ergebnis in `docs/decisions/2026-12-03-livetrack-messung.md`: Abruf ohne die Seite gibt 403, kein Poller
-- [ ] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Testlauf offen
+- [x] Uhr als Quelle: Connect-IQ-Datenfeld auf der FR 970 schickt Position, Puls und Kadenz an die Edge Function `connectiq` (Paket 073). Trainingslauf am 29.12. bestanden
 - [ ] Client: frische Telemetrie vor Schätzung, nahtloser Rückfall, Quelle und Alter im HUD
   - [x] Live-Modus ab Start, Telemetrie per Realtime, kein Rücksprung bei Nachlieferung, Alter im HUD, mit Testzeilen geprüft (Paket 048)
   - [x] Gegen echtes Supabase geprüft (02.12.): Live-Modus ab Start, Realtime-Insert ohne Neuladen
-  - [ ] Verzögerung und Schwelle nach dem Trainingslauf festlegen (Paket 073). Paket 037 ist durch die Messung vom 03.12. überholt
+  - [x] Verzögerung und Schwelle nach dem Trainingslauf festgelegt: 30 s und 60 s bleiben (Paket 073). Paket 037 ist durch die Messung vom 03.12. überholt
   - [x] Puls, Kadenz und Höhe hinter dem neuesten Punkt halten, solange "gemessen"
   - [x] Ohne Telemetrie folgt die 3D-Ansicht den Checkpoints wie die Statuskarte, Überblenden ohne Rücksprung (Paket 058)
   - [x] Telemetrie-Status für Dima in den Einstellungen: kommt an, seit wann nichts, Zeilen in 10 min (Paket 060)

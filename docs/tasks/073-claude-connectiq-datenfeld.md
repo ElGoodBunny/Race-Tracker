@@ -93,4 +93,16 @@ Stand 03.12., Commit auf `claude/073-connectiq-datenfeld`.
 - Die Kadenz fehlte im Log, der Vergleich mit Garmin Connect ging so nicht. `batchStats` liefert jetzt den Median als `cad`. Mit Dimas Ja am 23.12. deployt (Version 7), Stand `phase-2` plus dieser Branch, nur mit der Strecke von Barcelona. `connectiq` lädt `supabase-js` jetzt in fester Version, sonst wäre `tests/edge-functions.test.ts` nach dem Merge rot.
 - Offen bleibt der Trainingslauf nach den Kriterien oben: Akku, Kadenz gegen Garmin Connect, 10 Minuten am Stück ohne Fehlversuch.
 
+**Nachtrag 29.12., Trainingslauf**
+Log der Function (Version 7) von 11:13:57 bis 12:17:16 Uhr, dazu Dimas Foto der Uhr mit 237/247. Zahlen je Kriterium:
+- Abstand zwischen zwei Anfragen im Median 15 s, erlaubt sind 30 s. Nach einem Fehlversuch 30 s. Dreimal 41 bis 53 s ohne Fehlversuch: Der erste Punkt danach hat Kadenz 0, vermutlich stand die Zeit (das Feld sammelt nur bei laufendem Timer).
+- 238 von 248 Versuchen angekommen, 4 % fehlgeschlagen, erlaubt sind 10 %. Nach jedem der zehn Fehlversuche kamen die Punkte mit der nächsten Anfrage nach.
+- Neuester Punkt bei Ankunft im Median 5 s alt, höchstens 12 s, erlaubt sind 30 s im Median.
+- Alle 721 Punkte mit Puls, 719 mit `fix`, die zwei ohne nach dem Lauf in einem Gebäude.
+- Längste Strecke ohne Fehlversuch knapp 23 Minuten (11:22:11 bis 11:44:55), verlangt sind 10.
+- Kadenz im Median 164, also Schritte pro Minute und nicht der halbe Wert. So erwartet es auch `src/lib/view3d/actors.ts`. Mit Garmin Connect nicht verglichen, der halbe Wert läge bei etwa 82.
+- Gespeichert wurde wie gewollt nichts, `actual_start` ist weiter leer.
+
+**Verzögerung und Schwelle bleiben bei 30 s und 60 s** (`LIVE_DELAY_S`, `LIVE_STALE_S` in `src/lib/live/telemetry.ts`). Kurz vor der nächsten Anfrage ist der neueste Punkt etwa 20 s alt, die Ansicht läuft also zwischen echten Punkten. Nach einem Fehlversuch sind es etwa 35 s, dann schreibt sie rund 5 s fort und bleibt "gemessen". "Geschätzt" käme erst nach 90 s ohne Punkt, das gab es im ganzen Lauf nicht.
+
 ## Review
