@@ -103,9 +103,11 @@ test("Handy: dreistelliger Puls neben dem Wetter, Zahl und Bezeichnung bleiben z
         stats.style.display = "none";
         const without = hud.offsetHeight;
         stats.style.display = "";
-        return { average: lines(0, 5), max: lines(max, node.length), taller: height - without };
+        // "Rennzeit" with "Live" beside it is the widest line. Every text ends inside its own card.
+        const outside = [...hud.querySelectorAll(".card span")].filter((n) => n.getBoundingClientRect().right > n.closest(".card")!.getBoundingClientRect().right).map((n) => n.textContent);
+        return { average: lines(0, 5), max: lines(max, node.length), taller: height - without, outside };
       });
-      expect(seen, `${width} px, ${font || "Systemschrift"}`).toEqual({ average: 1, max: 1, taller: 0 });
+      expect(seen, `${width} px, ${font || "Systemschrift"}`).toEqual({ average: 1, max: 1, taller: 0, outside: [] });
     }
   }
 });
