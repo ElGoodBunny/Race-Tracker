@@ -92,6 +92,17 @@ test("Anfragen bleiben hängen: die Seite sagt es und holt die Daten, sobald wie
   await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 15_000 });
 });
 
+test("Die Sitzung ist abgelaufen, und die Anfrage für eine neue bleibt hängen: die Daten kommen trotzdem", async ({ page }) => {
+  const project = await fakeProject(page);
+  await project.signIn(ME, { is_anonymous: true }, -60);
+  await page.route("**/auth/v1/token*", () => {});
+  await page.goto(`/${SLUG}`);
+  await expect(page.locator("#spot-list")).toContainText(UNREACHABLE, { timeout: 20_000 });
+  // supabase-js holds every other request back until this one has ended.
+  await expect(page.locator("#spot-list .name")).toHaveText("Anna und Ben", { timeout: 40_000 });
+  await expect(page.locator("#status-phase")).toHaveText("Live · gemessen", { timeout: 15_000 });
+});
+
 test("supabase-js lädt beim Öffnen nicht: die Seite sagt es und startet von selbst, sobald wieder Netz da ist", async ({ page }) => {
   // 10 minutes after the start in the race file, before the page knows the race row.
   await page.clock.install({ time: new Date("2027-03-14T07:40:00Z") });

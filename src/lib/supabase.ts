@@ -61,6 +61,13 @@ async function download<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * A request without an answer ends after this. The one for a new session matters most: an old session has run out on race
+ * day, and until that request has ended supabase-js sends no other, so one that hangs would keep all race data away.
+ */
+const REQUEST_LIMIT_MS = 15_000;
+const limited: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_LIMIT_MS) });
+
 /** The library and the watchers of page.ts, which need the client anyway: they stay out of the first load that way. */
 const parts = () => Promise.all([import("@supabase/supabase-js"), import("./live/watch")]).then(([library]) => library);
 
@@ -72,7 +79,7 @@ export function loadSupabase(load: () => Promise<typeof import("@supabase/supaba
   if (!url || !key) return (client = Promise.resolve(null));
   return (client = afterLoad()
     .then(() => download(load))
-    .then(({ createClient }) => createClient(url, key))
+    .then(({ createClient }) => createClient(url, key, { global: { fetch: limited } }))
     // An address the library refuses: no better than none.
     .catch(() => null));
 }

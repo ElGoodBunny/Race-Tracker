@@ -59,10 +59,10 @@ export async function fakeProject(page: Page) {
         if (ids.length) send("postgres_changes", { ids, data: { schema: "public", table, type, commit_timestamp: iso(0), columns: [], errors: null, ...rows } });
       }
     },
-    /** The page opens with this person signed in. Call it before goto(). */
-    async signIn(id: string, user: Row = { is_anonymous: true }) {
+    /** The page opens with this person signed in. Call it before goto(). With a negative ttl the session needs a new token. */
+    async signIn(id: string, user: Row = { is_anonymous: true }, ttl = 86_400) {
       const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-      const exp = Math.floor(Date.now() / 1000) + 86_400;
+      const exp = Math.floor(Date.now() / 1000) + ttl;
       const session = { access_token: `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: id, exp, role: "authenticated" })}.x`, refresh_token: "x", token_type: "bearer", expires_in: 86_400, expires_at: exp, user: { id, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: iso(0), ...user } };
       await page.addInitScript((s) => localStorage.setItem("sb-127-auth-token", s), JSON.stringify(session));
     },
