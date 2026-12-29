@@ -2,6 +2,7 @@
 // fades in over the 2D map without moving anything, and brings the replay controls.
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { SLUG, fakeProject } from "./fake-project";
 
 const slugs = readdirSync("src/content/races")
   .filter((f) => f.endsWith(".json"))
@@ -53,4 +54,46 @@ test("barcelona-2027: Mausrad über der 3D-Ansicht scrollt die Seite, die Kamera
   await page.mouse.wheel(0, 200);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(before + 200);
   await expect(page.locator("#center")).not.toHaveClass(/\bon\b/);
+});
+
+// Android (docs/decisions/2026-12-29-android.md)
+test("Handy: Das System nimmt der 3D-Ansicht die Grafik weg und gibt sie zurück", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await fakeProject(page);
+  await page.goto(`/${SLUG}`);
+  await page.locator("#stage").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 200 });
+  const labels = page.locator("#labels");
+  await expect(labels.locator(".label-runner")).toBeVisible();
+  // Without the canvas the 2D map below shows, there the name of the runner would stand at a wrong place.
+  await page.evaluate(() => {
+    const gl = (document.getElementById("view") as HTMLCanvasElement).getContext("webgl2")!;
+    (window as any).__lost = gl.getExtension("WEBGL_lose_context");
+    (window as any).__lost.loseContext();
+  });
+  await expect(labels).toBeHidden();
+  await expect(page.locator("#hud-km")).toBeVisible();
+  await page.evaluate(() => (window as any).__lost.restoreContext());
+  await expect(labels.locator(".label-runner")).toBeVisible();
+});
+
+test("Handy ohne WebGL: Namen der Spots stehen ganz auf der 2D-Karte", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext as any;
+    (HTMLCanvasElement.prototype as any).getContext = function (type: string, ...rest: unknown[]) {
+      return type.startsWith("webgl") ? null : get.call(this, type, ...rest);
+    };
+  });
+  const project = await fakeProject(page);
+  // West and east end of the course, the name in the fake project is at km 30 in the east.
+  project.tables.spots.push(project.spot(2, "Mama und Papa", 5));
+  await page.goto(`/${SLUG}`);
+  await page.locator("#stage").scrollIntoViewIfNeeded();
+  await expect(page.locator(".spot-name")).toHaveCount(2, { timeout: 30_000 });
+  for (const name of await page.locator(".spot-name").all()) {
+    const box = (await name.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  }
 });
