@@ -257,9 +257,9 @@ const { tops } = createLandmarks(details.sights, SIGHTS);
 const houses = scene.buildings.filter((_, i) => !gone.has(i));
 const glanceAt = glances(track, houses, details.sights.map((s, i) => ({ ...s, top: tops[i] })));
 const look = (km: number, reach = momentReach(FOV_DEG)) => glanceAt(km, reach);
-// The race page at 1280 × 800 and 390 × 844: canvas and the edges HUD, panel and sheet cover, measured on 23.12.
+// The race page at 1280 × 800 and 390 × 844: canvas and the edges HUD, panel and sheet cover, measured on 23.12., the right edge on 30.12.
 const frames = {
-  desktop: { ...viewFrame(1280, 640, { top: 118, right: 428, bottom: 0, left: 0 }), height: 640 },
+  desktop: { ...viewFrame(1280, 640, { top: 118, right: 362, bottom: 0, left: 0 }), height: 640 },
   phone: { ...viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }), height: 693 },
 };
 const overview: Pose = { x: 0, y: 0, dist: 9000, tilt: 50 * DEG, heading: Math.PI / 2 };

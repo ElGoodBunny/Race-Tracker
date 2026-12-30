@@ -86,6 +86,7 @@ Ausgewählt aus dem Skill apple-design (github.com/dickwu/apple-design-skill), S
 - Details nach Zoomstufe: weit weg nur Route, Start, Ziel und Läufer, nah dran Landmarks und Spots mit Namen
 - Umgebung neben der Strecke gedämpft, damit die Route führt
 - Eigene Buttons auf der Karte heben sich durch Glas oder Rand ab, nie durch kräftige Farbe
+- Kameraleiste (Zoom, Zentrieren, 2D): am Mac und Tablet waagerecht unter dem Panel "Dima", genauso breit. Am Handy senkrecht, hoch am rechten Rand, quer unten neben dem Panel. Begründung: `docs/decisions/2026-12-30-kameraleiste.md`
 
 ### Diagramme (Zwischenzeiten, Pace, Puls, Höhe)
 - Bekannte Formen: Linie für Verlauf über die Strecke, Balken für Abschnitte. Keine neuen Diagrammtypen

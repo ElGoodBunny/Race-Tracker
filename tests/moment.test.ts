@@ -91,9 +91,9 @@ describe("rig near a landmark", () => {
     expect(settle(r, anchorAt(km)).dist).toBe(400);
   });
 
-  // Canvas and the edges HUD, panel and sheet cover, measured on /dev/live on 02.12. (coveredEdges in live-stage.ts).
+  // Canvas and the edges HUD, panel and sheet cover, measured on /dev/live on 02.12., the right edge on 30.12. (coveredEdges in live-stage.ts).
   const frames = {
-    "desktop 1200 × 900": viewFrame(1134, 708, { top: 118, right: 386, bottom: 0, left: 0 }),
+    "desktop 1200 × 900": viewFrame(1134, 708, { top: 118, right: 324, bottom: 0, left: 0 }),
     "phone 390 × 844": viewFrame(340, 606, { top: 102, right: 0, bottom: 218, left: 0 }),
   };
   for (const [name, f] of Object.entries(frames)) {
@@ -140,7 +140,7 @@ describe("how far one sees in the moment (package 082)", () => {
 });
 
 describe("depth at a landmark (package 084)", () => {
-  const fovs = { desktop: viewFrame(1280, 640, { top: 118, right: 428, bottom: 0, left: 0 }).fovDeg, phone: viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }).fovDeg };
+  const fovs = { desktop: viewFrame(1280, 640, { top: 118, right: 362, bottom: 0, left: 0 }).fovDeg, phone: viewFrame(390, 693, { top: 102, right: 0, bottom: 218, left: 0 }).fovDeg };
   const at = (km: number, l: Anchor["look"]): Anchor => ({ ...anchorAt(km, false), look: l });
   const moment = at(markKm - 0.2, look(markKm - 0.2));
   /** A glance (glance.ts) at a tower 250 m ahead, far away from the Sagrada Família. */
