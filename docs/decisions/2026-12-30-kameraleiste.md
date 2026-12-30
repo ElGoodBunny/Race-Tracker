@@ -3,18 +3,14 @@
 Anlass: Dima fand die senkrechte Leiste mit Zoom, Zentrieren und 2D am Mac "einfach so random im Bild" und schickte eine Skizze mit einer waagerechten Leiste. Am Handy soll sie bleiben, wie sie ist.
 
 ## Entscheidung
-- **Mac, PC und Tablet:** Die Leiste liegt waagerecht in der Reihe der Karten Puls, Rennzeit und Wetter, direkt neben dem Panel. Unter 1200 px reicht der Platz für drei Karten und die Leiste nicht, dort steht sie eine Zeile tiefer, weiter rechtsbündig am Panel. Das gilt auch, solange die Wetterkarte noch fehlt, sonst spränge die Leiste beim Laden des Wetters.
-- **Handy, hoch und quer:** unverändert, auf den Pixel gleiche Lage und Größe.
-- **Fenster von 641 bis 767 px:** ohne die Pulskurve, die Zahlen bleiben. Sonst stünden drei Karten und die Leiste untereinander und drückten den Läufer nach unten.
+- **Mac, PC und Tablet:** Die Leiste liegt waagerecht unter dem Block "Dima" und ist genauso breit. Ein erster Entwurf hatte sie oben in der Reihe mit Puls, Rennzeit und Wetter. Dima wollte sie unter dem Block (30.12.)
+- **Volle Breite des Blocks** statt einer kurzen Leiste: Block und Leiste haben dieselben Kanten, und die Knöpfe sind breiter
+- **Handy, hoch und quer:** unverändert, gleiche Lage und Größe
 
 ## Folgen
-- Rechts zählt am Mac nur noch das Panel als verdeckt. Die Kamera hat 66 px mehr Breite, der Läufer steht etwas weiter in der Mitte
-- In der Tab-Reihenfolge kommen die Knöpfe jetzt vor dem Panel, wie man sie sieht
-- Dreiecke im Folgemodus bei 1280 × 800, ganze Strecke alle 40 m und die engsten Stellen alle 10 m: höchstens 119.638 (km 40,45, ganz herausgezoomt), vorher an der engsten Stelle 119.796 (km 40,47). Grenze 120.000
-- `e2e/camera-bar.e2e.ts` hält Lage und Abstände von 641 bis 1920 px und am Handy fest
-
-## Verworfen
-- Leiste am Mac unter den Karten wie in der Skizze: Dort steht sie wieder frei im Bild, in der Reihe ist oben Platz
-- Leiste unten rechts: Dort steht die Quellenangabe, die nie verdeckt sein darf
+- Der Block wächst im Rennen bis zum achten Split, die Leiste rutscht dabei mit nach unten. In niedrigen Fenstern scrollt der Block, damit die Leiste immer auf der Karte bleibt
+- Rechts verdeckt am Mac nur noch die Spalte mit Block und Leiste die Karte. Die Kamera hat 66 px mehr Breite, der Läufer steht etwas weiter in der Mitte
+- Dreiecke im Folgemodus bei 1280 × 800, ganze Strecke alle 40 m und die engsten Stellen alle 10 m: höchstens 119.638 (km 40,45, ganz herausgezoomt), vorher an der engsten Stelle 119.796 (km 40,47). Grenze 120.000. Gemessen am ersten Entwurf, der dieselbe freie Fläche hatte
+- `e2e/camera-bar.e2e.ts` hält Lage und Abstände von 641 bis 1920 px, bei km 30 und am Handy fest
 
 Bilder in `2026-12-30-kameraleiste/`.
