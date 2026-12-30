@@ -447,8 +447,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   };
   /**
    * What HUD, camera bar and panel cover of the view, so the camera aims at the rest (docs/tasks/013-claude-freie-flaeche.md).
-   * Desktop: HUD and bar in one row on top, panel on the right. Phone: HUD on top, the collapsed sheet at the bottom.
-   * On the phone the bar stands on the right and covers a corner: the overview keeps clear of it, the runner stays in the middle.
+   * Desktop: HUD on top, bar and panel on the right. Phone: HUD on top, the collapsed sheet at the bottom.
+   * On the phone the bar covers a corner on the right: the overview keeps clear of it, the runner stays in the middle.
    * An open sheet keeps the last value, it is only pulled up for a moment.
    */
   let edges = { top: 0, right: 0, bottom: 0, left: 0, overviewRight: 0 };
@@ -456,15 +456,13 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     const panel = el("panel");
     if (panel.hidden || panel.classList.contains("open")) return edges;
     const c = canvas.getBoundingClientRect();
-    const bar = el("bar").getBoundingClientRect();
-    const inRow = bar.width > bar.height;
-    // In the row the cards have no box of their own (display: contents), the row around them has.
-    const hud = (inRow ? el("hud").parentElement! : el("hud")).getBoundingClientRect();
+    const hud = el("hud").getBoundingClientRect();
     const p = panel.getBoundingClientRect();
     const phone = p.width >= c.width - 1;
     const gap = 8;
     const top = Math.max(0, Math.round(hud.bottom - c.top + gap));
-    const covered = Math.max(0, Math.round(c.right - (inRow ? p.left : bar.left) + gap));
+    const bar = el("bar").getBoundingClientRect().left;
+    const covered = Math.max(0, Math.round(c.right - (phone ? bar : Math.min(p.left, bar)) + gap));
     const bottom = phone ? Math.max(0, Math.round(c.bottom - p.top + gap)) : 0;
     edges = { top, right: phone ? 0 : covered, bottom, left: 0, overviewRight: phone ? covered : 0 };
     return edges;
