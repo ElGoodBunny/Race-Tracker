@@ -38,14 +38,15 @@ async function measureOverview(page: Page): Promise<Outside> {
             if (done) return;
             done = true;
             const c = rect("view");
-            const hud = rect("hud");
+            const bar = rect("bar");
+            const cards = [...document.querySelectorAll("#hud .card")].map((n) => n.getBoundingClientRect().bottom);
             const panel = rect("panel");
             const phone = panel.width >= c.width - 1;
-            // Free area in canvas pixels.
+            // Free area in canvas pixels. On the desktop the camera bar lies in the row of the cards, on the phone it stands on the right.
             const free = {
               left: 0,
-              top: hud.bottom - c.top,
-              right: Math.min(phone ? c.right : panel.left, rect("bar").left) - c.left,
+              top: Math.max(...cards, phone ? 0 : bar.bottom) - c.top,
+              right: (phone ? bar.left : panel.left) - c.left,
               bottom: phone ? panel.top - c.top : c.height,
             };
             let outside = 0;
@@ -67,7 +68,7 @@ async function measureOverview(page: Page): Promise<Outside> {
   );
 }
 
-for (const [name, size] of [["Desktop", { width: 1280, height: 900 }], ["Handy", { width: 390, height: 844 }]] as const) {
+for (const [name, size] of [["Desktop", { width: 1280, height: 900 }], ["schmales Fenster, Kameraleiste unter den Karten", { width: 900, height: 900 }], ["Handy", { width: 390, height: 844 }]] as const) {
   test(`Übersicht liegt in der freien Fläche: ${name}`, async ({ page }) => {
     await page.setViewportSize(size);
     const r = await measureOverview(page);
