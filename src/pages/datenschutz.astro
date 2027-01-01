@@ -129,7 +129,8 @@ const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
   <section>
     <h2 class="heading-6">Wie lange Daten bleiben</h2>
     <div>
-      <p>Spots, Nachrichten und Sichtungen kannst du auf der Seite selbst löschen, dein Name bleibt dabei gespeichert. Was übrig ist, lösche ich zusammen mit den Konten der Gäste spätestens <Fill value={d.retention} missing="Frist, zum Beispiel 4 Wochen" /> nach dem Rennen. {push && "Die Angaben für Meldungen hängen am Konto und verschwinden mit ihm. "}Technische Protokolle löschen Cloudflare und Supabase nach ihren eigenen Fristen.</p>
+      <p>Spots, Nachrichten und Sichtungen kannst du auf der Seite selbst löschen, dein Name bleibt dabei gespeichert. 48 Stunden nach dem Rennen löscht die Datenbank von selbst, was davon übrig ist. Die Konten der Gäste gehen mit, samt Namen{push && " und den Angaben für Meldungen"}.</p>
+      <p>Schreibst du erst danach etwas, bleibt dein Eintrag 48 Stunden. Steht schon ein weiteres Rennen an, kann dein Konto bis 48 Stunden nach diesem bleiben. Technische Protokolle löschen Cloudflare und Supabase nach ihren eigenen Fristen.</p>
     </div>
   </section>
 
@@ -144,5 +145,5 @@ const google = import.meta.env.PUBLIC_GOOGLE_LOGIN === "1";
     </div>
   </section>
 
-  <p class="body-6 muted">Stand: Dezember 2026</p>
+  <p class="body-6 muted">Stand: Januar 2027</p>
 </Legal>

@@ -1,5 +1,6 @@
 // Browser side of the pinboard (docs/tasks/024-claude-pinnwand-gast.md). Everything users write goes out via textContent.
 import { loadSupabase, supabaseStuck } from "../lib/supabase";
+import { NAME_FIRST } from "../lib/live/errors";
 import { emptyState, type LiveState } from "../lib/live/supabase";
 import { QUICK, QUICK_DONE, checkBody, deleteMessage, feed, postMessage, type FeedItem } from "../lib/live/guest";
 import { deleteSighting } from "../lib/live/seen";
@@ -105,6 +106,8 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     setBusy(true);
     const r = await postMessage(db, slug, body);
     setBusy(false);
+    // The page knows a name, the database does not: the account may be gone, see becomeGuest.
+    if (r.error === NAME_FIRST) return prompt.open(() => send(body));
     if (r.error) return fieldErr(msgText, msgErr, r.error);
     if (msgText.value.trim() === body || checkBody(msgText.value) === body) msgText.value = "";
   }
