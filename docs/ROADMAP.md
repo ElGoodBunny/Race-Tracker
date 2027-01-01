@@ -14,9 +14,10 @@ In dieser Reihenfolge:
 - [x] Trainingslauf nach den Kriterien in Paket 073 (29.12., gut eine Stunde): 238 von 248 Versuchen angekommen, nichts verloren, Zahlen im Paket. Verzögerung 30 s und Schwelle 60 s bleiben. Auf der Seite erscheint bei einem Lauf zu Hause nichts: Die Function speichert nur Punkte bis 300 m neben der Strecke von Barcelona. Ob es klappt, zeigen die Anzeige der Uhr und das Log der Function
 - [x] Ersatz über das iPhone entfällt: "Ich denke die Uhr allein reicht" (Dima, 29.12.). Fällt die Uhr aus, schätzt die Seite weiter, Zwischenzeiten und Sichtungen der Crew korrigieren sie
 - [x] Offene Fehler unten beheben (23.12.)
-- [ ] Vier Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq`, `milestones` und `phone` mit dem heutigen Stand deployen, nach Dimas Go. Erst danach darf dieser Stand auf `main`. Liste in `docs/tasks/DIMA.md`
+- [x] Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq` und `milestones` deployen (23.12.). Die vierte, `purge_guest_data`, ist durch die vom 01.01. ersetzt
+- [ ] Migration `20270101000000_guest_data_48h.sql` einspielen, nach Dimas Go. Danach gehen Gästedaten 48 Stunden nach dem Rennen von selbst (`docs/decisions/2027-01-01-loeschfrist.md`)
 - [ ] Vor dem Teilen des Links: Limit pro IP für Gäste prüfen, Seite auf dem iPhone ansehen und Bildrate messen, einen Split eintragen und wieder löschen (Dima)
-- [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen, Löschfrist festlegen (Dima, Phase 4)
+- [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen (Dima, Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
 - [ ] Strecke und Wasserstellen mit den offiziellen Angaben für 2027 abgleichen, sobald sie da sind. Ändert sich die Strecke, `supabase/functions/phone/routes.ts` nachziehen und `connectiq` neu deployen, sonst fehlen dort Live-Punkte
 - [x] Generalprobe mit langem Lauf Anfang März entfällt (Dima, 29.12.), der Trainingslauf vom 29.12. reicht als Dauertest. Geprobt wird auf einer kurzen Strecke in Barcelona, siehe unten
@@ -30,7 +31,7 @@ In dieser Reihenfolge:
 - [x] Späte Startwelle, vergessener Startknopf und später Zielknopf verfälschten Position, Meldungen und Laufzeit (Prüfung vom 28.12.). Jetzt zählen die gemessenen Zeiten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Wirkt für die Meldungen erst mit neuer Function und neuem Zeitplan, siehe `docs/tasks/DIMA.md`
 - [x] Nach einem Ladefehler kamen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite. Jetzt lädt alles von selbst nach, auch wenn das Handy aus dem Standby kommt
 - [x] Riss die Live-Verbindung ab, blieben Rennen, Uhrdaten, Spots und Pinnwand bis zum Neuladen stehen. Jetzt fragt die Seite von selbst nach (`docs/decisions/2026-12-29-nachladen.md`). Auf echten Handys im Mobilnetz noch nicht erprobt
-- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Wirkt erst mit der Migration, siehe `docs/tasks/DIMA.md`
+- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Die Migration ist seit dem 29.12. eingespielt
 - [x] Fünf kleine Fehler auf schmalen Handys und Android (`docs/decisions/2026-12-29-android.md`). Nur simuliert geprüft
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt
@@ -150,7 +151,8 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] Neues Design: ruhiger, Vorbild apple.com, eigenes Blau, 3D-Ansicht randlos (PR 5, gemergt 22.12., `docs/decisions/2026-12-22-apple-look.md`). Offen: auf einem echten iPhone ansehen
 - [ ] Datenschutz und Impressum: klären, was eine öffentliche Seite mit Live-Standort, Gästen und Turnstile braucht, dann einbauen
   - [x] Seiten `/impressum` und `/datenschutz` mit Links im Footer (PR 7, `docs/decisions/2026-12-22-rechtliches.md`). Ohne `LEGAL_*` zeigen sie Platzhalter und "Entwurf"
-  - [ ] Angaben eintragen und Löschfrist festlegen (Dima). Gelöscht wird mit `purge_guest_data`, die Migration ist noch nicht eingespielt
+  - [x] Löschfrist: 48 Stunden nach dem Rennen (Dima, 01.01.), die Datenbank löscht von selbst (`docs/decisions/2027-01-01-loeschfrist.md`). Die Migration ist noch nicht eingespielt
+  - [ ] Angaben eintragen (Dima)
 - [ ] `phase-2` nach `main` mergen, damit die Production-Adresse den neuen Stand zeigt (PR 1, Dima)
 - [x] Hosting festlegen und `site` in `astro.config.mjs` setzen: Cloudflare Worker `race-tracker` mit statischen Assets (`wrangler.jsonc`), Production aus `main`, andere Branches als Preview unter `<branch>-race-tracker.dmitrij-helmer.workers.dev`
 - [x] Revision vor der Beta: Sicherheit, Logik am Renntag, Texte. Spots nur noch Name und km änderbar, Live-Daten laden auch bei hängendem `load`-Event und nach Netzfehlern, kein Demo-Sprung im Ziel (`docs/decisions/2026-12-02-revision.md`)

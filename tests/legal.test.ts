@@ -9,7 +9,6 @@ const full = {
   LEGAL_EMAIL: "mail@example.com",
   LEGAL_PHONE: "000",
   LEGAL_AUTHORITY: "Behörde",
-  LEGAL_RETENTION: "4 Wochen",
 };
 
 describe("legalDetails", () => {

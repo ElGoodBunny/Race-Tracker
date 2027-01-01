@@ -13,7 +13,6 @@ const buildEnv: Record<string, string | undefined> = {
   LEGAL_EMAIL: import.meta.env.LEGAL_EMAIL,
   LEGAL_PHONE: import.meta.env.LEGAL_PHONE,
   LEGAL_AUTHORITY: import.meta.env.LEGAL_AUTHORITY,
-  LEGAL_RETENTION: import.meta.env.LEGAL_RETENTION,
 };
 
 export function legalDetails(env = buildEnv) {
@@ -26,8 +25,6 @@ export function legalDetails(env = buildEnv) {
     phone: value(env.LEGAL_PHONE),
     /** Data protection authority of the federal state Dima lives in. */
     authority: value(env.LEGAL_AUTHORITY),
-    /** How long entries and guest accounts stay after a race, as in "4 Wochen". */
-    retention: value(env.LEGAL_RETENTION),
   };
 }
 
