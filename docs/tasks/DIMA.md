@@ -26,7 +26,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das ändert das echte Projekt. Ohne sie wirkt die Bremse nicht, die Seite läuft aber unverändert weiter
 - Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie mit einer echten Gast-Anmeldung. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Abschalten geht jederzeit, das SQL dafür steht in `docs/decisions/2026-12-29-gastkonten-bremse.md`
 - Hängt an Paket: keins, `docs/decisions/2026-12-29-gastkonten-bremse.md`
-- Antwort:
+- Antwort: Ja, 29.12.2026 im Chat. Am selben Abend eingespielt und geprüft
 
 ### 29.12.2026 Zehn Minuten an einem Android-Handy
 - Was: Acht kurze Punkte auf der Vorschau von `phase-2`, die Liste steht in `docs/decisions/2026-12-29-android.md`
