@@ -11,11 +11,6 @@ function fakeClient(writeError?: Row) {
   const calls: { op: string; table: string; row?: unknown; arg?: unknown }[] = [];
   const result = () => Promise.resolve({ data: null, error: writeError ?? null });
   const client = {
-    auth: {
-      async signOut(arg: unknown) {
-        calls.push({ op: "signOut", table: "", arg });
-      },
-    },
     from(table: string) {
       return {
         insert(row: Row) {
@@ -75,11 +70,6 @@ describe("addSpot and deleteSpot", () => {
   it("turns the spot limit into the known text", async () => {
     const { client } = fakeClient({ code: "P0001", message: "spot limit reached" });
     expect(await addSpot(client, SLUG, "Vierter", 5)).toEqual({ error: "Mehr als 3 Spots gehen nicht. Lösch einen, dann klappt es." });
-  });
-  it("without a profile the account is gone and the session goes too (docs/decisions/2027-01-01-loeschfrist.md)", async () => {
-    const { client, calls } = fakeClient({ code: "P0001", message: "profile required" });
-    expect(await addSpot(client, SLUG, "Port Vell", 23.7)).toEqual({ error: "Setz zuerst deinen Namen." });
-    expect(calls).toContainEqual({ op: "signOut", table: "", arg: { scope: "local" } });
   });
   it("turns a km behind the finish into the known text", async () => {
     const { client } = fakeClient({ code: "23514", message: "km beyond race distance" });

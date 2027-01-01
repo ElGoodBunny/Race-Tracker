@@ -133,7 +133,7 @@ describe("guestStore", () => {
     for (const event of ["INITIAL_SESSION", "TOKEN_REFRESHED", "SIGNED_IN", "USER_UPDATED"]) auth(event);
     expect(store.get()?.name).toBe("Alex");
     auth("SIGNED_OUT");
-    // At once, the page looks right after its write. The listeners come later, outside of supabase-js.
+    // At once, the form asks for a new sign-in. The listeners come later, outside of supabase-js.
     expect(store.get()).toBeNull();
     expect(seen).toEqual([]);
     await flush();

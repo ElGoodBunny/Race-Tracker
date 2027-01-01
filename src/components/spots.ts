@@ -2,6 +2,7 @@
 import type { CourseData } from "../lib/course";
 import { landmarkNear } from "../lib/course";
 import { fmtClock, fmtIn, fmtKm } from "../lib/format";
+import { NAME_FIRST } from "../lib/live/errors";
 import { guestStore, mayWrite } from "../lib/live/page";
 import type { LiveEstimate } from "../lib/live/live-estimate";
 import { addSpot, checkSpotKm, checkSpotName, deleteSpot, isMine, spotEta, type RacePlan } from "../lib/live/spots";
@@ -183,8 +184,8 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     setBusy(true);
     const r = await addSpot(db, slug, name, km);
     setBusy(false);
-    // The account is gone, dropGoneGuest has signed out.
-    if (r.error && !guests.get()) return prompt.open(() => save(name, km));
+    // The page knows a name, the database does not: the account may be gone, see becomeGuest.
+    if (r.error === NAME_FIRST) return prompt.open(() => save(name, km));
     if (r.error) return fieldErr(nameInput, nameErr, r.error);
     nameInput.value = "";
   }

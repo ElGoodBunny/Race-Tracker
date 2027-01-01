@@ -27,7 +27,8 @@ Für Barcelona heißt das: Kommt Dima am 14.03.2027 gegen 12 Uhr ins Ziel, ist a
 - **Das lässt sich nicht umkehren.** Wer die Pinnwand als Erinnerung behalten will, sichert sie vorher, zum Beispiel mit Bildschirmfotos
 - Wer nicht in `admins` oder `race_crew` steht, zählt als Gast, auch mit Google-Anmeldung. Wer aus der Crew genommen wurde, auch. Die offiziellen Zeiten so einer Person bleiben mit Namen stehen
 - Ohne eingetragenes Ziel läuft die Frist ab der siebten Stunde nach dem Start, das ist ein paar Stunden später als ab dem echten Ziel
-- Lässt jemand die Seite über das Löschen hinweg offen, kennt sie das alte Konto noch. Beim nächsten Eintrag meldet die Datenbank, dass es kein Profil gibt. Die Seite meldet den Gast dann ab und fragt mit dem alten Namen im Feld noch einmal nach, danach geht der Eintrag mit einem neuen Konto raus (`dropGoneGuest` in `src/lib/live/guest.ts`, `e2e/gone-guest.e2e.ts`)
+- Lässt jemand die Seite über das Löschen hinweg offen, kennt sie das alte Konto noch. Beim nächsten Eintrag meldet die Datenbank, dass es kein Profil gibt, und die Seite fragt mit dem alten Namen im Feld noch einmal nach. Erst wenn sich der Name nicht speichern lässt, weil das Konto fehlt, meldet sie den Gast ab und neu an (`becomeGuest` in `src/lib/live/guest.ts`, `e2e/gone-guest.e2e.ts`). Das fehlende Profil allein reicht nicht als Beweis: Dieselbe Meldung kommt, wenn sich eine gültige Sitzung gerade nicht erneuern lässt, und dann verlöre der Gast seine Einträge und Dima die Knöpfe
+- Nur "Meldungen einschalten" fragt nicht nach. Mit einem gelöschten Konto scheitert es, bis die alte Sitzung nach etwa einer Stunde abläuft oder der Gast etwas schreibt. Nach dem Rennen kommen keine Meldungen mehr, es träfe also nur jemanden, der gleich zum nächsten Rennen wechselt
 - Die Frist zählt ab `created_at`. Ein Eintrag mit einem Datum in der Zukunft bliebe bis 48 Stunden nach diesem Datum liegen. Gäste können das Datum nicht setzen, und am 01.01. gab es keinen solchen Eintrag
 - Was Supabase und Cloudflare selbst protokollieren, löschen sie nach eigenen Fristen. Das Anmeldeprotokoll in der Datenbank (`auth.audit_log_entries`) ist leer, nachgesehen am 01.01.
 
@@ -46,7 +47,7 @@ where jobid = (select jobid from cron.job where jobname = 'purge_guest_data') or
 ## Einspielen
 Nur `20270101000000_guest_data_48h.sql`. Die Migration `20261223000000_purge_guest_data.sql` war nie eingespielt und wird übersprungen. Erst die Datenbank, dann die Seite: Der neue Satz auf `/datenschutz` stimmt erst, wenn die Löschung läuft.
 
-Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen. Hamburg ist seit dem 27.10.2026 über der Frist, alles von dort ginge also sofort. Am 01.01. nachgesehen: Es gibt dort keine Einträge und keine Konten von davor. Direkt vor dem Einspielen noch einmal zählen:
+Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen. Hamburg ist seit dem 27.10.2026 über der Frist. Von dort ginge also sofort alles, was älter als 48 Stunden ist, samt den Konten dazu. Am 01.01. nachgesehen: Es gibt dort keine Einträge und keine Konten von davor. Direkt vor dem Einspielen noch einmal zählen, nur bei fünf Nullen geht sicher nichts verloren:
 ```sql
 select (select count(*) from public.messages where race_slug = 'hamburg-2026') as nachrichten,
   (select count(*) from public.spots where race_slug = 'hamburg-2026') as spots,
