@@ -194,12 +194,13 @@ export function budgetLines(m: { sceneGzip: number | null; treesGzip: number | n
 
 /**
  * SQL for the row in public.races and its weather point. Throws instead of writing an unchecked value.
- * Run again it corrects only the planned start: the page, the server and the settings count from it, and an old one
- * stays unnoticed. Name, bib, block and target keep what Dima has set.
+ * Run again it corrects only the planned start and the race day: the page, the server and the settings count from them,
+ * and an old one stays unnoticed. Name, bib, block and target keep what Dima has set.
  */
 export function raceRowSql(race: {
   slug: string;
   runner: string;
+  date: string;
   plannedStart: string;
   targetSec: number;
   bib?: string;
@@ -212,11 +213,12 @@ export function raceRowSql(race: {
   for (const [name, v] of Object.entries({ targetSec: race.targetSec, distanceKm: race.distanceKm, n, s, w, e })) {
     if (!isNum(v)) throw new Error(`${name} ist keine endliche Zahl`);
   }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(race.date)) throw new Error(`date ist kein Tag: ${race.date}`);
   const text = (v: string | undefined) => (v === undefined ? "null" : `'${v.replaceAll("'", "''")}'`);
   const mid = (a: number, b: number) => Math.round(((a + b) / 2) * 1e4) / 1e4;
-  return `insert into public.races (slug, runner_name, planned_start, target_sec, bib, start_block, distance_km)
-values (${text(race.slug)}, ${text(race.runner)}, ${text(race.plannedStart)}, ${race.targetSec}, ${text(race.bib)}, ${text(race.block)}, ${race.distanceKm})
-on conflict (slug) do update set planned_start = excluded.planned_start;
+  return `insert into public.races (slug, runner_name, planned_start, race_day, target_sec, bib, start_block, distance_km)
+values (${text(race.slug)}, ${text(race.runner)}, ${text(race.plannedStart)}, ${text(race.date)}, ${race.targetSec}, ${text(race.bib)}, ${text(race.block)}, ${race.distanceKm})
+on conflict (slug) do update set planned_start = excluded.planned_start, race_day = excluded.race_day;
 update public.races set weather_lat = ${mid(n, s)}, weather_lng = ${mid(w, e)} where slug = ${text(race.slug)};`;
 }
 
@@ -250,7 +252,7 @@ export function reportText(r: {
   const dima = [
     r.sql === null
       ? `- kein SQL: ${red?.name ?? "strecke"} rot`
-      : `- Zeile in \`public.races\` anlegen. Die zweite Anweisung braucht die Migration \`20261125000000_weather.sql\`:\n\`\`\`sql\n${r.sql}\n\`\`\``,
+      : `- Zeile in \`public.races\` anlegen. Die erste Anweisung braucht die Migration \`20270101000000_guest_data_48h.sql\`, die zweite \`20261125000000_weather.sql\`:\n\`\`\`sql\n${r.sql}\n\`\`\``,
     ...(r.routesChanged ? ["- Edge Function `phone` neu deployen, ohne JWT-Prüfung (`docs/decisions/2026-12-02-handy-quelle.md`). Die Streckenkopie hat sich geändert"] : []),
     ...(r.routesChanged || r.racesChanged
       ? ["- Edge Function `milestones` neu deployen, ohne JWT-Prüfung (`docs/tasks/081-claude-gaeste-push.md`). Sie liest die Streckenkopie und `supabase/functions/milestones/races.ts`"]

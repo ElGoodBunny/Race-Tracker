@@ -21,6 +21,13 @@ So gehst du damit um:
 ## Einträge
 Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in `docs/ROADMAP.md`, Stand 18.12.2026. Ist einer davon längst erledigt, reicht "erledigt" mit Datum.
 
+### 01.01.2027 Automatisches Löschen nach 48 Stunden einschalten
+- Was: Dein Go für die Migration `20270101000000_guest_data_48h.sql` am echten Supabase-Projekt
+- Warum: Das ändert das echte Projekt, und was gelöscht ist, kommt nicht zurück. Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen und leert, was von Hamburg übrig ist. Das ist nichts, nachgesehen am 01.01., und direkt davor wird noch einmal gezählt. Für Barcelona löscht sie zum ersten Mal am 16.03.2027
+- Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Anhalten geht jederzeit, das SQL dafür steht in `docs/decisions/2027-01-01-loeschfrist.md`
+- Hängt an Paket: keins, `docs/decisions/2027-01-01-loeschfrist.md`
+- Antwort: Ja, 01.01.2027 auf der Karte im Chat. Eingespielt und geprüft, der erste Lauf um 15:45 Uhr hat nichts gelöscht
+
 ### 29.12.2026 Bremse gegen viele neue Gastkonten einspielen
 - Was: Dein Go für die Migration `20261229000000_guest_account_surge.sql` am echten Supabase-Projekt
 - Warum: Das ändert das echte Projekt. Ohne sie wirkt die Bremse nicht, die Seite läuft aber unverändert weiter
@@ -66,7 +73,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das ändert das echte Projekt. Die neue Seite rechnet mit der ersten Migration, und die Regel gegen Spam wirkt erst mit den letzten beiden
 - Optionen mit Empfehlung: A, Claude spielt nach deinem Go alles ein und prüft es. B, du machst es im Dashboard. Empfehlung: A. Vorher einmal `select count(*) from public.messages where created_at > now();` ansehen, dasselbe für `spots` und `checkpoints`: Einträge mit falschem Datum bleiben sonst stehen
 - Hängt an Paket: 081, Merge nach `main`
-- Antwort: Ja, 23.12.2026 im Chat. Eingespielt sind push, guest_created_at und guest_writes, deployt sind `connectiq` und `milestones`. Offen ist `20261223000000_purge_guest_data.sql`, gebraucht erst zum Löschen nach dem Rennen
+- Antwort: Ja, 23.12.2026 im Chat. Eingespielt sind push, guest_created_at und guest_writes, deployt sind `connectiq` und `milestones`. `20261223000000_purge_guest_data.sql` ist durch die Migration vom 01.01.2027 ersetzt
 
 ### 23.12.2026 Wer löscht am Renntag eine falsche Sichtung?
 - Was: Fehlen Daten der Uhr, versetzt eine falsche Sichtung den Läufer für alle. Löschen kann sie bisher nur ein Admin, und der läuft
@@ -80,7 +87,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Deine Adresse gehört nicht ins öffentliche Repo. Bis dahin zeigen beide Seiten Platzhalter und "Entwurf"
 - Optionen mit Empfehlung: Frist nach deinem Wunsch, die Function `purge_guest_data` löscht auf Zuruf
 - Hängt an Paket: Roadmap, Phase 4
-- Antwort:
+- Antwort: "Löschfrist ist 48 Stunden" (Dima, 01.01.2027 im Chat), gebaut siehe `docs/decisions/2027-01-01-loeschfrist.md`. Die Angaben sind noch offen
 
 ### 23.12.2026 Ansehen auf dem iPhone
 - Was: Auf der Vorschau von `phase-2` prüfen: Zentrieren, ob die Karte flüssig läuft, und die Fahrt an der Sagrada Família bei 10×. Dort steht der Boden rund 7 s fast still

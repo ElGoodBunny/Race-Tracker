@@ -255,9 +255,9 @@ describe("budgetLines", () => {
 describe("raceRowSql", () => {
   it("writes the row and the weather point for Barcelona", () => {
     expect(raceRowSql(barcelona)).toBe(
-      `insert into public.races (slug, runner_name, planned_start, target_sec, bib, start_block, distance_km)
-values ('barcelona-2027', 'Dima', '2027-03-14T07:30:00Z', 13500, null, null, 42.195)
-on conflict (slug) do update set planned_start = excluded.planned_start;
+      `insert into public.races (slug, runner_name, planned_start, race_day, target_sec, bib, start_block, distance_km)
+values ('barcelona-2027', 'Dima', '2027-03-14T07:30:00Z', '2027-03-14', 13500, null, null, 42.195)
+on conflict (slug) do update set planned_start = excluded.planned_start, race_day = excluded.race_day;
 update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug = 'barcelona-2027';`,
     );
   });
@@ -274,6 +274,7 @@ update public.races set weather_lat = 41.3986, weather_lng = 2.1843 where slug =
 
   it("throws instead of writing an unchecked value", () => {
     expect(() => raceRowSql({ ...barcelona, slug: "x'; drop table races; --" })).toThrow();
+    expect(() => raceRowSql({ ...barcelona, date: "14.03.2027" })).toThrow();
     expect(() => raceRowSql({ ...barcelona, distanceKm: NaN })).toThrow();
     expect(() => raceRowSql({ ...barcelona, targetSec: Infinity })).toThrow();
     expect(() => raceRowSql({ ...barcelona, course: { bounds: { ...barcelona.course.bounds, n: undefined } } })).toThrow();
@@ -349,6 +350,7 @@ describe("reportText", () => {
   it("shows the SQL and the migration it needs", () => {
     expect(report()).toContain(raceRowSql(barcelona));
     expect(report()).toContain("20261125000000_weather.sql");
+    expect(report()).toContain("20270101000000_guest_data_48h.sql");
   });
 
   it("gives no SQL after a red strecke", () => {

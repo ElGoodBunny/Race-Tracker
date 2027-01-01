@@ -11,6 +11,7 @@ const SLUG = "barcelona-2027";
 /** Channel and loads, enough of supabase-js for subscribeRace. subscribe() reports SUBSCRIBED at once. */
 function fakeClient(opts: { session?: string | null; profiles?: Record<string, string> } = {}) {
   const calls = { channel: 0, removeChannel: 0, getSession: 0 };
+  const authEvents: ((event: string) => void)[] = [];
   const empty = { data: [], error: null };
   const query = () => {
     const q = {
@@ -44,9 +45,12 @@ function fakeClient(opts: { session?: string | null; profiles?: Record<string, s
         calls.getSession++;
         return { data: { session: opts.session ? { user: { id: opts.session } } : null }, error: null };
       },
+      onAuthStateChange(cb: (event: string) => void) {
+        authEvents.push(cb);
+      },
     },
   };
-  return { client: client as unknown as SupabaseClient, calls };
+  return { client: client as unknown as SupabaseClient, calls, auth: (event: string) => authEvents.forEach((cb) => cb(event)) };
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -118,6 +122,22 @@ describe("guestStore", () => {
     store.set({ id: "u2", name: "Sina B." });
     expect(seen).toEqual(["Sina"]);
     expect(guestStore(client).get()).toEqual({ id: "u2", name: "Sina B." });
+  });
+
+  it("forgets the guest when the session ends, and nobody else", async () => {
+    const { client, auth } = fakeClient({ session: "u1", profiles: { u1: "Alex" } });
+    const store = guestStore(client);
+    await store.load();
+    const seen: (string | null)[] = [];
+    store.on((g) => seen.push(g?.name ?? null));
+    for (const event of ["INITIAL_SESSION", "TOKEN_REFRESHED", "SIGNED_IN", "USER_UPDATED"]) auth(event);
+    expect(store.get()?.name).toBe("Alex");
+    auth("SIGNED_OUT");
+    // At once, the form asks for a new sign-in. The listeners come later, outside of supabase-js.
+    expect(store.get()).toBeNull();
+    expect(seen).toEqual([]);
+    await flush();
+    expect(seen).toEqual([null]);
   });
 
   it("does not let a late load overwrite a guest set in the meantime", async () => {

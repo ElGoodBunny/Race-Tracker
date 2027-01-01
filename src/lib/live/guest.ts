@@ -66,12 +66,21 @@ export async function ensureSession(client: SupabaseClient, captchaToken?: strin
 
 /** Signs in anonymously if there is no session yet, then saves the name. */
 export async function becomeGuest(client: SupabaseClient, name: string, captchaToken?: string): Promise<{ guest: Guest } | { error: string }> {
-  const session = await ensureSession(client, captchaToken);
+  const save = (id: string) => client.from("profiles").upsert({ id, display_name: name });
+  let session = await ensureSession(client, captchaToken);
   if ("error" in session) return session;
-  const { id } = session;
-  const { error } = await client.from("profiles").upsert({ id, display_name: name });
+  let { error } = await save(session.id);
+  // There is no account behind the session any more: the database deletes it 48 hours after the race
+  // (docs/decisions/2027-01-01-loeschfrist.md), and a page that is still open goes on with it. Only this error proves it.
+  // "profile required" also comes when the session could not be renewed just now, and that account must not be lost.
+  if (error?.code === "23503") {
+    await client.auth.signOut({ scope: "local" });
+    session = await ensureSession(client, captchaToken);
+    if ("error" in session) return session;
+    ({ error } = await save(session.id));
+  }
   if (error) return { error: errorText(error) };
-  return { guest: { id, name } };
+  return { guest: { id: session.id, name } };
 }
 
 export async function postMessage(client: SupabaseClient, slug: string, body: string): Promise<Result> {
