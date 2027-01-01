@@ -12,7 +12,7 @@ import type { Details } from "../details";
 import { watchOnScreen } from "../on-screen";
 import type { SceneData } from "../osm";
 import { createActors } from "./actors";
-import { DRAG_PX, createFollowGesture } from "./gesture";
+import { DRAG_PX, createMapGesture, type GestureResult } from "./gesture";
 import { FLAT_TILT, FOV_DEG, LOOK_AHEAD_M, OVERVIEW_MARGIN, OVERVIEW_TILT, cameraPosition, createRig, depthOf, ease, figureScale, fitOverview, freeTilt, FREE_OUT, pinScale, turnToward, viewFrame, type Insets, type Mode, type Pose } from "./camera";
 import type { Frame, Layer, SpotState, Tokens } from "./layer";
 import { createCity, createRibbon, createSeaRails, CITY_TOKENS, FINE_UNTIL_M, RIBBON_M, type CityColors } from "./scene";
@@ -137,6 +137,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   controls.enableDamping = true;
   controls.minDistance = 60;
   controls.screenSpacePanning = false;
+  // MapControls sets "none" here. A finger up or down scrolls the page, the map gets the rest (gesture.ts).
+  canvas.style.touchAction = "pan-y";
   /** Where the free camera may look: the box around the course. Any height, a landmark lifts the target. */
   const area = new Box3().setFromPoints(track.xy.map(([x, y]) => new Vector3(...toThree(x, y))));
   area.min.y = -Infinity;
@@ -174,7 +176,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   }
 
   const state = () => o.onState?.({ mode: rig.mode, free: rig.free });
-  // Any touch takes the camera from the rig. No automatic return, the page highlights "Zentrieren" instead.
+  // Whoever moves the map takes the camera from the rig. No automatic return, the page highlights "Zentrieren" instead.
   const onGrab = () => {
     dolly = null;
     if (rig.free) return;
@@ -182,14 +184,14 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     state();
   };
   controls.addEventListener("start", onGrab);
-  // Touch while following (gesture.ts): two fingers zoom the follow distance, one finger takes the camera
-  // only once it really moves. Until then MapControls does not see the fingers, so a pinch or a tap leaves the rig in charge.
-  const gesture = createFollowGesture();
+  // MapControls sees a finger only once gesture.ts hands it over. Until then a swipe over the map, a tap or a pinch
+  // while following leaves the rig in charge.
+  const gesture = createMapGesture();
   const doc = canvas.ownerDocument;
   let handing = false;
   const following = () => rig.mode === "follow" && !rig.free;
-  // Taps (docs/tasks/034-claude-karte.md). Registered before onTouchDown, which stops touch events while following,
-  // and skips the pointerdown that onTouchMove sends when it hands a finger to MapControls.
+  // Taps (docs/tasks/034-claude-karte.md). Registered before onTouchDown, which stops touch events,
+  // and skips the pointerdown that onGesture sends when it hands a finger to MapControls.
   const TAP_MS = 500;
   const taps = new Map<number, { x: number; y: number; t: number }>();
   let tapSpoiled = false;
@@ -216,32 +218,41 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   doc.addEventListener("pointercancel", onTapUp);
   const ray = new Raycaster();
   const ground = new Plane(new Vector3(0, 1, 0), 0);
-  // On the document in the capture phase, so it runs before MapControls' listener on the canvas in every browser.
-  const onTouchDown = (e: PointerEvent) => {
-    if (handing || e.target !== canvas || e.pointerType !== "touch" || (!gesture.active && !following())) return;
-    e.stopImmediatePropagation();
-    gesture.down(e.pointerId, e.clientX, e.clientY);
-  };
-  const onTouchMove = (e: PointerEvent) => {
-    const r = gesture.move(e.pointerId, e.clientX, e.clientY);
+  const onGesture = (r: GestureResult, pointerType: string) => {
     if (r.type === "zoom" && following()) {
       rig.zoom(r.factor);
       dirty = true;
-    } else if (r.type === "drag") {
+    } else if (r.type === "hand") {
       onGrab();
-      // MapControls takes this finger over from here, as if it had just touched down.
+      // MapControls takes these fingers over from here, as if they had just touched down.
       handing = true;
-      const { pointerId, pointerType, clientX, clientY, isPrimary } = e;
-      // `view`: without it pageX/pageY ignore the scroll offset, and MapControls pans the map by it on the next move.
-      canvas.dispatchEvent(new PointerEvent("pointerdown", { view: doc.defaultView, pointerId, pointerType, clientX, clientY, isPrimary, button: 0, buttons: 1, bubbles: true }));
+      for (const { id: pointerId, x: clientX, y: clientY } of r.fingers) {
+        // `view`: without it pageX/pageY ignore the scroll offset, and MapControls pans the map by it on the next move.
+        canvas.dispatchEvent(new PointerEvent("pointerdown", { view: doc.defaultView, pointerId, pointerType, clientX, clientY, button: 0, buttons: 1, bubbles: true }));
+      }
       handing = false;
     }
   };
+  // Fingers and pens, both scroll the page. On the document in the capture phase, so it runs before MapControls' listener on the canvas in every browser.
+  const onTouchDown = (e: PointerEvent) => {
+    if (handing || e.target !== canvas || e.pointerType === "mouse") return;
+    e.stopImmediatePropagation();
+    // The first finger on the glass: whatever is still noted here never got its pointerup (seen on iOS).
+    if (e.isPrimary) gesture.reset();
+    onGesture(gesture.down(e.pointerId, e.clientX, e.clientY, following()), e.pointerType);
+  };
+  const onTouchMove = (e: PointerEvent) => onGesture(gesture.move(e.pointerId, e.clientX, e.clientY), e.pointerType);
   const onTouchUp = (e: PointerEvent) => gesture.up(e.pointerId);
+  // iOS scrolls the page with "pan-y" also when the finger started sideways (webkit.org/b/232545) or a second one is
+  // down. Only a prevented touchmove stops that, and it comes after the pointermove of the same step.
+  const onTouchScroll = (e: TouchEvent) => {
+    if (gesture.taken && e.cancelable) e.preventDefault();
+  };
   doc.addEventListener("pointerdown", onTouchDown, { capture: true });
   doc.addEventListener("pointermove", onTouchMove);
   doc.addEventListener("pointerup", onTouchUp);
   doc.addEventListener("pointercancel", onTouchUp);
+  canvas.addEventListener("touchmove", onTouchScroll, { passive: false });
   const onControlsChange = () => (dirty = true);
   controls.addEventListener("change", onControlsChange);
 
@@ -482,6 +493,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       doc.removeEventListener("pointermove", onTouchMove);
       doc.removeEventListener("pointerup", onTouchUp);
       doc.removeEventListener("pointercancel", onTouchUp);
+      canvas.removeEventListener("touchmove", onTouchScroll);
       controls.removeEventListener("change", onControlsChange);
       controls.dispose();
       for (const l of layers) {
