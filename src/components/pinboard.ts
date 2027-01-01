@@ -105,6 +105,8 @@ export async function startPinboard(root: HTMLElement): Promise<void> {
     setBusy(true);
     const r = await postMessage(db, slug, body);
     setBusy(false);
+    // The account is gone, dropGoneGuest has signed out.
+    if (r.error && !guests.get()) return prompt.open(() => send(body));
     if (r.error) return fieldErr(msgText, msgErr, r.error);
     if (msgText.value.trim() === body || checkBody(msgText.value) === body) msgText.value = "";
   }

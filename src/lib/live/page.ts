@@ -75,6 +75,14 @@ export function guestStore(client: SupabaseClient): GuestStore {
   let touched = false;
   let loading: Promise<Guest | null> | null = null;
   const listeners = new Set<(g: Guest | null) => void>();
+  // The session ended without a reload: the account is gone (dropGoneGuest), or the server refused to renew it.
+  client.auth.onAuthStateChange((event) => {
+    if (event !== "SIGNED_OUT") return;
+    touched = true;
+    guest = null;
+    // A tick later, as in settings.ts: a listener may ask the database, and supabase-js is still busy with the session.
+    setTimeout(() => listeners.forEach((l) => l(guest)), 0);
+  });
   const store: GuestStore = {
     get: () => guest,
     load() {

@@ -64,18 +64,30 @@ export async function ensureSession(client: SupabaseClient, captchaToken?: strin
   return { id: res.data.session.user.id };
 }
 
+/**
+ * 48 hours after the race the database deletes the accounts of the guests (docs/decisions/2027-01-01-loeschfrist.md), and
+ * a page that is still open goes on with the old one. The page knows a name but the database no profile: then the session
+ * goes, guestStore forgets the guest, and the page asks for the name and signs in again.
+ */
+export async function dropGoneGuest(client: SupabaseClient, error: { message: string } | null): Promise<void> {
+  if (error?.message === "profile required") await client.auth.signOut({ scope: "local" });
+}
+
 /** Signs in anonymously if there is no session yet, then saves the name. */
 export async function becomeGuest(client: SupabaseClient, name: string, captchaToken?: string): Promise<{ guest: Guest } | { error: string }> {
   const session = await ensureSession(client, captchaToken);
   if ("error" in session) return session;
   const { id } = session;
   const { error } = await client.from("profiles").upsert({ id, display_name: name });
+  // No account behind the session any more, see dropGoneGuest. The next try gets a new one.
+  if (error?.code === "23503") await client.auth.signOut({ scope: "local" });
   if (error) return { error: errorText(error) };
   return { guest: { id, name } };
 }
 
 export async function postMessage(client: SupabaseClient, slug: string, body: string): Promise<Result> {
   const { error } = await client.from("messages").insert({ race_slug: slug, body });
+  await dropGoneGuest(client, error);
   return written(error);
 }
 

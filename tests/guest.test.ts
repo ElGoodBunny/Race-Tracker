@@ -25,6 +25,11 @@ function fakeClient(opts: { session?: string | null; sessionError?: Row; profile
         session = "new-user";
         return { data: { session: { user: { id: session } }, user: { id: session } }, error: null };
       },
+      async signOut(arg?: unknown) {
+        calls.push({ op: "signOut", arg });
+        session = null;
+        return { error: null };
+      },
     },
     from(table: string) {
       return {
@@ -120,6 +125,30 @@ describe("becomeGuest", () => {
     const { client, calls } = fakeClient({ signInError: { code: "captcha_failed", message: "captcha protection: request disallowed" } });
     expect(await becomeGuest(client, "Anna")).toEqual({ error: "Die Prüfung gegen Bots hat nicht geklappt. Bitte nochmal versuchen." });
     expect(calls.some((c) => c.op === "upsert")).toBe(false);
+  });
+});
+
+// 48 hours after the race the accounts go (docs/decisions/2027-01-01-loeschfrist.md), an open page still has the session.
+describe("gelöschtes Konto", () => {
+  const LOCAL = { op: "signOut", arg: { scope: "local" } };
+  it("Nachricht ohne Profil: die Sitzung geht, damit die Seite wieder nach dem Namen fragt", async () => {
+    const { client, calls } = fakeClient({ session: "u1", writeError: { code: "P0001", message: "profile required" } });
+    expect(await postMessage(client, SLUG, "Glückwunsch")).toEqual({ error: "Setz zuerst deinen Namen." });
+    expect(calls).toContainEqual(LOCAL);
+  });
+  it("Name ohne Konto: die Sitzung geht, der nächste Versuch meldet neu an", async () => {
+    const { client, calls } = fakeClient({ session: "u1", writeError: { code: "23503", message: 'violates foreign key constraint "profiles_id_fkey"' } });
+    expect(await becomeGuest(client, "Anna", "tok")).toEqual({ error: "Speichern hat nicht geklappt. Bitte nochmal versuchen." });
+    expect(calls).toContainEqual(LOCAL);
+    await becomeGuest(client, "Anna", "tok");
+    expect(calls.filter((c) => c.op === "signInAnonymously")).toHaveLength(1);
+  });
+  it("jeder andere Fehler lässt die Sitzung in Ruhe, ohne sie könnte der Gast seine Einträge nicht mehr löschen", async () => {
+    for (const writeError of [{ code: "P0001", message: "rate limit exceeded" }, { code: "23503", message: 'violates foreign key constraint "messages_race_slug_fkey"' }, { message: "Failed to fetch" }]) {
+      const { client, calls } = fakeClient({ session: "u1", writeError });
+      await postMessage(client, SLUG, "Hopp");
+      expect(calls.some((c) => c.op === "signOut"), writeError.message).toBe(false);
+    }
   });
 });
 

@@ -2,6 +2,7 @@
 // Author name and owner are set by the database, never by the client. Security comes from RLS.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { estimate, type Checkpoint, type Estimate, type RaceState } from "../estimate";
+import { dropGoneGuest } from "./guest";
 import { written, type CheckpointRow, type RaceRow, type SpotRow } from "./supabase";
 
 /** Same limit as the check on spots.name. */
@@ -32,6 +33,7 @@ export function checkSpotKm(raw: number | string, distanceKm: number): { km: num
 
 export async function addSpot(client: SupabaseClient, slug: string, name: string, km: number): Promise<Result> {
   const { error } = await client.from("spots").insert({ race_slug: slug, name, km });
+  await dropGoneGuest(client, error);
   return written(error);
 }
 

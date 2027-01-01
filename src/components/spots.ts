@@ -183,6 +183,8 @@ export async function startSpots(root: HTMLElement): Promise<void> {
     setBusy(true);
     const r = await addSpot(db, slug, name, km);
     setBusy(false);
+    // The account is gone, dropGoneGuest has signed out.
+    if (r.error && !guests.get()) return prompt.open(() => save(name, km));
     if (r.error) return fieldErr(nameInput, nameErr, r.error);
     nameInput.value = "";
   }
