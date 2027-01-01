@@ -31,10 +31,11 @@ In dieser Reihenfolge:
 - [x] Späte Startwelle, vergessener Startknopf und später Zielknopf verfälschten Position, Meldungen und Laufzeit (Prüfung vom 28.12.). Jetzt zählen die gemessenen Zeiten (`docs/decisions/2026-12-28-start-ziel-gemessen.md`). Wirkt für die Meldungen erst mit neuer Function und neuem Zeitplan, siehe `docs/tasks/DIMA.md`
 - [x] Nach einem Ladefehler kamen Rennen, Spots, Pinnwand und Zwischenzeiten erst beim Neuladen der Seite. Jetzt lädt alles von selbst nach, auch wenn das Handy aus dem Standby kommt
 - [x] Riss die Live-Verbindung ab, blieben Rennen, Uhrdaten, Spots und Pinnwand bis zum Neuladen stehen. Jetzt fragt die Seite von selbst nach (`docs/decisions/2026-12-29-nachladen.md`). Auf echten Handys im Mobilnetz noch nicht erprobt
-- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Die Migration ist seit dem 29.12. eingespielt
+- [x] Massenhaft neue Gastkonten konnten die Pinnwand fluten. Jetzt nimmt die Datenbank höchstens 300 neue Gäste pro Stunde und 1000 pro Tag an (`docs/decisions/2026-12-29-gastkonten-bremse.md`). Am echten Supabase seit dem 29.12. aktiv
 - [x] Fünf kleine Fehler auf schmalen Handys und Android (`docs/decisions/2026-12-29-android.md`). Nur simuliert geprüft
 - [x] Die Spotliste wurde alle 15 s neu gebaut, dabei ging der Tastaturfokus verloren. Zeilen bleiben jetzt stehen (`src/components/row-list.ts`)
 - [x] Zentrieren ging auf dem iPhone nicht (PR 10). Am echten iPhone noch nicht bestätigt
+- [x] Am Handy blieb die Seite an der 3D-Karte hängen. Jetzt scrollt ein Finger hoch oder runter die Seite (`docs/decisions/2027-01-01-scrollen-auf-der-karte.md`). Auf echten Handys noch nicht geprüft
 - [x] Die Figur blieb in 3D bei km 34 stehen, Bäume standen auf der Straße (PR 12 und Nacharbeit vom 23.12.)
 - [ ] Im Demo-Lauf steht der Boden an der Sagrada Família bei 10× rund 7 s fast still. Dima hat am 23.12. die höhere Kamera gewählt, seitdem verdecken ihn die Häuser nie mehr ganz (PR 19, `docs/decisions/2026-12-23-wahrzeichen-detail.md`). Langsam bleibt der Boden, weil die Kamera weit weg steht, damit die ganze Kirche ins Bild passt. Dima schaut auf dem iPhone, ob das stört
 

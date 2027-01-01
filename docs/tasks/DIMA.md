@@ -33,7 +33,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das ändert das echte Projekt. Ohne sie wirkt die Bremse nicht, die Seite läuft aber unverändert weiter
 - Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie mit einer echten Gast-Anmeldung. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Abschalten geht jederzeit, das SQL dafür steht in `docs/decisions/2026-12-29-gastkonten-bremse.md`
 - Hängt an Paket: keins, `docs/decisions/2026-12-29-gastkonten-bremse.md`
-- Antwort: Ja, 29.12.2026 auf der Karte im Chat. Eingespielt und geprüft
+- Antwort: Ja, 29.12.2026 im Chat. Am selben Abend eingespielt und geprüft
 
 ### 29.12.2026 Zehn Minuten an einem Android-Handy
 - Was: Acht kurze Punkte auf der Vorschau von `phase-2`, die Liste steht in `docs/decisions/2026-12-29-android.md`
@@ -94,7 +94,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das geht nur auf deinem Gerät. In der Cloud gibt es weder iPhone noch Grafikkarte
 - Optionen mit Empfehlung: Zwei Fragen dazu. Soll ein Finger auf der Karte die Seite scrollen statt die Karte zu bewegen? Bleibt die flache Kamera an der Sagrada? Empfehlung: erst ansehen
 - Hängt an Paket: Roadmap, Phase 2, Schritt 15
-- Antwort: Zur Kamera an der Sagrada "Höher, Läufer bleibt sichtbar" (Dima, 23.12.2026, auf der Karte im Chat), eingebaut mit PR 19. Das Übrige ist noch offen
+- Antwort: Zur Kamera an der Sagrada "Höher, Läufer bleibt sichtbar" (Dima, 23.12.2026, auf der Karte im Chat), eingebaut mit PR 19. Zum Scrollen "scrollen kann gerne erlaubt werden" (Dima, 01.01.2027, im Chat), Begründung in `docs/decisions/2027-01-01-scrollen-auf-der-karte.md`. Das Übrige ist noch offen
 
 ### 23.12.2026 Grüner Basislauf für neue Rennen
 - Was: Den Befehl aus `docs/tasks/078-claude-neues-rennen.md`, Abschnitt "Ergebnis", am Mac laufen lassen
