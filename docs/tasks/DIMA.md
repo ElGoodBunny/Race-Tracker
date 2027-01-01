@@ -26,7 +26,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 - Warum: Das ändert das echte Projekt, und was gelöscht ist, kommt nicht zurück. Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen und leert, was von Hamburg übrig ist. Das ist nichts, nachgesehen am 01.01., und direkt davor wird noch einmal gezählt. Für Barcelona löscht sie zum ersten Mal am 16.03.2027
 - Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Anhalten geht jederzeit, das SQL dafür steht in `docs/decisions/2027-01-01-loeschfrist.md`
 - Hängt an Paket: keins, `docs/decisions/2027-01-01-loeschfrist.md`
-- Antwort:
+- Antwort: Ja, 01.01.2027 auf der Karte im Chat. Eingespielt und geprüft, der erste Lauf um 15:45 Uhr hat nichts gelöscht
 
 ### 29.12.2026 Bremse gegen viele neue Gastkonten einspielen
 - Was: Dein Go für die Migration `20261229000000_guest_account_surge.sql` am echten Supabase-Projekt

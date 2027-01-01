@@ -15,7 +15,7 @@ In dieser Reihenfolge:
 - [x] Ersatz über das iPhone entfällt: "Ich denke die Uhr allein reicht" (Dima, 29.12.). Fällt die Uhr aus, schätzt die Seite weiter, Zwischenzeiten und Sichtungen der Crew korrigieren sie
 - [x] Offene Fehler unten beheben (23.12.)
 - [x] Migrationen vom 22. und 23.12. einspielen und die Functions `connectiq` und `milestones` deployen (23.12.). Die vierte, `purge_guest_data`, ist durch die vom 01.01. ersetzt
-- [ ] Migration `20270101000000_guest_data_48h.sql` einspielen, nach Dimas Go. Danach gehen Gästedaten 48 Stunden nach dem Rennen von selbst (`docs/decisions/2027-01-01-loeschfrist.md`)
+- [x] Migration `20270101000000_guest_data_48h.sql` einspielen (01.01.). Gästedaten gehen seitdem 48 Stunden nach dem Rennen von selbst (`docs/decisions/2027-01-01-loeschfrist.md`)
 - [ ] Vor dem Teilen des Links: Limit pro IP für Gäste prüfen, Seite auf dem iPhone ansehen und Bildrate messen, einen Split eintragen und wieder löschen (Dima)
 - [ ] Impressum und Datenschutz fertig machen, bevor der Link breit geteilt wird: Angaben als `LEGAL_*` bei Cloudflare eintragen (Dima, Phase 4)
 - [ ] `phase-2` nach `main` (Phase 4)
@@ -152,7 +152,7 @@ Ziel: Die Seite, die man Leuten zeigt. Bauschritte aus Checkpoint B (`docs/decis
 - [x] Neues Design: ruhiger, Vorbild apple.com, eigenes Blau, 3D-Ansicht randlos (PR 5, gemergt 22.12., `docs/decisions/2026-12-22-apple-look.md`). Offen: auf einem echten iPhone ansehen
 - [ ] Datenschutz und Impressum: klären, was eine öffentliche Seite mit Live-Standort, Gästen und Turnstile braucht, dann einbauen
   - [x] Seiten `/impressum` und `/datenschutz` mit Links im Footer (PR 7, `docs/decisions/2026-12-22-rechtliches.md`). Ohne `LEGAL_*` zeigen sie Platzhalter und "Entwurf"
-  - [x] Löschfrist: 48 Stunden nach dem Rennen (Dima, 01.01.), die Datenbank löscht von selbst (`docs/decisions/2027-01-01-loeschfrist.md`). Die Migration ist noch nicht eingespielt
+  - [x] Löschfrist: 48 Stunden nach dem Rennen (Dima, 01.01.), die Datenbank löscht von selbst (`docs/decisions/2027-01-01-loeschfrist.md`). Am echten Supabase seit dem 01.01. aktiv
   - [ ] Angaben eintragen (Dima)
 - [ ] `phase-2` nach `main` mergen, damit die Production-Adresse den neuen Stand zeigt (PR 1, Dima)
 - [x] Hosting festlegen und `site` in `astro.config.mjs` setzen: Cloudflare Worker `race-tracker` mit statischen Assets (`wrangler.jsonc`), Production aus `main`, andere Branches als Preview unter `<branch>-race-tracker.dmitrij-helmer.workers.dev`

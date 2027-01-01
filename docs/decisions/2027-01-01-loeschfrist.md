@@ -45,6 +45,8 @@ where jobid = (select jobid from cron.job where jobname = 'purge_guest_data') or
 ```
 
 ## Einspielen
+Am 01.01.2027 mit Dimas Go am echten Supabase eingespielt. Davor standen alle fünf Zahlen unten auf 0, der erste Lauf um 14:45 UTC lief durch und löschte nichts. Für ein anderes Projekt gilt:
+
 Nur `20270101000000_guest_data_48h.sql`. Die Migration `20261223000000_purge_guest_data.sql` war nie eingespielt und wird übersprungen. Erst die Datenbank, dann die Seite: Der neue Satz auf `/datenschutz` stimmt erst, wenn die Löschung läuft.
 
 Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen. Hamburg ist seit dem 27.10.2026 über der Frist. Von dort ginge also sofort alles, was älter als 48 Stunden ist, samt den Konten dazu. Am 01.01. nachgesehen: Es gibt dort keine Einträge und keine Konten von davor. Direkt vor dem Einspielen noch einmal zählen, nur bei fünf Nullen geht sicher nichts verloren:

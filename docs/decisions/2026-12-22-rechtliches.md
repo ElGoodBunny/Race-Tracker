@@ -16,7 +16,7 @@ Die Seite ist öffentlich erreichbar und nimmt Namen und Nachrichten von Gästen
 - Browserspeicher: Sitzung von supabase-js, `live-opened` in `src/components/live-stage.ts`
 - Werte von Uhr und Handy: Pakete 073 und 072, dort gefiltert auf Rennfenster und Strecke. Das Fenster beginnt mit dem gedrückten Start, ohne ihn 10 min vor dem geplanten, und endet mit dem Ziel, spätestens 7 h nach dem Start (`raceWindow` in `supabase/functions/_shared/phone.ts`)
 - Turnstile, Rolle von Cloudflare: https://www.cloudflare.com/de-de/turnstile-privacy-policy/
-- Löschen 48 Stunden nach dem Rennen: `supabase/migrations/20270101000000_guest_data_48h.sql`, Gründe in `2027-01-01-loeschfrist.md`. Der Satz auf der Seite stimmt erst, wenn die Migration eingespielt ist
+- Löschen 48 Stunden nach dem Rennen: `supabase/migrations/20270101000000_guest_data_48h.sql`, Gründe in `2027-01-01-loeschfrist.md`. Seit dem 01.01.2027 eingespielt
 - Auftragsverarbeitung und Übermittlung: https://www.cloudflare.com/trust-hub/gdpr/, https://supabase.com/legal/customer-resources/data-processing-addendum, https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
 - Impressum: https://lfk.de/impressumspflicht. Rein private Seiten brauchen keines. Diese ist für alle offen und nimmt Beiträge an, deshalb vorsichtshalber mit allen Angaben
 
