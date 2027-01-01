@@ -99,6 +99,9 @@ begin
   -- profiles, admins, race_crew and the sessions cascade from auth.users, so this where clause is the only protection of
   -- Dima and the crew. Whatever is left in the tables holds the account: late entries and everything of an open race.
   -- Not limited to is_anonymous, accounts through Google have the same deadline.
+  -- Locked first, in a statement of its own: who signs up for the next race at this very moment is waited for, and the
+  -- delete then sees the new entry.
+  perform 1 from auth.users u where u.created_at < signed_up_before or u.id = any (authors) for update;
   delete from auth.users u
   where (u.created_at < signed_up_before or u.id = any (authors))
     and not exists (select 1 from public.admins a where a.user_id = u.id)

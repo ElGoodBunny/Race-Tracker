@@ -23,7 +23,7 @@ Die fünf Einträge ab "Avatar im HUD" stammen aus den Vermerken "Offen: …" in
 
 ### 01.01.2027 Automatisches Löschen nach 48 Stunden einschalten
 - Was: Dein Go für die Migration `20270101000000_guest_data_48h.sql` am echten Supabase-Projekt
-- Warum: Das ändert das echte Projekt, und was gelöscht ist, kommt nicht zurück. Beim Einspielen selbst geht nichts verloren, für Barcelona löscht sie zum ersten Mal am 16.03.2027
+- Warum: Das ändert das echte Projekt, und was gelöscht ist, kommt nicht zurück. Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen und leert, was von Hamburg übrig ist. Das ist nichts, nachgesehen am 01.01., und direkt davor wird noch einmal gezählt. Für Barcelona löscht sie zum ersten Mal am 16.03.2027
 - Optionen mit Empfehlung: A, Claude spielt sie nach deinem Go ein und prüft sie. B, du führst das SQL im SQL-Editor aus. Empfehlung: A. Anhalten geht jederzeit, das SQL dafür steht in `docs/decisions/2027-01-01-loeschfrist.md`
 - Hängt an Paket: keins, `docs/decisions/2027-01-01-loeschfrist.md`
 - Antwort:

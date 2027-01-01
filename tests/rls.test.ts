@@ -1120,6 +1120,10 @@ describe("guest data goes 48 hours after the race", () => {
     ["the same without finish", { plan: -101, day: day(24) }, false],
     ["race still to come", { plan: 24 }, false],
     ["finish in the future", { plan: 20, fin: 24 }, false],
+    ["with the race day, like both real races: finish 48 hours ago", { plan: -52.01, fin: -48.01, day: day(-52.01) }, true],
+    ["with the race day: finish just under 48 hours ago", { plan: -51.99, fin: -47.99, day: day(-51.99) }, false],
+    ["with the race day: no finish, due", { plan: -48.01 - LONGEST, day: day(-48.01 - LONGEST) }, true],
+    ["with the race day: no finish, not yet due", { plan: -47.99 - LONGEST, day: day(-47.99 - LONGEST) }, false],
     ["no date at all", { plan: null }, false],
     ["only the day of the race is known, long ago", { plan: null, day: day(-24 * 5) }, true],
   ] as const)("the deadline: %s", async (_, when, due) => {
@@ -1197,6 +1201,15 @@ describe("guest data goes 48 hours after the race", () => {
     const guest = await person("Gratuliert", -49);
     for (const kind of ["message", "spot", "sighting", "push"] as const) await enter(guest, kind, "vorbei", -1);
     expect(await purge()).toEqual({ messages: 1, spots: 1, sightings: 1, push_subscriptions: 1, accounts: 1 });
+  });
+
+  it.each(["message", "spot", "sighting", "push"] as const)("one late entry is enough for the account to go with it, also with a race ahead: %s", async (kind) => {
+    await race("vorbei", { fin: -200 });
+    await race("kommt", { plan: 500 });
+    const late = await person("Spät", -50);
+    await enter(late, kind, "vorbei", -49);
+    expect(await purge()).toMatchObject({ accounts: 1 });
+    expect(await accounts([late])).toEqual([]);
   });
 
   it("an account without any entry waits for the race ahead, without one it goes after 48 hours", async () => {

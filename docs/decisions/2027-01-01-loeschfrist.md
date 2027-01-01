@@ -18,7 +18,7 @@ Die Frist steht jetzt fest im Text. Die Variable `LEGAL_RETENTION` entfällt, so
 - Mit dem eingetragenen Ziel. Fehlt es, 7 Stunden nach dem Start. So lange nimmt der Server auch Punkte der Uhr an (`MAX_RACE_MS`). Ein Ziel, das später eingetragen wird, verschiebt die Frist nicht
 - Ein Start oder Ziel von vor dem Rennen stammt aus einer Probe und zählt nicht
 - **Nie vor dem Renntag.** Für Proben wird der geplante Start verstellt, so auch im März in Barcelona. Vergisst jemand, ihn zurückzustellen, wären Einträge, Konten und Push-Abos sonst Tage vor dem Rennen weg, und am Renntag käme keine Meldung an. Deshalb steht der Renntag jetzt fest in `races.race_day`. Die Seite zeigt und ändert ihn nicht. `scripts/add-race.ts` trägt ihn für neue Rennen ein
-- Verschiebt der Veranstalter das Rennen nach hinten, reicht der neue geplante Start. Nach vorn braucht es auch einen neuen `race_day`
+- Verschiebt der Veranstalter das Rennen auf einen anderen Tag, braucht es neben dem geplanten Start auch den neuen Renntag: `update public.races set race_day = '2027-03-21' where slug = 'barcelona-2027';`. Mit dem alten Renntag fehlt sonst der Schutz bei Proben, und bei einem früheren Rennen käme die Löschung zu spät
 - Ein Rennen ganz ohne Datum wird nie gelöscht
 
 Für Barcelona heißt das: Kommt Dima am 14.03.2027 gegen 12 Uhr ins Ziel, ist am 16.03. gegen 12 Uhr alles weg.
@@ -27,7 +27,8 @@ Für Barcelona heißt das: Kommt Dima am 14.03.2027 gegen 12 Uhr ins Ziel, ist a
 - **Das lässt sich nicht umkehren.** Wer die Pinnwand als Erinnerung behalten will, sichert sie vorher, zum Beispiel mit Bildschirmfotos
 - Wer nicht in `admins` oder `race_crew` steht, zählt als Gast, auch mit Google-Anmeldung. Wer aus der Crew genommen wurde, auch. Die offiziellen Zeiten so einer Person bleiben mit Namen stehen
 - Ohne eingetragenes Ziel läuft die Frist ab der siebten Stunde nach dem Start, das ist ein paar Stunden später als ab dem echten Ziel
-- War jemand in der letzten Stunde vor dem Löschen auf der Seite, kennt sein Browser das alte Konto noch bis zu einer Stunde. Ein Eintrag scheitert dann mit "Speichern hat nicht geklappt", danach klappt es mit einem neuen Konto
+- Lässt jemand die Seite über das Löschen hinweg offen, kennt sie das alte Konto noch. Beim nächsten Eintrag meldet die Datenbank, dass es kein Profil gibt. Die Seite meldet den Gast dann ab und fragt mit dem alten Namen im Feld noch einmal nach, danach geht der Eintrag mit einem neuen Konto raus (`dropGoneGuest` in `src/lib/live/guest.ts`, `e2e/gone-guest.e2e.ts`)
+- Die Frist zählt ab `created_at`. Ein Eintrag mit einem Datum in der Zukunft bliebe bis 48 Stunden nach diesem Datum liegen. Gäste können das Datum nicht setzen, und am 01.01. gab es keinen solchen Eintrag
 - Was Supabase und Cloudflare selbst protokollieren, löschen sie nach eigenen Fristen. Das Anmeldeprotokoll in der Datenbank (`auth.audit_log_entries`) ist leer, nachgesehen am 01.01.
 
 ## Anhalten und nachsehen
@@ -44,6 +45,15 @@ where jobid = (select jobid from cron.job where jobname = 'purge_guest_data') or
 
 ## Einspielen
 Nur `20270101000000_guest_data_48h.sql`. Die Migration `20261223000000_purge_guest_data.sql` war nie eingespielt und wird übersprungen. Erst die Datenbank, dann die Seite: Der neue Satz auf `/datenschutz` stimmt erst, wenn die Löschung läuft.
+
+Der erste Lauf kommt spätestens 15 Minuten nach dem Einspielen. Hamburg ist seit dem 27.10.2026 über der Frist, alles von dort ginge also sofort. Am 01.01. nachgesehen: Es gibt dort keine Einträge und keine Konten von davor. Direkt vor dem Einspielen noch einmal zählen:
+```sql
+select (select count(*) from public.messages where race_slug = 'hamburg-2026') as nachrichten,
+  (select count(*) from public.spots where race_slug = 'hamburg-2026') as spots,
+  (select count(*) from public.checkpoints where race_slug = 'hamburg-2026' and src = 'seen') as sichtungen,
+  (select count(*) from public.push_subscriptions where race_slug = 'hamburg-2026') as abos,
+  (select count(*) from auth.users where created_at < '2026-10-27 15:45Z') as alte_konten;
+```
 
 ## Warum nicht anders
 - **Pinnwand nach 48 Stunden schließen:** bräuchte neue Regeln, neue Texte und einen eigenen Zustand der Seite. Danach gefragt hat niemand
