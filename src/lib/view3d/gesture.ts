@@ -33,7 +33,8 @@ export interface MapGesture {
 const NONE: GestureResult = { type: "none" };
 
 export function createMapGesture(): MapGesture {
-  const fingers = new Map<number, Finger & { startX: number; startY: number }>();
+  /** scrolls: this finger went up or down first, the browser scrolls the page with it. Decided once, like there. */
+  const fingers = new Map<number, Finger & { startX: number; startY: number; scrolls: boolean }>();
   // Who has the touch. Once it is not the page any more, it stays that way until all fingers are up.
   let owner: "page" | "zoom" | "camera" = "page";
 
@@ -49,7 +50,7 @@ export function createMapGesture(): MapGesture {
 
   return {
     down(id, x, y, following) {
-      const f = { id, x, y, startX: x, startY: y };
+      const f = { id, x, y, startX: x, startY: y, scrolls: false };
       fingers.set(id, f);
       if (owner === "camera") return hand([f]);
       if (owner === "page" && fingers.size > 1) {
@@ -70,7 +71,10 @@ export function createMapGesture(): MapGesture {
       }
       const dx = Math.abs(x - f.startX);
       const dy = Math.abs(y - f.startY);
-      return Math.hypot(dx, dy) > DRAG_PX && dx > dy ? hand([f]) : NONE;
+      if (f.scrolls || Math.hypot(dx, dy) <= DRAG_PX) return NONE;
+      if (dx > dy) return hand([f]);
+      f.scrolls = true;
+      return NONE;
     },
     up(id) {
       fingers.delete(id);

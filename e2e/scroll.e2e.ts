@@ -10,6 +10,7 @@ type Point = { x: number; y: number };
 const AT = { x: 150, y: 330 };
 
 async function swipe(page: Page, cdp: CDPSession, path: Point[], second?: Point[]) {
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, path[0]), "Finger setzt auf der Karte an").toBe("view");
   const points = (i: number) => [{ ...path[i], id: 1 }, ...(second ? [{ ...second[i], id: 2 }] : [])];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0) });
   for (let i = 1; i < path.length; i++) {
@@ -126,6 +127,44 @@ test("Übersicht: zwei Finger zoomen die Karte, die Seite steht still", async ({
   expect(after.free).toBe(true);
   expect(after.pose.dist).toBeLessThan(before.pose.dist * 0.7);
   expect(after.moves).not.toContain(false);
+});
+
+test("Ein Finger, der die gleitende Seite anhält, ist kein Tippen auf die Karte", async ({ page }) => {
+  const cdp = await open(page);
+  await settled(page);
+  // On the course under the runner, in the tilted view a tap there answers with a toast.
+  const at = await page.evaluate(() => {
+    const L = (window as any).__live;
+    const p = L.track.at(L.source.sampleAt(L.clock.time(performance.now())).km);
+    const [x, y] = L.view.screenOf(p.x, p.y);
+    return { x, y };
+  });
+  await page.evaluate(() => {
+    (window as any).__ups = 0;
+    window.addEventListener("pointerup", () => (window as any).__ups++);
+  });
+  /** Ends once the page has handled the tap, after the view. */
+  const tap = async (n: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...at, id: 1 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForFunction((n) => (window as any).__ups === n, n);
+  };
+  const toast = page.locator("#toast");
+  // The page glides, here a pixel to and fro, so the finger meets the same place.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__glide = true;
+    const step = (n: number) => w.__glide && (scrollBy(0, n), requestAnimationFrame(() => step(-n)));
+    step(1);
+  });
+  await page.waitForTimeout(200);
+  await tap(1);
+  // Read once: a waiting check would pass as soon as the toast has gone again.
+  expect(await toast.getAttribute("class")).not.toMatch(/\bon\b/);
+  await page.evaluate(() => ((window as any).__glide = false));
+  await page.waitForTimeout(600);
+  await tap(2);
+  await expect(toast).toHaveText("Zum Setzen in die Draufsicht wechseln.");
 });
 
 // iOS lets the page scroll along with "pan-y" although the finger started sideways (webkit.org/b/232545). Chrome does

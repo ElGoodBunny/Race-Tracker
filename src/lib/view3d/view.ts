@@ -194,10 +194,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
   // and skips the pointerdown that onGesture sends when it hands a finger to MapControls.
   const TAP_MS = 500;
   const taps = new Map<number, { x: number; y: number; t: number }>();
+  // A finger that stops the gliding page is not a tap on the map. While the page moves, this fires every frame.
+  const GLIDE_MS = 150;
+  let scrolledAt = -Infinity;
+  const onScroll = () => (scrolledAt = performance.now());
   let tapSpoiled = false;
   const onTapDown = (e: PointerEvent) => {
     if (handing || e.target !== canvas || !o.onTap) return;
     if (taps.size) tapSpoiled = true; // a second finger: pinch, not a tap
+    if (performance.now() - scrolledAt < GLIDE_MS) tapSpoiled = true;
     taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
   };
   const onTapMove = (e: PointerEvent) => {
@@ -212,13 +217,14 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
     if (!taps.size) tapSpoiled = false;
     if (ok) o.onTap?.(e.clientX, e.clientY);
   };
+  doc.addEventListener("scroll", onScroll, { passive: true });
   doc.addEventListener("pointerdown", onTapDown, { capture: true });
   doc.addEventListener("pointermove", onTapMove);
   doc.addEventListener("pointerup", onTapUp);
   doc.addEventListener("pointercancel", onTapUp);
   const ray = new Raycaster();
   const ground = new Plane(new Vector3(0, 1, 0), 0);
-  const onGesture = (r: GestureResult, pointerType: string) => {
+  const onGesture = (r: GestureResult) => {
     if (r.type === "zoom" && following()) {
       rig.zoom(r.factor);
       dirty = true;
@@ -228,20 +234,20 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       handing = true;
       for (const { id: pointerId, x: clientX, y: clientY } of r.fingers) {
         // `view`: without it pageX/pageY ignore the scroll offset, and MapControls pans the map by it on the next move.
-        canvas.dispatchEvent(new PointerEvent("pointerdown", { view: doc.defaultView, pointerId, pointerType, clientX, clientY, button: 0, buttons: 1, bubbles: true }));
+        canvas.dispatchEvent(new PointerEvent("pointerdown", { view: doc.defaultView, pointerId, pointerType: "touch", clientX, clientY, button: 0, buttons: 1, bubbles: true }));
       }
       handing = false;
     }
   };
-  // Fingers and pens, both scroll the page. On the document in the capture phase, so it runs before MapControls' listener on the canvas in every browser.
+  // On the document in the capture phase, so it runs before MapControls' listener on the canvas in every browser.
   const onTouchDown = (e: PointerEvent) => {
-    if (handing || e.target !== canvas || e.pointerType === "mouse") return;
+    if (handing || e.target !== canvas || e.pointerType !== "touch") return;
     e.stopImmediatePropagation();
-    // The first finger on the glass: whatever is still noted here never got its pointerup (seen on iOS).
+    // The first finger on the glass. Should an older one never have got its pointerup, the page must scroll again all the same.
     if (e.isPrimary) gesture.reset();
-    onGesture(gesture.down(e.pointerId, e.clientX, e.clientY, following()), e.pointerType);
+    onGesture(gesture.down(e.pointerId, e.clientX, e.clientY, following()));
   };
-  const onTouchMove = (e: PointerEvent) => onGesture(gesture.move(e.pointerId, e.clientX, e.clientY), e.pointerType);
+  const onTouchMove = (e: PointerEvent) => onGesture(gesture.move(e.pointerId, e.clientX, e.clientY));
   const onTouchUp = (e: PointerEvent) => gesture.up(e.pointerId);
   // iOS scrolls the page with "pan-y" also when the finger started sideways (webkit.org/b/232545) or a second one is
   // down. Only a prevented touchmove stops that, and it comes after the pointermove of the same step.
@@ -485,6 +491,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions): View | nu
       renderer.setAnimationLoop(null);
       seen.disconnect();
       controls.removeEventListener("start", onGrab);
+      doc.removeEventListener("scroll", onScroll);
       doc.removeEventListener("pointerdown", onTapDown, { capture: true });
       doc.removeEventListener("pointermove", onTapMove);
       doc.removeEventListener("pointerup", onTapUp);

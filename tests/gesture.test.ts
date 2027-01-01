@@ -23,6 +23,14 @@ describe("createMapGesture, following (step 8, two-finger zoom)", () => {
     expect(g.taken).toBe(false);
   });
 
+  it("a second finger still zooms when the first one went up or down before the page scrolled", () => {
+    const g = createMapGesture();
+    g.down(1, 100, 100, true);
+    g.move(1, 100, 110);
+    g.down(2, 200, 110, true);
+    expect(g.move(2, 300, 110)).toEqual({ type: "zoom", factor: 0.5 });
+  });
+
   it("ignores moves of fingers it does not know and a zero spread", () => {
     const g = createMapGesture();
     expect(g.move(9, 10, 10)).toEqual(none);
@@ -54,6 +62,14 @@ describe("createMapGesture, one finger (docs/decisions/2027-01-01-scrollen-auf-d
           expect(g.move(1, 100 + dx, 100 + dy)).toEqual(none);
           expect(g.taken).toBe(false);
         }
+      });
+
+      it("decides once, like the browser: up or down first, then sideways stays with the page", () => {
+        const g = createMapGesture();
+        g.down(1, 100, 100, following);
+        expect(g.move(1, 106, 107)).toEqual(none);
+        expect(g.move(1, 150, 114)).toEqual(none);
+        expect(g.taken).toBe(false);
       });
 
       it("a tap gives nothing", () => {
