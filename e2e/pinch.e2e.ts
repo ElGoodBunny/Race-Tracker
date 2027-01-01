@@ -60,7 +60,7 @@ test("Zoom mit zwei Fingern: näher, Kamera bleibt beim Läufer", async ({ page 
   expect(after.dist).toBeCloseTo(100, 0);
 });
 
-test("Ein Finger zieht: Kamera wird frei. Tippen: bleibt beim Läufer", async ({ page }) => {
+test("Ein Finger zieht seitlich: Kamera wird frei. Tippen: bleibt beim Läufer", async ({ page }) => {
   const at = await setUp(page);
   const cdp = await page.context().newCDPSession(page);
   await touch(cdp, "touchStart", [{ ...at, id: 1 }]);
@@ -69,11 +69,11 @@ test("Ein Finger zieht: Kamera wird frei. Tippen: bleibt beim Läufer", async ({
   expect((await state(page)).free).toBe(false);
 
   await touch(cdp, "touchStart", [{ ...at, id: 1 }]);
-  // Past DRAG_PX the camera is handed over, the rest of the move pans the map.
-  await touch(cdp, "touchMove", [{ x: at.x, y: at.y + 10, id: 1 }]);
+  // Past DRAG_PX the camera is handed over, the rest of the move pans the map. Up and down scrolls the page (scroll.e2e.ts).
+  await touch(cdp, "touchMove", [{ x: at.x - 10, y: at.y, id: 1 }]);
   await page.waitForTimeout(100);
   const grabbed = await state(page);
-  for (let s = 1; s <= 8; s++) await touch(cdp, "touchMove", [{ x: at.x, y: at.y + 10 + 10 * s, id: 1 }]);
+  for (let s = 1; s <= 8; s++) await touch(cdp, "touchMove", [{ x: at.x - 10, y: at.y + 10 * s, id: 1 }]);
   await touch(cdp, "touchEnd", []);
   await page.waitForTimeout(600);
   const after = await state(page);
@@ -86,12 +86,12 @@ test("Nach dem Ziehen zoomt ein zweiter Finger die freie Kamera", async ({ page 
   const at = await setUp(page);
   const cdp = await page.context().newCDPSession(page);
   await touch(cdp, "touchStart", [{ ...at, id: 1 }]);
-  for (let s = 1; s <= 4; s++) await touch(cdp, "touchMove", [{ x: at.x, y: at.y + 5 * s, id: 1 }]);
-  const one = { x: at.x, y: at.y + 20, id: 1 };
+  for (let s = 1; s <= 4; s++) await touch(cdp, "touchMove", [{ x: at.x + 5 * s, y: at.y, id: 1 }]);
+  const one = { x: at.x + 20, y: at.y, id: 1 };
   expect((await state(page)).free).toBe(true);
   const before = await state(page);
-  await touch(cdp, "touchStart", [one, { x: at.x + 40, y: at.y + 20, id: 2 }]);
-  for (let s = 1; s <= 10; s++) await touch(cdp, "touchMove", [{ x: at.x - 6 * s, y: at.y + 20, id: 1 }, { x: at.x + 40 + 6 * s, y: at.y + 20, id: 2 }]);
+  await touch(cdp, "touchStart", [one, { x: at.x + 60, y: at.y, id: 2 }]);
+  for (let s = 1; s <= 10; s++) await touch(cdp, "touchMove", [{ x: at.x + 20 - 6 * s, y: at.y, id: 1 }, { x: at.x + 60 + 6 * s, y: at.y, id: 2 }]);
   await touch(cdp, "touchEnd", []);
   await page.waitForTimeout(800);
   const after = await state(page);
@@ -109,13 +109,13 @@ test("Ganz herausgezoomt und weit gezogen: die Karte bleibt im Bild", async ({ p
     await touch(cdp, "touchEnd", []);
     await page.waitForTimeout(200);
   };
-  await swipe(0, 40);
+  await swipe(40, 0);
   for (let i = 0; i < 12; i++) {
     await page.evaluate(() => (window as any).__live.view.zoom(1.6));
     await page.waitForTimeout(600);
   }
   const far = await page.evaluate(() => (window as any).__pose);
-  for (let i = 0; i < 8; i++) await swipe(-150, 150);
+  for (let i = 0; i < 8; i++) await swipe(-170, 150);
   await page.waitForTimeout(600);
   const after = await page.evaluate(() => (window as any).__pose);
   await page.evaluate(() => (window as any).__live.view.setMode("overview"));

@@ -83,7 +83,7 @@ const placeholder = Astro.slots.has("placeholder");
       <div class="bar card" id="bar" role="group" aria-label="Kamera" hidden>
         <button type="button" class="title-2" id="zoom-in" aria-label="Näher heran">+</button>
         <button type="button" class="title-2" id="zoom-out" aria-label="Weiter weg">−</button>
-        <!-- On the map, not below it: on the phone the map is taller than the screen and a finger on it drags the map, so a button below is hard to reach. -->
+        <!-- On the map, not below it: on the phone the map is taller than the screen, so button and runner would not be in view together. -->
         <button type="button" id="center" aria-label="Zentrieren"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M240,120H215.63A88.13,88.13,0,0,0,136,40.37V16a8,8,0,0,0-16,0V40.37A88.13,88.13,0,0,0,40.37,120H16a8,8,0,0,0,0,16H40.37A88.13,88.13,0,0,0,120,215.63V240a8,8,0,0,0,16,0V215.63A88.13,88.13,0,0,0,215.63,136H240a8,8,0,0,0,0-16ZM128,200a72,72,0,1,1,72-72A72.08,72.08,0,0,1,128,200Z"/></svg></button>
         <button type="button" class="body-5" id="flat" aria-pressed="false" aria-label="Ansicht von oben">2D</button>
       </div>
@@ -118,7 +118,8 @@ const placeholder = Astro.slots.has("placeholder");
 
 <style>
   .stage { --edge: var(--s200); --panel: 300px; position: relative; aspect-ratio: 16 / 10; border-radius: 24px; background: var(--bg); overflow: hidden; }
-  .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  /* The page scrolls over the view, view.ts sets the same (docs/decisions/2027-01-01-scrollen-auf-der-karte.md). */
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
   .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   /* The labels are built in labels.ts, so they need :global. Positioned only by transform, from the top left. */
   .labels :global(.label) { position: absolute; left: 0; top: 0; white-space: nowrap; padding: var(--s25) var(--s75); border-radius: 9999px; color: var(--ink); border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
@@ -201,8 +202,7 @@ const placeholder = Astro.slots.has("placeholder");
   .scrollable[data-ready] canvas, .scrollable[data-ready] .labels, .scrollable[data-ready] .top, .scrollable[data-ready] .panel, .scrollable[data-ready] .bar, .scrollable[data-ready] .credit { opacity: 1; }
   /* The controls keep their row while hidden, so nothing below moves when they appear. In the race the clock row goes (showReplay). Only on the race page. */
   .scrollable ~ .controls[hidden] { display: flex; visibility: hidden; }
-  /* The page has to stay scrollable over the view on the phone (docs/decisions/2026-11-13-3d-konzept.md). */
-  .scrollable canvas { position: relative; touch-action: pan-y; }
+  .scrollable canvas { position: relative; }
   @media (max-width: 640px) {
     .page { padding-block: var(--s600) 0; }
     /* Taller on the phone, so the runner stays above the collapsed sheet. */
