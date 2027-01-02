@@ -1,0 +1,110 @@
+# GitHub Actions CI. Mirrors .gitlab-ci.yml and also runs the Playwright checks.
+# No repository secrets: unit tests use PGlite, Playwright uses placeholder Supabase values
+# (playwright.config.ts). LEGAL_* stay empty, so Impressum and Datenschutz show draft placeholders.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code_check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  unit_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  dependency_audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
+  production_build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # playwright.config.ts launches Google Chrome (channel: "chrome"), not Playwright Chromium.
+      - run: npx playwright install --with-deps chrome
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  secret_detection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/src" -w /src zricethezav/gitleaks:v8.30.1 git . --no-banner --redact
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: extract Astro scripts
+        run: |
+          find src -name '*.astro' | while read -r f; do
+            mkdir -p "/tmp/astro/$(dirname "$f")"
+            awk -f scripts/astro-scripts.awk "$f" > "/tmp/astro/$f.ts"
+          done
+      - name: semgrep
+        run: docker run --rm -v "$PWD:/src" -v /tmp/astro:/tmp/astro -w /src semgrep/semgrep:1.190.0 semgrep scan --config p/default --metrics=off --exclude legacy --error . /tmp/astro

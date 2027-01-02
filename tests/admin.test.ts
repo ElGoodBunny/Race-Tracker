@@ -119,6 +119,8 @@ describe("split entry", () => {
     expect(checkSplit("10", "52:30")).toEqual({ km: 10, netSec: 3150 });
     expect(checkSplit("21.0975", "1:41:07")).toEqual({ km: 21.097, netSec: 6067 });
     expect(checkSplit("10", "52")).toEqual({ error: "Zeit als mm:ss oder h:mm:ss." });
+    expect(checkSplit("10", "1:70")).toEqual({ error: "Zeit als mm:ss oder h:mm:ss." });
+    expect(checkSplit("10", "1:60:00")).toEqual({ error: "Zeit als mm:ss oder h:mm:ss." });
     expect(checkSplit("", "52:30")).toEqual({ error: "Wähl einen Punkt." });
   });
   const cp = (id: string, km: number, src: "official" | "seen", seen_at: string | null = null): CheckpointRow =>

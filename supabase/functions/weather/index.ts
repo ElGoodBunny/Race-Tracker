@@ -4,7 +4,7 @@
 // Data: Open-Meteo.com, CC BY 4.0. Viewers read the table, their browser never talks to Open-Meteo.
 
 import { createClient } from "jsr:@supabase/supabase-js@2.119.0";
-import { fromOpenMeteo, inFetchWindow, toRows } from "../_shared/weather.ts";
+import { fromOpenMeteo, inFetchWindow, toRows, weatherFetchStart } from "../_shared/weather.ts";
 import { sameToken } from "../_shared/token.ts";
 
 // Open-Meteo picks the best model for the place (ICON-D2 in Germany, AROME or ECMWF in Spain). Stored per row.
@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const now = Date.now();
   const report: { slug: string; rows?: number; error?: string }[] = [];
   for (const r of races ?? []) {
-    const start = Date.parse(r.actual_start ?? r.planned_start);
+    const start = weatherFetchStart(r.planned_start, r.actual_start, now);
     if (!inFetchWindow(start, now)) continue;
     const day = new Date(start).toISOString().slice(0, 10);
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${r.weather_lat}&longitude=${r.weather_lng}&start_date=${day}&end_date=${day}&minutely_15=${FIELDS}&timezone=UTC&timeformat=unixtime&models=${MODEL}`;

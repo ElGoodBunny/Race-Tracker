@@ -5,6 +5,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { haversineKm, type LatLng } from "../src/lib/course.ts";
+import { routeBounds } from "../src/lib/osm.ts";
 import { nearestIndex, trackToCourse } from "../src/lib/track.ts";
 
 const [slug, file, tolArg] = process.argv.slice(2);
@@ -38,6 +39,9 @@ race.course.route = route;
 race.course.km = km;
 race.course.landmarks = landmarks;
 race.course.source = "GPS-Aufzeichnung vom Renntag, vereinfacht, km auf die offizielle Distanz skaliert";
+const r4 = (v: number) => Math.round(v * 10000) / 10000;
+const b = routeBounds(route, 500);
+race.course.bounds = { w: r4(b.w), e: r4(b.e), n: r4(b.n), s: r4(b.s) };
 writeFileSync(path, JSON.stringify(race, null, 1));
 console.log(`${track.length} -> ${route.length} points, GPS length ${rawKm.toFixed(3)} km, scale ${scale.toFixed(4)}`);
 console.log("Landmark remap (distance from old position):\n" + report.join("\n"));

@@ -143,6 +143,17 @@ const H = 3_600_000;
 /** The function fetches from two days before the start until six hours after it, every 15 min. */
 export const inFetchWindow = (startMs: number, nowMs: number) => nowMs >= startMs - 48 * H && nowMs <= startMs + 6 * H;
 
+/**
+ * Start the weather fetch uses. A leftover actual_start from a rehearsal (older than the longest race, MAX_RACE_MS)
+ * must not pin the forecast to that day: after it the planned start counts again.
+ */
+export function weatherFetchStart(plannedStart: string | null, actualStart: string | null, nowMs: number, longestMs = 7 * 3600_000): number {
+  const planned = plannedStart ? Date.parse(plannedStart) : NaN;
+  const actual = actualStart ? Date.parse(actualStart) : NaN;
+  if (Number.isFinite(actual) && nowMs - actual <= longestMs) return actual;
+  return Number.isFinite(planned) ? planned : actual;
+}
+
 /** Series to table rows, one per step. */
 export function toRows(s: WeatherSeries, slug: string, fetchedAt: string): WeatherRow[] {
   return s.temp.map((temp, i) => ({

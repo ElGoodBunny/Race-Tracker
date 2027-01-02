@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import raw from "./fixtures/open-meteo-hamburg-2026-10-25.json";
-import { describeWeather, fromOpenMeteo, inFetchWindow, liveWeather, toRows, weatherAt, weatherLine } from "../src/lib/live/weather";
+import { describeWeather, fromOpenMeteo, inFetchWindow, liveWeather, toRows, weatherAt, weatherFetchStart, weatherLine } from "../src/lib/live/weather";
 
 // Real answer of the Open-Meteo historical forecast for the Hamburg course centre on race day (icon_seamless, 15 min).
 const series = fromOpenMeteo(raw, { model: "icon_seamless" });
@@ -73,6 +73,16 @@ describe("live weather (031)", () => {
   const startMs = Date.parse("2027-03-14T07:30:00Z");
   const H = 3_600_000;
   const rows = toRows(fromOpenMeteo(raw, { model: "icon_seamless" }), "barcelona-2027", "2027-03-14T05:00:00Z");
+
+  it("uses a leftover rehearsal start only while that run could still be going", () => {
+    const planned = "2027-03-14T07:30:00Z";
+    const rehearsal = "2027-03-10T08:00:00Z";
+    const during = Date.parse("2027-03-10T10:00:00Z");
+    const later = Date.parse("2027-03-12T08:00:00Z");
+    expect(weatherFetchStart(planned, rehearsal, during)).toBe(Date.parse(rehearsal));
+    expect(weatherFetchStart(planned, rehearsal, later)).toBe(Date.parse(planned));
+    expect(weatherFetchStart(planned, "2027-03-14T07:32:00Z", Date.parse("2027-03-14T09:00:00Z"))).toBe(Date.parse("2027-03-14T07:32:00Z"));
+  });
 
   it("fetches from two days before the start until six hours after", () => {
     expect(inFetchWindow(startMs, startMs - 49 * H)).toBe(false);

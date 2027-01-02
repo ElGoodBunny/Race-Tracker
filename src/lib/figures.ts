@@ -5,7 +5,7 @@
 import {
   CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3,
-  BufferAttribute, type BufferGeometry, type Material, type Object3D, type Texture,
+  BufferAttribute, type BufferGeometry, type Material, type Texture,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

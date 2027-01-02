@@ -24,6 +24,11 @@ describe("parseGpx", () => {
       [1.6, 2.6],
     ]);
   });
+
+  it("reads namespaced tags and single-quoted attributes, and skips invalid coordinates", () => {
+    expect(parseGpx(`<gpx:trkpt lat='1.5' lon='2.5'/>`)).toEqual([[1.5, 2.5]]);
+    expect(parseGpx('<gpx><trkpt lat="foo" lon="2"/><trkpt lat="91" lon="2"/><trkpt lat="1" lon="2"/></gpx>')).toEqual([[1, 2]]);
+  });
 });
 
 describe("trackToCourse", () => {
@@ -63,6 +68,12 @@ describe("trackToCourse", () => {
 
   it("rounds to 6 decimals", () => {
     expect(trackToCourse([[41.1234567, 2.7654321], [41.2, 2.8]], 0, 1).route).toEqual([[41.123457, 2.765432], [41.2, 2.8]]);
+  });
+
+  it("rejects a track that cannot make a course", () => {
+    expect(() => trackToCourse([], 4, 1)).toThrow(/two points/);
+    expect(() => trackToCourse([[41, 2]], 4, 1)).toThrow(/two points/);
+    expect(() => trackToCourse([[41, 2], [41, 2]], 4, 1)).toThrow(/no length/);
   });
 });
 

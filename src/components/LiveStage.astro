@@ -22,7 +22,7 @@ const placeholder = Astro.slots.has("placeholder");
 
   <div class:list={["stage", { scrollable: !!placeholder }]} id="stage" data-races={JSON.stringify(races)} data-recording={recording} data-live={live ? "spots" : undefined}>
     {placeholder && <div class="placeholder"><slot name="placeholder" /></div>}
-    <canvas id="view" aria-label="3D-Ansicht der Strecke mit Läufer"></canvas>
+    <canvas id="view" role="img" aria-label="3D-Ansicht der Strecke mit Läufer"></canvas>
     <!-- Labels over runner and pins, moved by labels.ts. Under the HUD, panel and sheet, which cover them. -->
     <div class="labels" id="labels"></div>
     {!placeholder && <p class="body-6 muted fallback" id="fallback" hidden>Die Ansicht in 3D läuft auf diesem Gerät nicht.</p>}

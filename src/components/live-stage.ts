@@ -16,7 +16,7 @@ import { createLabels, type Labels } from "../lib/view3d/labels";
 import { watchRace, watchRows } from "../lib/live/page";
 import { describeWeather, liveWeather, weatherAt, weatherLine, type Weather, type WeatherRow, type WeatherSeries } from "../lib/live/weather";
 import { loadSupabase } from "../lib/supabase";
-import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveSample, liveTime, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
+import { LIVE_DELAY_S, LIVE_STALE_S, createLiveSource, liveSample, liveTime, pickNewest, rowsToPoints, showsLive, statsPoints, type TelemetryRow } from "../lib/live/telemetry";
 import { forecastPace } from "../lib/live/live-estimate";
 import type { CheckpointRow, RaceRow } from "../lib/live/supabase";
 import { BIB_FONT, hudWho, raceBib } from "../lib/view3d/bib";
@@ -37,6 +37,13 @@ const maybeJson = async <T,>(url: string, signal?: AbortSignal) => {
     return null;
   }
 };
+/** Safari before 16 has no AbortSignal.timeout, and a missing details.json must not keep the 3D view from starting. */
+const timeoutSignal = (ms: number) => {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ms);
+  return limit.signal;
+};
 
 /**
  * Starts the live view in the stage of LiveStage.astro. False when WebGL is missing: the page keeps what it has under the canvas.
@@ -53,7 +60,7 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
     json<PackedScene>(`/data/${race.slug}/scene.json`),
     json<number[]>(`/data/${race.slug}/trees.json`),
     // Only decoration: a race without the file, a failed or a stuck load still gets its city.
-    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`, AbortSignal.timeout(10_000)),
+    maybeJson<PackedDetails>(`/data/${race.slug}/details.json`, timeoutSignal(10_000)),
     json<ReplayFile>(`/data/${stage.dataset.recording}/replay.json`),
   ]);
   // Replay on its own course: race-day values at replay time from the file (030). A test run elsewhere gets no file;
@@ -90,6 +97,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   let newestT: number | null = null;
   /** The telemetry has been loaded at least once (watchRows or the hook). */
   let rowsLoaded = false;
+  /** Source and freshness of pickNewest at the last applyTelemetry, so a stale watch yields to the phone without a new row. */
+  let telemetryPick: { source: string | null; fresh: boolean } = { source: null, fresh: false };
   /** Live with loaded telemetry and no point in it: the estimate was on screen (058). */
   let shownEmpty = false;
   /** Inputs of the status card from the race row and checkpoints: without fresh telemetry the view shows its km (058). */
@@ -120,6 +129,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   /** Rows or start changed: new points for the live source and the statistics, the shown km goes on without a step. */
   function applyTelemetry() {
     if (!live) return;
+    const chosen = telemetry.length ? pickNewest(telemetry, Date.now()) : null;
+    telemetryPick = { source: chosen?.source ?? null, fresh: !!chosen && Date.now() - Date.parse(chosen.recorded_at) <= (LIVE_DELAY_S + LIVE_STALE_S) * 1000 };
     const pts = rowsToPoints(telemetry, live.startMs, race.course as CourseData);
     followPts = pts;
     livePts = statsPoints(telemetry, live.startMs, race.course as CourseData);
@@ -436,6 +447,8 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
         if (!liveOn() && clock.playing && sample.t >= source.duration) setPlaying(false, now);
       },
       onState({ mode, free }) {
+        // A drag takes the camera: the opening flight must not pull it back to the runner.
+        if (free) clearTimeout(opening);
         for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.setAttribute("aria-pressed", String(!free && b.dataset.mode === mode));
         el("center").classList.toggle("on", free);
       },
@@ -518,7 +531,13 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   /** Values of the race file where the database has none, as the status card takes them (status.ts). */
   const plan = { plannedStart: race.plannedStart ?? "", targetSec: race.targetSec, distanceKm: total, netSec: race.netSec };
   /** Live or recording, by the clock too: without a pressed start the planned one counts, and no row changes then. */
-  const followClock = () => raceRow && setLive(liveRun(raceRow, raceEstimate(raceRow, raceCheckpoints, plan, Date.now()), plan));
+  const followClock = () => {
+    if (raceRow) setLive(liveRun(raceRow, raceEstimate(raceRow, raceCheckpoints, plan, Date.now()), plan));
+    if (!live || !telemetry.length) return;
+    const chosen = pickNewest(telemetry, Date.now());
+    const fresh = !!chosen && Date.now() - Date.parse(chosen.recorded_at) <= (LIVE_DELAY_S + LIVE_STALE_S) * 1000;
+    if ((chosen?.source ?? null) !== telemetryPick.source || fresh !== telemetryPick.fresh) applyTelemetry();
+  };
   /** Race row and checkpoints from watchRace: start and finish, the anchors of the view, bib and block. */
   function applyRace(row: RaceRow | null, checkpoints: CheckpointRow[]) {
     const next = row ? { ...raceInputs(row, checkpoints, plan, Date.now()), leadS: LIVE_DELAY_S } : undefined;
@@ -626,6 +645,9 @@ export async function startLive(stage: HTMLElement): Promise<boolean> {
   } catch {
     // Storage blocked: every visit opens with the overview.
   }
+  // A finger on the map during the overview holds it, even before the drag is far enough to free the camera.
+  // CDP and some browsers fire pointerdown only after the first move, so touchstart counts too.
+  for (const type of ["pointerdown", "touchstart"]) canvas.addEventListener(type, () => clearTimeout(opening), { passive: true });
   opening = window.setTimeout(() => {
     // Whoever has moved the map in the meantime keeps the camera.
     if (!view.free) view.setMode("follow");
