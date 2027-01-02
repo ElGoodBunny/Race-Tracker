@@ -49,6 +49,8 @@ export function parseDur(str: string): number | null {
   const p = String(str).trim().split(":").map((x) => x.trim());
   if (p.length < 2 || p.length > 3 || p.some((x) => !/^\d{1,2}$/.test(x))) return null;
   const n = p.map(Number);
+  // Minutes and seconds stay inside the clock. "1:70" is not 2:10, it is a typo that would jump the estimate.
+  if (p.length === 3 ? n[1] > 59 || n[2] > 59 : n[1] > 59) return null;
   const s = p.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1];
   return s > 0 ? s : null;
 }

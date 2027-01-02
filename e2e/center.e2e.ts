@@ -65,10 +65,15 @@ test("barcelona-2027: Zentrieren führt aus Folgen und Übersicht zum Läufer", 
 
 for (const [how, act] of [
   ["gezogen", async (page: Page) => {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 150, y: 280, id: 1 }] });
-    for (let i = 1; i <= 4; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150 + 12 * i, y: 280 + 8 * i, id: 1 }] });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // Pointer events in the page: CDP touch on a slow runner can take longer than the 1.5 s overview.
+    await page.evaluate(() => {
+      const canvas = document.getElementById("view")!;
+      const send = (type: string, x: number, y: number, buttons: number) =>
+        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch", isPrimary: true, clientX: x, clientY: y, button: 0, buttons }));
+      send("pointerdown", 150, 280, 1);
+      for (let i = 1; i <= 4; i++) send("pointermove", 150 + 12 * i, 280 + 8 * i, 1);
+      send("pointerup", 198, 312, 0);
+    });
   }],
   ["die Übersicht gewählt", (page: Page) => page.locator('#controls [data-mode="overview"]').dispatchEvent("click")],
 ] as const) {

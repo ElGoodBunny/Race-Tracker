@@ -29,9 +29,9 @@ test("Spulen direkt nach dem Öffnen: die Kamera fliegt trotzdem zum Läufer", a
   await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
   await page.locator("#scrub").evaluate((n) => n.scrollIntoView({ block: "center" }));
   await page.waitForFunction(() => document.getElementById("stage")?.dataset.ready === "true", null, { timeout: 30_000, polling: 50 });
-  const scrub = page.locator("#scrub");
-  // As a finger on the slider does it. The opening still shows the overview.
-  await scrub.evaluate((n: HTMLInputElement) => {
+  // As a finger on the slider does it. The opening still shows the overview. Direct evaluate: a locator can miss the 1.5 s.
+  await page.evaluate(() => {
+    const n = document.getElementById("scrub") as HTMLInputElement;
     n.value = "20";
     n.dispatchEvent(new Event("input", { bubbles: true }));
   });

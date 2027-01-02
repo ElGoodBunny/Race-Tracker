@@ -4,13 +4,22 @@
 import { haversineKm, type LatLng } from "./course.ts";
 import { makeLocal } from "./view3d/world.ts";
 
-/** Track or route points of a GPX file in order, as [lat, lng]. Elevation is ignored. */
+const coord = (v: string) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Track or route points of a GPX file in order, as [lat, lng]. Elevation is ignored. Invalid coordinates are skipped. */
 export function parseGpx(xml: string): LatLng[] {
   const out: LatLng[] = [];
-  for (const m of xml.matchAll(/<(?:trkpt|rtept)\b([^>]*)>/g)) {
-    const lat = /\blat="([^"]+)"/.exec(m[1]);
-    const lon = /\blon="([^"]+)"/.exec(m[1]);
-    if (lat && lon) out.push([Number(lat[1]), Number(lon[1])]);
+  for (const m of xml.matchAll(/<(?:[\w.-]+:)?(?:trkpt|rtept)\b([^>]*)>/g)) {
+    const lat = /\blat\s*=\s*["']([^"']+)["']/.exec(m[1]);
+    const lon = /\blon\s*=\s*["']([^"']+)["']/.exec(m[1]);
+    if (!lat || !lon) continue;
+    const a = coord(lat[1]);
+    const b = coord(lon[1]);
+    if (a == null || b == null || Math.abs(a) > 90 || Math.abs(b) > 180) continue;
+    out.push([a, b]);
   }
   return out;
 }
@@ -69,9 +78,11 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
  * Points rounded to 6 decimals, km to 3.
  */
 export function trackToCourse(track: LatLng[], tolM: number, distanceKm: number) {
+  if (track.length < 2) throw new Error("track needs at least two points");
   const raw = [0];
   for (let i = 1; i < track.length; i++) raw.push(raw[i - 1] + haversineKm(track[i - 1], track[i]));
   const rawKm = raw[raw.length - 1];
+  if (!(rawKm > 0)) throw new Error("track has no length");
   const scale = distanceKm / rawKm;
   const keep = simplify(track, tolM);
   return { route: keep.map((i) => round6(track[i])), km: keep.map((i) => round3(raw[i] * scale)), rawKm, scale };

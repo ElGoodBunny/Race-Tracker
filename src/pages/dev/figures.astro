@@ -12,7 +12,7 @@ const race = (await getEntry("races", "hamburg-2026"))!.data;
     <p class="body-3 muted lead">Läufer, Pins, Zuschauer und Konfetti für die 3D-Strecke. Diese Seite ist nur für die Entwicklung. Zieh an der Scheibe, um sie zu drehen.</p>
 
     <div class="stage" id="stage" data-bib={race.bib ?? ""}>
-      <canvas id="figures" aria-label="Drehscheibe mit Läufer, sechs Pins und vier Zuschauern"></canvas>
+      <canvas id="figures" role="img" aria-label="Drehscheibe mit Läufer, sechs Pins und vier Zuschauern"></canvas>
       <p class="body-6 muted fallback" id="fallback" hidden>Die Ansicht in 3D läuft auf diesem Gerät nicht.</p>
     </div>
 

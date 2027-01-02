@@ -41,9 +41,12 @@ const STANDING_KM = 0.02;
 
 export type Estimator = (race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], now: number) => LiveEstimate;
 
-/** One estimator per page: it keeps the points and the source until rows, race or checkpoints change. */
+/** Freshness window of pickNewest: delay plus stale, same as telemetry.ts. */
+const SOURCE_FRESH_MS = (LIVE_DELAY_S + LIVE_STALE_S) * 1000;
+
+/** One estimator per page: it keeps the points and the source until rows, race, checkpoints or the chosen source change. */
 export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: RacePlan): Estimator {
-  let known: { race: RaceRow | null; checkpoints: CheckpointRow[]; rows: readonly TelemetryRow[]; data: ReturnType<typeof prepare> } | null = null;
+  let known: { race: RaceRow | null; checkpoints: CheckpointRow[]; rows: readonly TelemetryRow[]; source: string | null; fresh: boolean; data: ReturnType<typeof prepare> } | null = null;
 
   /** startMs follows from race and plan alone, so `known` needs no key for it. */
   function prepare(race: RaceRow | null, checkpoints: CheckpointRow[], rows: readonly TelemetryRow[], startMs: number, now: number) {
@@ -64,7 +67,11 @@ export function createEstimator(course: Pick<CourseData, "route" | "km">, plan: 
     const base = raceEstimate(race, checkpoints, plan, now);
     const run = liveRun(race, base, plan);
     if (base.phase === "pre" || !run) return base;
-    if (!known || known.race !== race || known.checkpoints !== checkpoints || known.rows !== rows) known = { race, checkpoints, rows, data: prepare(race, checkpoints, rows, run.startMs, now) };
+    // pickNewest depends on wall time: when the watch goes stale the phone already in memory must take over, even if no new row arrived.
+    const chosen = rows.length ? pickNewest(rows, now) : null;
+    const picked = chosen?.source ?? null;
+    const fresh = !!chosen && now - Date.parse(chosen.recorded_at) <= SOURCE_FRESH_MS;
+    if (!known || known.race !== race || known.checkpoints !== checkpoints || known.rows !== rows || known.source !== picked || known.fresh !== fresh) known = { race, checkpoints, rows, source: picked, fresh, data: prepare(race, checkpoints, rows, run.startMs, now) };
     if (!known.data) return base;
     const { startMs, pts, source, own, passed } = known.data;
     const newest = pts[pts.length - 1];

@@ -2,8 +2,8 @@
 :root{
   --s25:2px; --s50:4px; --s75:8px; --s100:12px; --s200:16px; --s300:24px; --s400:32px; --s500:40px; --s600:48px; --s700:64px; --s800:80px; --s900:96px;
   --ease:cubic-bezier(0.22,1,0.36,1); --t-move:500ms; --t-color:300ms;
-  /* San Francisco on Apple devices (-apple-system in Safari, BlinkMacSystemFont in Chrome), Geist everywhere else. Numbers use the same font with equal widths (tabular-nums). */
-  --f-body:-apple-system,BlinkMacSystemFont,"Geist Variable","Geist",system-ui,sans-serif;
+  /* Geist everywhere. Apple UI fonts come after: Chrome on Linux treats -apple-system and BlinkMacSystemFont as local faces, so they must not come first. */
+  --f-body:"Geist Variable","Geist",system-ui,sans-serif;
   --f-mono:var(--f-body);
 
   --bg:#FFFFFF; --band:#F5F5F7; --surface:#FFFFFF; --surface-2:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73; --line:#D2D2D7;
@@ -104,6 +104,8 @@
 html{scroll-behavior:smooth;scroll-padding-top:var(--s700)}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased}
+/* San Francisco on Apple devices only. Chrome elsewhere maps BlinkMacSystemFont onto a system face. */
+@supports (font: -apple-system-body){:root{--f-body:-apple-system,BlinkMacSystemFont,"Geist Variable","Geist",system-ui,sans-serif}}
 button,input,select{font:inherit;color:inherit}
 h1,h2,h3,p,dl,dd{margin:0}
 h1,h2,h3{text-wrap:balance}

@@ -91,7 +91,12 @@ Deno.serve(async (req) => {
     const m = newestMilestone(race, points, splits.map((s: Split) => ({ ...s, km: Number(s.km) })), now);
     if (!m) return { slug: race.slug, milestone: null };
     // A finish entered by mistake and taken back again: the real one must still go out.
-    if (m.id !== "finish") await db.from("push_sent").delete().eq("start_at", race.actual_start).eq("milestone", "finish");
+    if (m.id !== "finish") {
+      // Only this race: another race with the same actual_start must keep its finish claims.
+      const { data: subs } = await db.from("push_subscriptions").select("id").eq("race_slug", race.slug);
+      const ids = (subs ?? []).map((s: { id: string }) => s.id);
+      if (ids.length) await db.from("push_sent").delete().eq("start_at", race.actual_start).eq("milestone", "finish").in("subscription_id", ids);
+    }
 
     // Claims the message for each device first, so two runs at the same time never send it twice.
     const passedAt = new Date(Date.parse(race.actual_start) + m.t * 1000).toISOString();

@@ -118,6 +118,9 @@ if (a["dry-run"]) {
 }
 
 if (a["set-start"]) {
+  const cur = await db!.from("races").select("finished_at").eq("slug", slug).maybeSingle();
+  if (cur.error) fail(`Rennen lesen fehlgeschlagen: ${cur.error.message}`);
+  if (cur.data?.finished_at) fail(`Rennen ${slug} ist im Ziel, --set-start würde das Ziel löschen`);
   const up = await db!.from("races").update({ actual_start: stamp(startMs), finished_at: null }).eq("slug", slug).select("slug");
   if (up.error) fail(`Start setzen fehlgeschlagen: ${up.error.message}`);
   if (!up.data?.length) fail(`Rennen ${slug} gibt es in Supabase nicht`);

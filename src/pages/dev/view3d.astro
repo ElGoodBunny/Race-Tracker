@@ -38,7 +38,7 @@ const races = await Promise.all(
     </div>
 
     <div class="stage" id="stage" data-races={JSON.stringify(races)}>
-      <canvas id="view" aria-label="3D-Ansicht der Stadt entlang der Strecke"></canvas>
+      <canvas id="view" role="img" aria-label="3D-Ansicht der Stadt entlang der Strecke"></canvas>
       <p class="body-6 muted fallback" id="fallback" hidden>Die Ansicht in 3D läuft auf diesem Gerät nicht.</p>
       <p class="caption-5 muted credit">© OpenStreetMap-Mitwirkende</p>
     </div>

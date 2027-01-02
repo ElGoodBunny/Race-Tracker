@@ -42,6 +42,16 @@ describe("live estimate", () => {
     expect(est.netSec).toBeCloseTo(300 * DIST, 0);
   });
 
+  it("switches from a stale watch to the phone already in memory, without a new row", () => {
+    const rows = [...watch(0, 3000, 300, "connectiq"), ...watch(3005, 3070, 250, "phone")];
+    const cps: CheckpointRow[] = [];
+    const est = estimator();
+    expect(est(race(), cps, rows, at(3075)).live).toMatchObject({ km: 10, measured: true });
+    const later = est(race(), cps, rows, at(3140));
+    expect(later.live).toMatchObject({ km: 12.28, measured: true });
+    expect(later.km).toBeCloseTo(estimator()(race(), cps, rows, at(3140)).km, 6);
+  });
+
   it("shows the km of the 3D view: fresh, in a gap, with older and newer checkpoints, before the first row", () => {
     const cases: [string, TelemetryRow[], CheckpointRow[], number][] = [
       ["fresh", watch(0, 3600, 300), [], 3600],

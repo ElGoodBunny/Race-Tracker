@@ -594,6 +594,8 @@ describe("invite link", () => {
     expect(await as("authenticated", GUEST, post)).toMatch(/only invited guests/);
     expect(await redeem("authenticated", GUEST, code)).toBe(false);
     expect((await db.query(`select 1 from public.messages where race_slug = '${SLUG}'`)).rows).toHaveLength(before);
+    expect(await rowsAs("authenticated", GUEST, `update public.spots set name = 'Anders' where race_slug = '${SLUG}' returning name`)).toEqual([]);
+    expect((await db.query(`select name from public.spots where race_slug = '${SLUG}'`)).rows).toEqual([{ name: "Ecke" }]);
     expect(await rowsAs("authenticated", GUEST, `delete from public.spots where race_slug = '${SLUG}' returning name`)).toEqual([{ name: "Ecke" }]);
     expect(await redeem("authenticated", GUEST, next)).toBe(true);
     expect(await as("authenticated", GUEST, post)).toBe("ok");
@@ -1243,5 +1245,28 @@ describe("guest data goes 48 hours after the race", () => {
       const file = JSON.parse(readFileSync(new URL(`../src/content/races/${slug}.json`, import.meta.url), "utf8"));
       expect(date, slug).toBe(file.date);
     }
+  });
+});
+
+describe("guest deletion needs pg_cron", () => {
+  it("the follow-up migration fails loudly when cron.schedule is missing", async () => {
+    const bare = new PGlite();
+    await bare.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create table auth.users(id uuid primary key, created_at timestamptz default now(), is_anonymous boolean not null default false);
+      create function auth.uid() returns uuid language sql stable
+        as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      grant usage on schema auth to anon, authenticated;
+      create publication supabase_realtime;
+      alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+      alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+      grant usage on schema public to anon, authenticated;`);
+    const dir = new URL("../supabase/migrations/", import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+    const last = files.at(-1)!;
+    expect(last).toBe("20270102000000_purge_cron_invite_update.sql");
+    for (const f of files.filter((f) => f !== last)) await bare.exec(readFileSync(new URL(f, dir), "utf8"));
+    await expect(bare.exec(readFileSync(new URL(last, dir), "utf8"))).rejects.toThrow(/pg_cron fehlt/);
+    await bare.close();
   });
 });
